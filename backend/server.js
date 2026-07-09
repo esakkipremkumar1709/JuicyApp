@@ -65,6 +65,8 @@ const corsOptions = {
       'https://juicee-30ie.onrender.com/',
       'https://juicy-6e2y.onrender.com/',
       'https://juicee-30ie.onrender.com',
+      'https://juicy.lcind.space',
+      'https://juicy.lcind.space/',
       process.env.FRONTEND_URL || 'http://localhost:3000'
     ];
 
@@ -145,6 +147,8 @@ async function startServer() {
             'http://localhost:3000',
             'http://localhost:5000',
             'https://juicee-30ie.onrender.com',
+            'https://juicy.lcind.space',
+            'https://juicy.lcind.space/',
             process.env.FRONTEND_URL || 'http://localhost:3000'
           ];
 
