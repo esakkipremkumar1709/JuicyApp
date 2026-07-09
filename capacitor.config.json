@@ -1,0 +1,41 @@
+{
+  "appId": "com.juicychat.app",
+  "appName": "Juicy",
+  "webDir": "build",
+  "plugins": {
+    "Camera": {
+      "permissions": [
+        "camera",
+        "photos"
+      ]
+    },
+    "Microphone": {
+      "permissions": [
+        "microphone"
+      ]
+    },
+    "StatusBar": {
+      "style": "dark",
+      "backgroundColor": "#FF2E7E",
+      "overlaysWebView": false
+    },
+    "Keyboard": {
+      "resize": "native",
+      "style": "dark",
+      "resizeOnFullScreen": true
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    },
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "CapacitorCookies": {
+      "enabled": true
+    }
+  }
+}
