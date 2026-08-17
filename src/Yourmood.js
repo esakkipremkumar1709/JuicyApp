@@ -96,12 +96,12 @@ const getMoodCountdown = (moodTimestamp) => {
 
 const getProfileSrc = (u) => {
   if (!u) return '';
-  if (u.profileImage) {
-    try {
-      return u.profileImage.startsWith('data:') ? u.profileImage : `data:image/jpeg;base64,${u.profileImage}`;
-    } catch (e) {
-      return u.profileImage;
+  const img = u.profileImage || u.profilePic || u.image || '';
+  if (img && typeof img === 'string') {
+    if (img.startsWith('http://') || img.startsWith('https://') || img.startsWith('data:') || img.startsWith('blob:')) {
+      return img;
     }
+    return `data:image/jpeg;base64,${img}`;
   }
   // --- Local cache fallback: use the cached image written by UserProfile.js ---
   // Only apply for the current logged-in user (matched by userId stored in localStorage)
@@ -109,9 +109,14 @@ const getProfileSrc = (u) => {
   const uId = u._id || u.id;
   if (currentUserId && uId && String(currentUserId) === String(uId)) {
     const cached = localStorage.getItem('profileImageCache');
-    if (cached) return cached.startsWith('data:') ? cached : `data:image/jpeg;base64,${cached}`;
+    if (cached) {
+      if (cached.startsWith('http://') || cached.startsWith('https://') || cached.startsWith('data:') || cached.startsWith('blob:')) {
+        return cached;
+      }
+      return `data:image/jpeg;base64,${cached}`;
+    }
   }
-  return u.profilePic || u.image || '';
+  return '';
 };
 
 const formatTime = (date) => {

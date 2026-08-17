@@ -1814,15 +1814,13 @@ const ChatPage = () => {
     }
   };
   const getProfileSrc = (u) => {
-    if (!u) return '';   // prefer data URL or full URL fields you might have
-    if (u.profileImage) {
-      try {
-        return u.profileImage.startsWith('data:') ? u.profileImage : `data:image/jpeg;base64,${u.profileImage}`;
-      } catch (e) {
-        return u.profileImage;
-      }
+    if (!u) return '';
+    const img = typeof u === 'string' ? u : (u.profileImage || u.profilePic || u.image || '');
+    if (!img || typeof img !== 'string') return '';
+    if (img.startsWith('http://') || img.startsWith('https://') || img.startsWith('data:') || img.startsWith('blob:')) {
+      return img;
     }
-    return u.profilePic || u.image || '';
+    return `data:image/jpeg;base64,${img}`;
   };
 
   // Helper function to check if a user is online
@@ -4559,9 +4557,9 @@ const ChatPage = () => {
                 aria-label="profile-menu"
                 size="medium"
               >
-                {user && user.profileImage ? (
+                {user && (user.profileImage || user.profilePic) ? (
                   <Avatar
-                    src={user.profileImage.startsWith('data:') ? user.profileImage : `data:image/jpeg;base64,${user.profileImage}`}
+                    src={getProfileSrc(user)}
                     sx={{
                       width: { xs: 30, sm: 34, md: 38 },
                       height: { xs: 30, sm: 34, md: 38 },
@@ -4946,9 +4944,9 @@ const ChatPage = () => {
                   }
                 }}
               >
-                {user && user.profileImage ? (
+                {user && (user.profileImage || user.profilePic) ? (
                   <Avatar
-                    src={user.profileImage.startsWith('data:') ? user.profileImage : `data:image/jpeg;base64,${user.profileImage}`}
+                    src={getProfileSrc(user)}
                     sx={{ width: 34, height: 34 }}
                   />
                 ) : (
@@ -6720,13 +6718,7 @@ const ChatPage = () => {
             {/* Profile Image */}
             <Box
               component="img"
-              src={
-                quickProfileUser.profileImage
-                  ? (quickProfileUser.profileImage.startsWith('data:')
-                    ? quickProfileUser.profileImage
-                    : `data:image/jpeg;base64,${quickProfileUser.profileImage}`)
-                  : (quickProfileUser.profilePic || quickProfileUser.image || 'https://via.placeholder.com/250')
-              }
+              src={getProfileSrc(quickProfileUser) || 'https://via.placeholder.com/250'}
               alt={quickProfileUser.username || quickProfileUser.name}
               sx={{
                 width: '100%',
@@ -6738,11 +6730,7 @@ const ChatPage = () => {
               }}
               onClick={() => {
                 // Open the full-screen image viewer for the profile picture
-                const imgSrc = quickProfileUser.profileImage
-                  ? (quickProfileUser.profileImage.startsWith('data:')
-                    ? quickProfileUser.profileImage
-                    : `data:image/jpeg;base64,${quickProfileUser.profileImage}`)
-                  : (quickProfileUser.profilePic || quickProfileUser.image || '');
+                const imgSrc = getProfileSrc(quickProfileUser);
                 if (imgSrc) {
                   setFullScreenImage({ src: imgSrc, isProfileImage: true });
                 }
@@ -6812,11 +6800,7 @@ const ChatPage = () => {
           <IconButton
             onClick={() => {
               if (quickProfileUser) {
-                const imgSrc = quickProfileUser.profileImage
-                  ? (quickProfileUser.profileImage.startsWith('data:')
-                    ? quickProfileUser.profileImage
-                    : `data:image/jpeg;base64,${quickProfileUser.profileImage}`)
-                  : (quickProfileUser.profilePic || quickProfileUser.image || '');
+                const imgSrc = getProfileSrc(quickProfileUser);
                 if (imgSrc) {
                   setFullScreenImage({ src: imgSrc, isProfileImage: true });
                 }
@@ -6842,13 +6826,7 @@ const ChatPage = () => {
       >
         <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', p: 3 }}>
           <Avatar
-            src={
-              profileDialogUser?.profileImage
-                ? (profileDialogUser.profileImage.startsWith('data:')
-                  ? profileDialogUser.profileImage
-                  : `data:image/jpeg;base64,${profileDialogUser.profileImage}`)
-                : (profileDialogUser?.profilePic || profileDialogUser?.image)
-            }
+            src={getProfileSrc(profileDialogUser)}
             sx={{
               width: 100, height: 100, mb: 2, bgcolor: 'var(--primary-color, #f8bbd0)',
               border: '3px solid var(--primary-color, #ec407a)', fontSize: 40

@@ -340,7 +340,10 @@ const UserProfile = ({
 
   const getProfileImageSrc = (profileImage) => {
     if (!profileImage) return undefined;
-    return profileImage.startsWith('data:') ? profileImage : `data:image/jpeg;base64,${profileImage}`;
+    if (typeof profileImage === 'string' && (profileImage.startsWith('http://') || profileImage.startsWith('https://') || profileImage.startsWith('data:') || profileImage.startsWith('blob:'))) {
+      return profileImage;
+    }
+    return `data:image/jpeg;base64,${profileImage}`;
   };
 
   if (!user) {
