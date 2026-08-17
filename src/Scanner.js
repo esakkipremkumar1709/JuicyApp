@@ -46,12 +46,26 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
   const isMobile = useMediaQuery('(max-width:600px)');
   const socket = useSocket();
   
+  const [themeKey, setThemeKey] = useState(0);
   const [activeTab, setActiveTab] = useState(0); 
   const [isScanning, setIsScanning] = useState(false);
   const [cameraError, setCameraError] = useState(null);
   const [linkedDevices, setLinkedDevices] = useState([]);
   const [fetchingDevices, setFetchingDevices] = useState(false);
   const [logOutTarget, setLogOutTarget] = useState(null);
+
+  // Listen for theme changes dynamically
+  useEffect(() => {
+    const handleThemeChange = () => {
+      setThemeKey(prev => prev + 1);
+    };
+    window.addEventListener('themeChanged', handleThemeChange);
+    window.addEventListener('storage', handleThemeChange);
+    return () => {
+      window.removeEventListener('themeChanged', handleThemeChange);
+      window.removeEventListener('storage', handleThemeChange);
+    };
+  }, []);
   
   // Mobile generated linking code state
   const [generatedCode, setGeneratedCode] = useState('');
@@ -179,7 +193,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
   const handleScannedQR = async (scannedData) => {
     if (!scannedData) return;
 
-    if (String(scannedData).startsWith('juicee-web-')) {
+    if (String(scannedData).startsWith('juicy-web-') || String(scannedData).startsWith('juicy-web-')) {
       setIsScanning(false); // Stop camera
       
       // Set confirm targets and open Confirmation Dialog
@@ -389,32 +403,201 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
     toast.success('Username copied to clipboard!');
   };
 
-  const handleShareQR = () => {
-    if (navigator.share) {
-      navigator.share({
-        title: 'Juicee QR Code',
-        text: `Connect with me on Juicee: ${user?.username}`,
-      }).catch(console.error);
-    } else {
-      navigator.clipboard.writeText(user?.username || '');
-      toast.success('Username link copied for sharing!');
+  const generateShareCard = (username) => {
+    return new Promise((resolve, reject) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 720;
+      canvas.height = 1080;
+      const ctx = canvas.getContext('2d');
+
+      // 1. Draw beautiful Instagram-style gradient background
+      const grad = ctx.createLinearGradient(0, 0, 720, 1080);
+      grad.addColorStop(0, '#f06292');
+      grad.addColorStop(0.3, '#ff4d86');
+      grad.addColorStop(0.7, '#ff80ab');
+      grad.addColorStop(1, '#7928ca');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 720, 1080);
+
+      // 2. Draw white card shadow
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.15)';
+      ctx.shadowBlur = 40;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 20;
+
+      // 3. Draw rounded white card in center
+      const cardX = 100;
+      const cardY = 200;
+      const cardW = 520;
+      const cardH = 680;
+      const radius = 36;
+      ctx.fillStyle = '#ffffff';
+      
+      ctx.beginPath();
+      ctx.moveTo(cardX + radius, cardY);
+      ctx.lineTo(cardX + cardW - radius, cardY);
+      ctx.quadraticCurveTo(cardX + cardW, cardY, cardX + cardW, cardY + radius);
+      ctx.lineTo(cardX + cardW, cardY + cardH - radius);
+      ctx.quadraticCurveTo(cardX + cardW, cardY + cardH, cardX + cardW - radius, cardY + cardH);
+      ctx.lineTo(cardX + radius, cardY + cardH);
+      ctx.quadraticCurveTo(cardX, cardY + cardH, cardX, cardY + cardH - radius);
+      ctx.lineTo(cardX, cardY + radius);
+      ctx.quadraticCurveTo(cardX, cardY, cardX + radius, cardY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Reset shadow for next drawings
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
+
+      // 4. Draw card header "Juicy"
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#f06292';
+      ctx.font = 'bold 50px "Poppins", "Roboto", "Helvetica Neue", sans-serif';
+      ctx.fillText('Juicy', 360, 290);
+
+      // 5. Load and draw QR code
+      const qrImg = new Image();
+      qrImg.crossOrigin = 'anonymous'; // CRITICAL: Avoid tainting canvas
+      qrImg.onload = () => {
+        // Draw white background border for QR code
+        ctx.fillStyle = 'rgba(0,0,0,0.02)';
+        ctx.beginPath();
+        const qrBorderRadius = 16;
+        const qbx = 190, qby = 320, qbw = 340, qbh = 340;
+        ctx.moveTo(qbx + qrBorderRadius, qby);
+        ctx.lineTo(qbx + qbw - qrBorderRadius, qby);
+        ctx.quadraticCurveTo(qbx + qbw, qby, qbx + qbw, qby + qrBorderRadius);
+        ctx.lineTo(qbx + qbw, qby + qbh - qrBorderRadius);
+        ctx.quadraticCurveTo(qbx + qbw, qby + qbh, qbx + qbw - qrBorderRadius, qby + qbh);
+        ctx.lineTo(qbx + qrBorderRadius, qby + qbh);
+        ctx.quadraticCurveTo(qbx, qby + qbh, qbx, qby + qbh - qrBorderRadius);
+        ctx.lineTo(qbx, qby + qrBorderRadius);
+        ctx.quadraticCurveTo(qbx, qby, qbx + qrBorderRadius, qby);
+        ctx.closePath();
+        ctx.fill();
+
+        // Draw actual QR code image inside the border
+        ctx.drawImage(qrImg, 210, 340, 300, 300);
+
+        // 6. Draw username
+        ctx.fillStyle = '#121212';
+        ctx.font = 'bold 36px "Poppins", "Roboto", "Helvetica Neue", sans-serif';
+        ctx.fillText(`@${username}`, 360, 725);
+
+        // 7. Draw tagline
+        ctx.fillStyle = '#777777';
+        ctx.font = '500 20px "Poppins", "Roboto", "Helvetica Neue", sans-serif';
+        ctx.fillText('Scan to make a good conversation', 360, 775);
+
+        // 8. Draw bottom brand mark on the gradient
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 24px "Poppins", "Roboto", "Helvetica Neue", sans-serif';
+        ctx.fillText('Juicy Messenger', 360, 960);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.font = 'normal 16px "Poppins", "Roboto", "Helvetica Neue", sans-serif';
+        ctx.fillText('Share your QR code to connect instantly', 360, 990);
+
+        try {
+          const dataUrl = canvas.toDataURL('image/png');
+          resolve(dataUrl);
+        } catch (e) {
+          reject(e);
+        }
+      };
+
+      qrImg.onerror = (err) => {
+        reject(err);
+      };
+
+      // Set the source of the QR code image (pink color, matching card)
+      qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&color=f06292&data=${encodeURIComponent(username)}`;
+    });
+  };
+
+  const handleShareQR = async () => {
+    const toastId = toast.loading('Generating profile card...');
+    try {
+      const username = user?.username || 'JuicyUser';
+      const dataUrl = await generateShareCard(username);
+      
+      const { AudioRoute } = window.Capacitor.Plugins || {};
+      
+      if (AudioRoute && typeof AudioRoute.shareImage === 'function') {
+        toast.loading('Opening share sheet...', { id: toastId });
+        await AudioRoute.shareImage({
+          base64Data: dataUrl,
+          fileName: `${username}_Juicy_QR.png`
+        });
+        toast.success('Shared successfully!', { id: toastId });
+      } else {
+        if (navigator.share) {
+          const res = await fetch(dataUrl);
+          const blob = await res.blob();
+          const file = new File([blob], `${username}_Juicy_QR.png`, { type: 'image/png' });
+          
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            toast.loading('Opening share sheet...', { id: toastId });
+            await navigator.share({
+              files: [file],
+              title: `${username}'s Juicy Card`,
+              text: `Connect with me on Juicy: ${username}`
+            });
+            toast.success('Shared successfully!', { id: toastId });
+          } else {
+            await navigator.share({
+              title: `${username}'s Juicy QR`,
+              text: `Connect with me on Juicy: ${username}`,
+              url: window.location.origin
+            });
+            toast.success('Link shared successfully!', { id: toastId });
+          }
+        } else {
+          navigator.clipboard.writeText(username);
+          toast.success('Username copied to clipboard!', { id: toastId });
+        }
+      }
+    } catch (err) {
+      console.error('Error sharing QR card:', err);
+      toast.error('Could not share QR card', { id: toastId });
     }
   };
 
-  const handleDownloadQR = () => {
-    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&color=f06292&data=${encodeURIComponent(user?.username || 'JuiceeUser')}`;
-    const link = document.createElement('a');
-    link.href = qrUrl;
-    link.download = `${user?.username || 'JuiceeUser'}_QR.png`;
-    link.target = '_blank';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success('QR Code download started!');
+  const handleDownloadQR = async () => {
+    const toastId = toast.loading('Generating profile card for download...');
+    try {
+      const username = user?.username || 'JuicyUser';
+      const dataUrl = await generateShareCard(username);
+      
+      const { AudioRoute } = window.Capacitor.Plugins || {};
+      if (AudioRoute && typeof AudioRoute.saveFileToDownloads === 'function') {
+        await AudioRoute.saveFileToDownloads({
+          base64Data: dataUrl,
+          fileName: `${username}_Juicy_QR.png`,
+          mimeType: 'image/png'
+        });
+        toast.success('Juicy Card saved to Downloads!', { id: toastId });
+      } else {
+        const link = document.createElement('a');
+        link.href = dataUrl;
+        link.download = `${username}_Juicy_QR.png`;
+        link.target = '_blank';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        toast.success('Juicy Card download started!', { id: toastId });
+      }
+    } catch (err) {
+      console.error('Error downloading QR card:', err);
+      toast.error('Failed to download QR card', { id: toastId });
+    }
   };
 
   return (
     <Dialog
+      key={themeKey}
       open={open}
       onClose={() => {
         setIsScanning(false);
@@ -450,24 +633,26 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
             px: 3,
             py: 2.5,
             bgcolor: 'var(--surface-color, #ffffff)',
-            borderBottom: '1px solid rgba(240, 98, 146, 0.08)',
+            borderBottom: '1px solid rgba(240, 98, 146, 0.15)',
             position: 'sticky',
             top: 0,
             zIndex: 10,
             borderBottomLeftRadius: isMobile ? 0 : '20px',
             borderBottomRightRadius: isMobile ? 0 : '20px',
-            boxShadow: '0 4px 20px rgba(240, 98, 146, 0.03)'
+            boxShadow: '0 4px 20px rgba(0,0,0,0.03)'
           }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
               <IconButton
                 onClick={() => { setIsScanning(false); onClose(); }}
                 sx={{
-                  color: 'text.secondary',
-                  bgcolor: 'rgba(0,0,0,0.03)',
+                  color: 'var(--text-color, #121212)',
+                  opacity: 0.8,
+                  bgcolor: 'rgba(150,150,150,0.1)',
                   transition: 'all 0.2s',
                   '&:hover': {
-                    bgcolor: 'rgba(240, 98, 146, 0.08)',
+                    bgcolor: 'rgba(240, 98, 146, 0.15)',
                     color: 'var(--primary-color, #f06292)',
+                    opacity: 1,
                     transform: 'scale(1.05)'
                   },
                   '&:active': { transform: 'scale(0.95)' }
@@ -480,7 +665,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                 <Typography variant="h6" sx={{ fontWeight: 800, fontSize: '1.2rem', fontFamily: '"Poppins", sans-serif', color: 'var(--text-color, #121212)' }}>
                   Linked Devices
                 </Typography>
-                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: -0.25 }}>
+                <Typography variant="caption" sx={{ color: 'var(--text-color, #121212)', opacity: 0.7, display: 'block', mt: -0.25 }}>
                   Manage session logins & web access
                 </Typography>
               </Box>
@@ -494,7 +679,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
             onChange={(e, v) => setActiveTab(v)}
             variant="fullWidth"
             sx={{
-              borderBottom: '1px solid rgba(0,0,0,0.04)',
+              borderBottom: '1px solid rgba(150,150,150,0.12)',
               bgcolor: 'var(--surface-color, #ffffff)',
               '& .MuiTab-root': {
                 py: 2,
@@ -502,10 +687,12 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                 fontSize: '0.9rem',
                 textTransform: 'none',
                 fontFamily: '"Poppins", sans-serif',
-                color: 'text.secondary',
+                color: 'var(--text-color, #121212)',
+                opacity: 0.7,
                 transition: 'all 0.2s',
                 '&.Mui-selected': {
-                  color: 'var(--primary-color, #f06292)'
+                  color: 'var(--primary-color, #f06292)',
+                  opacity: 1
                 }
               },
               '& .MuiTabs-indicator': {
@@ -548,12 +735,12 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                       width: 68,
                       height: 68,
                       borderRadius: '20px',
-                      background: 'linear-gradient(135deg, rgba(240, 98, 146, 0.08) 0%, rgba(255, 128, 171, 0.08) 100%)',
-                      border: '1.5px solid rgba(240, 98, 146, 0.15)',
+                      background: 'rgba(240, 98, 146, 0.1)',
+                      border: '1.5px solid rgba(240, 98, 146, 0.2)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      boxShadow: '0 8px 24px rgba(240, 98, 146, 0.05)'
+                      boxShadow: '0 8px 24px rgba(0,0,0,0.05)'
                     }}>
                       <LaptopIcon sx={{ fontSize: 36, color: 'var(--primary-color, #f06292)' }} />
                     </Box>
@@ -565,7 +752,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     height: 4,
                     borderRadius: 2,
                     position: 'relative',
-                    background: 'rgba(240, 98, 146, 0.12)',
+                    background: 'rgba(240, 98, 146, 0.15)',
                     overflow: 'hidden'
                   }}>
                     <Box sx={{
@@ -574,7 +761,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                       left: 0,
                       height: '100%',
                       width: '30%',
-                      background: 'linear-gradient(90deg, #F06292, #FF80AB)',
+                      background: 'var(--primary-color, #f06292)',
                       borderRadius: 2,
                       animation: 'linkFlow 2s infinite linear',
                       '@keyframes linkFlow': {
@@ -599,12 +786,12 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                       width: 68,
                       height: 68,
                       borderRadius: '20px',
-                      background: 'linear-gradient(135deg, rgba(240, 98, 146, 0.08) 0%, rgba(255, 128, 171, 0.08) 100%)',
-                      border: '1.5px solid rgba(240, 98, 146, 0.15)',
+                      background: 'rgba(240, 98, 146, 0.1)',
+                      border: '1.5px solid rgba(240, 98, 146, 0.2)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      boxShadow: '0 8px 24px rgba(240, 98, 146, 0.05)'
+                      boxShadow: '0 8px 24px rgba(0,0,0,0.05)'
                     }}>
                       <PhoneIcon sx={{ fontSize: 36, color: 'var(--primary-color, #f06292)' }} />
                     </Box>
@@ -614,9 +801,9 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                 {/* Info Text */}
                 <Box sx={{ textAlign: 'center', mb: 4, px: 1 }}>
                   <Typography variant="body1" sx={{ fontWeight: 800, mb: 1, color: 'var(--text-color, #121212)', fontFamily: '"Poppins", sans-serif' }}>
-                    Use Juicee on other devices
+                    Use Juicy on other devices
                   </Typography>
-                  <Typography variant="body2" sx={{ color: 'text.secondary', maxWidth: 360, mx: 'auto', lineHeight: 1.5, fontSize: '0.85rem' }}>
+                  <Typography variant="body2" sx={{ color: 'var(--text-color, #121212)', opacity: 0.7, maxWidth: 360, mx: 'auto', lineHeight: 1.5, fontSize: '0.85rem' }}>
                     Link devices to scan QR codes and keep chatting on your browser, laptop, or desktop.
                   </Typography>
                 </Box>
@@ -636,12 +823,12 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                       fontFamily: '"Poppins", sans-serif',
                       px: 4,
                       bgcolor: 'var(--primary-color, #f06292)',
-                      backgroundImage: 'linear-gradient(135deg, #F06292 0%, #FF80AB 100%)',
                       color: '#fff',
                       boxShadow: '0 8px 20px rgba(240, 98, 146, 0.25)',
                       transition: 'all 0.2s',
                       '&:hover': {
-                        backgroundImage: 'linear-gradient(135deg, #e91e63 0%, #f06292 100%)',
+                        bgcolor: 'var(--primary-color, #f06292)',
+                        filter: 'brightness(0.95)',
                         boxShadow: '0 12px 28px rgba(240, 98, 146, 0.35)',
                         transform: 'scale(1.02)'
                       },
@@ -668,7 +855,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                       transition: 'all 0.2s',
                       '&:hover': {
                         borderColor: 'var(--primary-color, #f06292)',
-                        bgcolor: 'rgba(240, 98, 146, 0.04)',
+                        bgcolor: 'rgba(240, 98, 146, 0.08)',
                         transform: 'scale(1.02)'
                       },
                       '&:active': { transform: 'scale(0.97)' }
@@ -692,14 +879,14 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     <Card sx={{
                       borderRadius: '20px',
                       boxShadow: 'none',
-                      border: '1.5px dashed rgba(240, 98, 146, 0.15)',
-                      bgcolor: 'rgba(240, 98, 146, 0.02)',
+                      border: '1.5px dashed rgba(240, 98, 146, 0.25)',
+                      bgcolor: 'var(--surface-color, #ffffff)',
                       transition: 'all 0.2s',
                       '&:hover': {
-                        bgcolor: 'rgba(240, 98, 146, 0.04)'
+                        bgcolor: 'var(--surface-color, #ffffff)'
                       }
                     }}>
-                      <CardContent sx={{ py: 4.5, textAlign: 'center', color: 'text.secondary', fontSize: '0.85rem' }}>
+                      <CardContent sx={{ py: 4.5, textAlign: 'center', color: 'var(--text-color, #121212)', opacity: 0.7, fontSize: '0.85rem' }}>
                         No devices linked yet. Scan a QR code or generate a linking code to get started.
                       </CardContent>
                     </Card>
@@ -710,9 +897,9 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                           key={dev._id}
                           sx={{
                             borderRadius: '20px',
-                            boxShadow: '0 4px 15px rgba(0,0,0,0.03)',
-                            border: '1px solid rgba(240, 98, 146, 0.05)',
-                            bgcolor: 'var(--surface-color, #fff)',
+                            boxShadow: '0 4px 15px rgba(0,0,0,0.04)',
+                            border: '1px solid rgba(240, 98, 146, 0.15)',
+                            bgcolor: 'var(--surface-color, #ffffff)',
                             overflow: 'hidden',
                             transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
                             animation: 'slideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both',
@@ -723,8 +910,8 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                             },
                             '&:hover': {
                               transform: 'translateY(-2px)',
-                              boxShadow: '0 8px 24px rgba(240, 98, 146, 0.06)',
-                              borderColor: 'rgba(240, 98, 146, 0.2)'
+                              boxShadow: '0 8px 24px rgba(240, 98, 146, 0.1)',
+                              borderColor: 'var(--primary-color, #f06292)'
                             }
                           }}
                         >
@@ -735,13 +922,13 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                                 onClick={() => setLogOutTarget(dev)}
                                 sx={{
                                   color: '#ff3b30',
-                                  bgcolor: 'rgba(255, 59, 48, 0.05)',
+                                  bgcolor: 'rgba(255, 59, 48, 0.08)',
                                   width: 40,
                                   height: 40,
                                   borderRadius: '12px',
                                   transition: 'all 0.2s',
                                   '&:hover': {
-                                    bgcolor: 'rgba(255, 59, 48, 0.12)',
+                                    bgcolor: 'rgba(255, 59, 48, 0.16)',
                                     transform: 'scale(1.05)'
                                   },
                                   '&:active': {
@@ -758,9 +945,9 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                               <Avatar sx={{
                                 width: 44,
                                 height: 44,
-                                bgcolor: 'rgba(240, 98, 146, 0.08)',
+                                bgcolor: 'rgba(240, 98, 146, 0.1)',
                                 color: 'var(--primary-color, #f06292)',
-                                border: '1px solid rgba(240, 98, 146, 0.15)'
+                                border: '1px solid rgba(240, 98, 146, 0.2)'
                               }}>
                                 <LaptopIcon />
                               </Avatar>
@@ -783,10 +970,10 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                               }
                               secondary={
                                 <Box component="span" sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mt: 0.5 }}>
-                                  <Typography component="span" variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.78rem' }}>
+                                  <Typography component="span" variant="caption" sx={{ color: 'var(--text-color, #121212)', opacity: 0.7, display: 'block', fontSize: '0.78rem' }}>
                                     {dev.deviceName} • IP: {dev.ipAddress}
                                   </Typography>
-                                  <Typography component="span" variant="caption" sx={{ color: 'text.secondary', opacity: 0.7, display: 'block', fontSize: '0.75rem' }}>
+                                  <Typography component="span" variant="caption" sx={{ color: 'var(--text-color, #121212)', opacity: 0.5, display: 'block', fontSize: '0.75rem' }}>
                                     Linked on {new Date(dev.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
                                   </Typography>
                                 </Box>
@@ -811,9 +998,9 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
               }}>
                 <Card sx={{
                   borderRadius: '24px',
-                  boxShadow: '0 20px 40px rgba(240, 98, 146, 0.1)',
-                  border: '1px solid rgba(240, 98, 146, 0.15)',
-                  bgcolor: '#ffffff',
+                  boxShadow: '0 20px 40px rgba(0,0,0,0.1)',
+                  border: '1px solid rgba(240, 98, 146, 0.2)',
+                  bgcolor: 'var(--surface-color, #ffffff)',
                   p: 3.5,
                   width: '100%',
                   maxWidth: 320,
@@ -835,7 +1022,8 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     left: 16,
                     right: 16,
                     bottom: 16,
-                    border: '1.5px dashed rgba(240, 98, 146, 0.25)',
+                    border: '1.5px dashed var(--primary-color, #f06292)',
+                    opacity: 0.3,
                     borderRadius: '20px',
                     pointerEvents: 'none'
                   }} />
@@ -845,7 +1033,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     p: 2,
                     borderRadius: '16px',
                     bgcolor: '#ffffff',
-                    border: '1px solid rgba(0,0,0,0.04)',
+                    border: '1px solid rgba(0,0,0,0.08)',
                     boxShadow: 'inset 0 2px 8px rgba(0,0,0,0.02)',
                     display: 'flex',
                     justifyContent: 'center',
@@ -854,7 +1042,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     zIndex: 2
                   }}>
                     <img
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&color=f06292&data=${encodeURIComponent(user?.username || 'JuiceeUser')}`}
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&color=f06292&data=${encodeURIComponent(user?.username || 'JuicyUser')}`}
                       alt="My QR Code"
                       style={{
                         width: 200,
@@ -867,9 +1055,9 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
 
                   {/* Username */}
                   <Typography variant="h6" sx={{ fontWeight: 700, color: 'var(--text-color, #121212)', mb: 0.5, fontFamily: '"Poppins", sans-serif' }}>
-                    @{user?.username || 'JuiceeUser'}
+                    @{user?.username || 'JuicyUser'}
                   </Typography>
-                  <Typography variant="body2" sx={{ color: 'text.secondary', textAlign: 'center', mb: 3.5, px: 1, fontSize: '0.85rem' }}>
+                  <Typography variant="body2" sx={{ color: 'var(--text-color, #121212)', opacity: 0.7, textAlign: 'center', mb: 3.5, px: 1, fontSize: '0.85rem' }}>
                     Scan to make a good conversation
                   </Typography>
 
@@ -889,11 +1077,11 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                         fontSize: '0.85rem',
                         fontFamily: '"Poppins", sans-serif',
                         bgcolor: 'var(--primary-color, #f06292)',
-                        backgroundImage: 'linear-gradient(135deg, #F06292 0%, #FF80AB 100%)',
                         color: '#fff',
                         boxShadow: '0 4px 12px rgba(240, 98, 146, 0.25)',
                         '&:hover': {
-                          backgroundImage: 'linear-gradient(135deg, #e91e63 0%, #f06292 100%)'
+                          bgcolor: 'var(--primary-color, #f06292)',
+                          filter: 'brightness(0.95)'
                         },
                         '&:active': { transform: 'scale(0.97)' }
                       }}
@@ -917,7 +1105,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                         borderColor: 'rgba(240, 98, 146, 0.4)',
                         '&:hover': {
                           borderColor: 'var(--primary-color, #f06292)',
-                          bgcolor: 'rgba(240, 98, 146, 0.04)'
+                          bgcolor: 'rgba(240, 98, 146, 0.08)'
                         },
                         '&:active': { transform: 'scale(0.97)' }
                       }}
@@ -935,9 +1123,10 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                       textTransform: 'none',
                       fontWeight: 700,
                       fontFamily: '"Poppins", sans-serif',
-                      color: 'text.secondary',
+                      color: 'var(--text-color, #121212)',
+                      opacity: 0.7,
                       fontSize: '0.8rem',
-                      '&:hover': { color: 'var(--primary-color, #f06292)' }
+                      '&:hover': { color: 'var(--primary-color, #f06292)', opacity: 1 }
                     }}
                   >
                     Copy Username
@@ -1043,8 +1232,8 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     left: 0,
                     width: 30,
                     height: 30,
-                    borderTop: '4px solid #F06292',
-                    borderLeft: '4px solid #F06292',
+                    borderTop: '4px solid var(--primary-color, #F06292)',
+                    borderLeft: '4px solid var(--primary-color, #F06292)',
                     borderTopLeftRadius: '20px'
                   },
                   '&::after': {
@@ -1054,8 +1243,8 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     right: 0,
                     width: 30,
                     height: 30,
-                    borderTop: '4px solid #F06292',
-                    borderRight: '4px solid #F06292',
+                    borderTop: '4px solid var(--primary-color, #F06292)',
+                    borderRight: '4px solid var(--primary-color, #F06292)',
                     borderTopRightRadius: '20px'
                   }
                 }}>
@@ -1066,8 +1255,8 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     left: 0,
                     width: 30,
                     height: 30,
-                    borderBottom: '4px solid #F06292',
-                    borderLeft: '4px solid #F06292',
+                    borderBottom: '4px solid var(--primary-color, #F06292)',
+                    borderLeft: '4px solid var(--primary-color, #F06292)',
                     borderBottomLeftRadius: '20px'
                   }} />
                   <Box sx={{
@@ -1076,8 +1265,8 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     right: 0,
                     width: 30,
                     height: 30,
-                    borderBottom: '4px solid #F06292',
-                    borderRight: '4px solid #F06292',
+                    borderBottom: '4px solid var(--primary-color, #F06292)',
+                    borderRight: '4px solid var(--primary-color, #F06292)',
                     borderBottomRightRadius: '20px'
                   }} />
 
@@ -1087,8 +1276,8 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     left: '5%',
                     width: '90%',
                     height: '3px',
-                    background: 'linear-gradient(90deg, transparent, #FF80AB, #F06292, #FF80AB, transparent)',
-                    boxShadow: '0 0 15px #F06292, 0 0 8px #FF80AB',
+                    background: 'linear-gradient(90deg, transparent, var(--primary-color, #FF80AB), var(--primary-color, #F06292), transparent)',
+                    boxShadow: '0 0 15px var(--primary-color, #F06292)',
                     opacity: 0.9,
                     animation: 'scanAnimation 2.5s infinite ease-in-out',
                     '@keyframes scanAnimation': {
@@ -1127,7 +1316,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                 textAlign: 'center',
                 zIndex: 8
               }}>
-                <QrCodeScannerIcon sx={{ fontSize: 60, color: 'text.secondary', opacity: 0.3, mb: 2 }} />
+                <QrCodeScannerIcon sx={{ fontSize: 60, color: 'rgba(255,255,255,0.4)', opacity: 0.5, mb: 2 }} />
                 <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.7)', mb: 3.5, lineHeight: 1.5 }}>
                   {cameraError}
                 </Typography>
@@ -1142,11 +1331,11 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     fontWeight: 700,
                     fontFamily: '"Poppins", sans-serif',
                     bgcolor: 'var(--primary-color, #f06292)',
-                    backgroundImage: 'linear-gradient(135deg, #F06292 0%, #FF80AB 100%)',
                     px: 3,
                     color: '#fff',
                     '&:hover': {
-                      backgroundImage: 'linear-gradient(135deg, #e91e63 0%, #f06292 100%)'
+                      bgcolor: 'var(--primary-color, #f06292)',
+                      filter: 'brightness(0.95)'
                     }
                   }}
                 >
@@ -1175,12 +1364,12 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
           }
         }}
       >
-        <DialogTitle sx={{ fontWeight: 700, pb: 1, display: 'flex', alignItems: 'center', gap: 1.5, fontFamily: '"Poppins", sans-serif', fontSize: '1.2rem' }}>
-          <KeyIcon sx={{ color: 'var(--primary-color)' }} />
+        <DialogTitle sx={{ fontWeight: 700, pb: 1, display: 'flex', alignItems: 'center', gap: 1.5, fontFamily: '"Poppins", sans-serif', fontSize: '1.2rem', color: 'var(--text-color, #121212)' }}>
+          <KeyIcon sx={{ color: 'var(--primary-color, #f06292)' }} />
           Your Linking Code
         </DialogTitle>
         <DialogContent>
-          <Typography variant="body2" sx={{ color: 'text.secondary', mb: 3, lineHeight: 1.5 }}>
+          <Typography variant="body2" sx={{ color: 'var(--text-color, #121212)', opacity: 0.7, mb: 3, lineHeight: 1.5 }}>
             Enter this code on your desktop screen to link the devices.
           </Typography>
 
@@ -1191,9 +1380,9 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                 sx={{
                   width: 44,
                   height: 48,
-                  bgcolor: 'rgba(240, 98, 146, 0.05)',
+                  bgcolor: 'rgba(240, 98, 146, 0.08)',
                   borderRadius: '12px',
-                  border: '1.5px solid rgba(240, 98, 146, 0.15)',
+                  border: '1.5px solid rgba(240, 98, 146, 0.25)',
                   display: 'flex',
                   justifyContent: 'center',
                   alignItems: 'center',
@@ -1211,8 +1400,9 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button
             onClick={() => setGeneratedCodeOpen(false)}
-            color="inherit"
             sx={{
+              color: 'var(--text-color, #121212)',
+              opacity: 0.8,
               textTransform: 'none',
               fontWeight: 700,
               fontFamily: '"Poppins", sans-serif',
@@ -1243,18 +1433,18 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
           }
         }}
       >
-        <DialogTitle sx={{ fontWeight: 700, pb: 1, fontFamily: '"Poppins", sans-serif', fontSize: '1.25rem' }}>
+        <DialogTitle sx={{ fontWeight: 700, pb: 1, fontFamily: '"Poppins", sans-serif', fontSize: '1.25rem', color: 'var(--text-color, #121212)' }}>
           Confirm Link Device?
         </DialogTitle>
         <DialogContent>
-          <Typography variant="body2" sx={{ color: 'text.secondary', mb: 3, lineHeight: 1.5 }}>
+          <Typography variant="body2" sx={{ color: 'var(--text-color, #121212)', opacity: 0.7, mb: 3, lineHeight: 1.5 }}>
             Do you want to authorize and log in to the following desktop device?
           </Typography>
 
           <Card sx={{
-            bgcolor: 'rgba(240, 98, 146, 0.04)',
+            bgcolor: 'var(--background-color, rgba(240, 98, 146, 0.04))',
             boxShadow: 'none',
-            border: '1px solid rgba(240, 98, 146, 0.1)',
+            border: '1px solid rgba(240, 98, 146, 0.15)',
             borderRadius: '16px',
             p: 0.5,
             mb: 1.5
@@ -1263,10 +1453,10 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                 <Avatar sx={{
                   bgcolor: 'rgba(240, 98, 146, 0.1)',
-                  color: 'var(--primary-color)',
+                  color: 'var(--primary-color, #f06292)',
                   width: 44,
                   height: 44,
-                  border: '1px solid rgba(240, 98, 146, 0.15)'
+                  border: '1px solid rgba(240, 98, 146, 0.2)'
                 }}>
                   <LaptopIcon />
                 </Avatar>
@@ -1274,7 +1464,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                   <Typography variant="body2" sx={{ fontWeight: 700, color: 'var(--text-color, #121212)' }}>
                     {confirmBrowser?.browserName || 'Web Client'}
                   </Typography>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', mt: 0.25, display: 'block' }}>
+                  <Typography variant="caption" sx={{ color: 'var(--text-color, #121212)', opacity: 0.7, mt: 0.25, display: 'block' }}>
                     {confirmBrowser?.osName || 'Desktop OS'} • IP: {confirmBrowser?.ipAddress || '127.0.0.1'}
                   </Typography>
                 </Box>
@@ -1287,7 +1477,8 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
             onClick={() => handleConfirmLink(false)}
             disabled={confirmingLink}
             sx={{
-              color: 'text.secondary',
+              color: 'var(--text-color, #121212)',
+              opacity: 0.7,
               textTransform: 'none',
               fontWeight: 700,
               fontFamily: '"Poppins", sans-serif',
@@ -1302,8 +1493,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
             disabled={confirmingLink}
             variant="contained"
             sx={{
-              bgcolor: 'var(--primary-color)',
-              backgroundImage: 'linear-gradient(135deg, #F06292 0%, #FF80AB 100%)',
+              bgcolor: 'var(--primary-color, #f06292)',
               color: '#fff',
               textTransform: 'none',
               fontWeight: 700,
@@ -1312,7 +1502,8 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
               px: 3,
               boxShadow: '0 4px 12px rgba(240, 98, 146, 0.25)',
               '&:hover': {
-                backgroundImage: 'linear-gradient(135deg, #e91e63 0%, #f06292 100%)'
+                bgcolor: 'var(--primary-color, #f06292)',
+                filter: 'brightness(0.95)'
               },
               '&:active': { transform: 'scale(0.97)' }
             }}
@@ -1337,11 +1528,11 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
           }
         }}
       >
-        <DialogTitle sx={{ fontWeight: 700, pb: 1, fontFamily: '"Poppins", sans-serif', fontSize: '1.2rem' }}>
+        <DialogTitle sx={{ fontWeight: 700, pb: 1, fontFamily: '"Poppins", sans-serif', fontSize: '1.2rem', color: 'var(--text-color, #121212)' }}>
           Unlink Device?
         </DialogTitle>
         <DialogContent>
-          <Typography variant="body2" sx={{ color: 'text.secondary', lineHeight: 1.5 }}>
+          <Typography variant="body2" sx={{ color: 'var(--text-color, #121212)', opacity: 0.8, lineHeight: 1.5 }}>
             Are you sure you want to log out and unlink <strong>{logOutTarget?.browserName}</strong> on <strong>{logOutTarget?.osName}</strong>?
           </Typography>
         </DialogContent>
@@ -1349,7 +1540,8 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
           <Button
             onClick={() => setLogOutTarget(null)}
             sx={{
-              color: 'text.secondary',
+              color: 'var(--text-color, #121212)',
+              opacity: 0.7,
               textTransform: 'none',
               fontWeight: 700,
               fontFamily: '"Poppins", sans-serif',

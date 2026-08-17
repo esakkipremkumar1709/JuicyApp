@@ -19,7 +19,7 @@ import java.nio.charset.StandardCharsets;
 public class CallActionReceiver extends BroadcastReceiver {
 
     private static final String TAG = "JuicyCallReceiver";
-    private static final String DEFAULT_BACKEND_URL = "https://juicy-6e2y.onrender.com";
+    private static final String DEFAULT_BACKEND_URL = "https://juicyapp.in";
 
     @Override
     public void onReceive(Context context, Intent intent) {

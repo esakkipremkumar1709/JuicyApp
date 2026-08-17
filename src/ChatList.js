@@ -40,8 +40,8 @@ import logoImage from './logo/juicee2.png';
 
 const loveBotUser = {
   _id: 'lovebot',
-  username: 'Aura Bot ✨',
-  name: 'Aura Bot',
+  username: 'jerry Bot ✨',
+  name: 'jerry Bot',
   profilePic: loveBotImg,
   isBot: true,
   online: true
@@ -232,7 +232,7 @@ const ChatList = ({
                   <Box
                     component="img"
                     src={logoImage}
-                    alt="Juicee"
+                    alt="Juicy"
                     sx={{
                       height: !isMobile ? 38 : 48,
                       width: 'auto',
@@ -334,7 +334,7 @@ const ChatList = ({
           />
           <Divider
             sx={{
-              my: 1,
+              my: 0.25,
               bgcolor: ' #f4e8ecff',
               opacity: 0.3
             }}
@@ -484,12 +484,29 @@ const ChatList = ({
                                   fontSize: '0.82rem'
                                 }}
                               >
-                                {messages[member._id][messages[member._id].length - 1].text ||
-                                  (messages[member._id][messages[member._id].length - 1].image
-                                    ? '📷 Photo'
-                                    : messages[member._id][messages[member._id].length - 1].audio
-                                      ? '🎵 Voice message'
-                                      : 'Media')}
+                                {(() => {
+                                  const lastMsg = messages[member._id][messages[member._id].length - 1];
+                                  if (lastMsg.text) {
+                                    if (lastMsg.text.startsWith('JUICY_GAME:')) {
+                                      try {
+                                        const jsonStr = lastMsg.text.indexOf('{') !== -1 ? lastMsg.text.slice(lastMsg.text.indexOf('{')) : lastMsg.text.substring(11);
+                                        const gameData = JSON.parse(jsonStr);
+                                        const gameType = gameData.gameType;
+                                        const gameName = gameType === 'tictactoe'
+                                          ? 'Tic Tac Toe'
+                                          : (gameType === 'truthordare' ? 'Truth or Dare' : 'Rock Paper Scissors');
+                                        return `🎮 ${gameName}`;
+                                      } catch (e) {
+                                        return '🎮 Game';
+                                      }
+                                    }
+                                    return lastMsg.text;
+                                  }
+                                  if (lastMsg.image) return '📷 Photo';
+                                  if (lastMsg.audio) return '🎵 Voice message';
+                                  if (lastMsg.document) return '📄 Document';
+                                  return 'Media';
+                                })()}
                               </Typography>
                             ) : (
                               <Typography variant="body2" sx={{ color: '#aaa', fontSize: '0.82rem', fontStyle: 'italic' }}>
@@ -542,7 +559,7 @@ const ChatList = ({
       {bottomNav === 0 && showChatList && !selectedUser && showFinder && (
         <Fab
           ref={loveBotFabRef}
-          aria-label="aurabot"
+          aria-label="jerrybot"
           onClick={() => handleSelectUser(loveBotUser)}
           sx={{
             position: 'absolute',
@@ -560,7 +577,7 @@ const ChatList = ({
             overflow: 'hidden'
           }}
         >
-          <img src={loveBotImg} alt="AuraBot" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          <img src={loveBotImg} alt="jerryBot" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         </Fab>
       )}
 

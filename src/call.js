@@ -23,6 +23,9 @@ import CallReceivedIcon from '@mui/icons-material/CallReceived';
 import CallMadeIcon from '@mui/icons-material/CallMade';
 import CallMissedIcon from '@mui/icons-material/CallMissed';
 import DeleteIcon from '@mui/icons-material/Delete';
+import PhoneInTalkIcon from '@mui/icons-material/PhoneInTalk';
+import VideoCallIcon from '@mui/icons-material/VideoCall';
+import CloseIcon from '@mui/icons-material/Close';
 import toast from 'react-hot-toast';
 import useSwipeBack from './hooks/useSwipeBack';
 import API_BASE_URL from './config/apiConfig';
@@ -34,7 +37,7 @@ const WHATSAPP_TEAL = '#075E54';
 const WHITE = '#FFFFFF';
 const GRAY_TEXT = '#5F6A6A';
 
-const Call = ({ callLogs = [] }) => {
+const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
     useSwipeBack(); // Default threshold is 80px
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
@@ -59,6 +62,7 @@ const Call = ({ callLogs = [] }) => {
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [deleteType, setDeleteType] = useState(null); // 'all' | 'single'
     const [selectedLogId, setSelectedLogId] = useState(null);
+    const [selectedCallUser, setSelectedCallUser] = useState(null);
 
     // Fetch call logs from backend on mount
     useEffect(() => {
@@ -69,13 +73,13 @@ const Call = ({ callLogs = [] }) => {
                     setLoading(false);
                     return;
                 }
-
                 const response = await fetch(`${API_BASE_URL}/api/call-logs/${userId}`);
                 if (response.ok) {
                     const data = await response.json();
                     // Transform backend data to match UI format
                     const transformedLogs = data.map(log => ({
                         id: log._id,
+                        targetUserId: log.callerId === userId ? log.receiverId : log.callerId,
                         name: log.callerId === userId ? log.receiverUsername : log.callerUsername,
                         image: log.callerId === userId ? log.receiverProfileImage : log.callerProfileImage,
                         type: log.status === 'missed' ? 'missed' : (log.callerId === userId ? 'outgoing' : 'incoming'),
@@ -182,7 +186,6 @@ const Call = ({ callLogs = [] }) => {
                 toast.error('Error deleting call log');
             }
         }
-
         // Reset deletion states
         setDeleteType(null);
         setSelectedLogId(null);
@@ -193,14 +196,15 @@ const Call = ({ callLogs = [] }) => {
             sx={{
                 width: '100%',
                 height: isMobile ? 'calc(100dvh - 120px)' : '100%',
-                p: 2,
+                p: isMobile ? 1 : 2,
+                pt: isMobile ? 1 : 2,
                 overflowY: 'auto',
                 bgcolor: 'var(--background-color, #ffffff)',
                 fontFamily: 'Poppins, sans-serif',
             }}
         >
             {/* Header with Title and Clear All Button */}
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, px: 1 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: isMobile ? 1 : 2, px: 1 }}>
                 <Typography variant="h6" sx={{ fontWeight: 700, color: 'var(--text-color, #000000)' }}>
                     Call History
                 </Typography>
@@ -209,7 +213,7 @@ const Call = ({ callLogs = [] }) => {
                         <IconButton
                             onClick={triggerDeleteAllConfirm}
                             sx={{
-                                color: '#f44336',
+                                color: 'var(--primary-color, #f44336)',
                                 '&:hover': { bgcolor: 'rgba(244, 67, 54, 0.08)' }
                             }}
                         >
@@ -237,6 +241,7 @@ const Call = ({ callLogs = [] }) => {
                     {displayLogs.map((log, index) => (
                         <ListItem
                             key={log.id || index}
+                            onClick={() => setSelectedCallUser(log)}
                             sx={{
                                 bgcolor: 'var(--surface-color, #fff)',
                                 borderRadius: 3,
@@ -246,6 +251,13 @@ const Call = ({ callLogs = [] }) => {
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
+                                cursor: 'pointer',
+                                transition: 'all 0.2s ease',
+                                '&:hover': {
+                                    bgcolor: 'var(--background-color, #fff0f4)',
+                                    transform: 'translateY(-1px)',
+                                    boxShadow: '0px 4px 12px rgba(0,0,0,0.08)'
+                                }
                             }}
                         >
                             <Box sx={{ display: 'flex', alignItems: 'center', flex: 1 }}>
@@ -308,8 +320,17 @@ const Call = ({ callLogs = [] }) => {
                                         onClick={(e) => triggerDeleteSingleConfirm(log.id, e)}
                                         size="small"
                                         sx={{
-                                            color: 'rgba(0,0,0,0.3)',
-                                            '&:hover': { color: '#f44336', bgcolor: 'rgba(244, 67, 54, 0.08)' }
+                                            color: 'var(--primary-color, #ff4d86)',
+                                            bgcolor: 'var(--background-color, rgba(244, 67, 54, 0.08))',
+                                            borderRadius: '50%',
+                                            p: 0.8,
+                                            border: '1px solid var(--border-color, rgba(255, 77, 134, 0.2))',
+                                            transition: 'all 0.2s ease',
+                                            '&:hover': {
+                                                color: '#f44336',
+                                                bgcolor: 'rgba(244, 67, 54, 0.15)',
+                                                transform: 'scale(1.1)'
+                                            }
                                         }}
                                     >
                                         <DeleteIcon fontSize="small" />
@@ -320,6 +341,128 @@ const Call = ({ callLogs = [] }) => {
                     ))}
                 </List>
             )}
+
+            {/* User Caller Section Action Dialog */}
+            <Dialog
+                open={Boolean(selectedCallUser)}
+                onClose={() => setSelectedCallUser(null)}
+                PaperProps={{
+                    sx: {
+                        borderRadius: 4,
+                        p: 2.5,
+                        width: '90%',
+                        maxWidth: 340,
+                        bgcolor: 'var(--surface-color, #ffffff)',
+                        color: 'var(--text-color, #000000)',
+                        boxShadow: '0 12px 40px rgba(0,0,0,0.2)',
+                        textAlign: 'center',
+                        position: 'relative'
+                    }
+                }}
+            >
+                <IconButton
+                    onClick={() => setSelectedCallUser(null)}
+                    sx={{
+                        position: 'absolute',
+                        top: 12,
+                        right: 12,
+                        color: 'var(--text-color, #999)',
+                        '&:hover': { bgcolor: 'rgba(0,0,0,0.05)' }
+                    }}
+                >
+                    <CloseIcon fontSize="small" />
+                </IconButton>
+
+                {selectedCallUser && (
+                    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', pt: 1 }}>
+                        <Avatar
+                            src={selectedCallUser.image}
+                            sx={{
+                                width: 80,
+                                height: 80,
+                                mb: 1.5,
+                                border: '3px solid var(--primary-color, #ff4d86)',
+                                boxShadow: '0 4px 14px rgba(0,0,0,0.12)',
+                                fontSize: 32
+                            }}
+                        />
+                        <Typography variant="h6" sx={{ fontWeight: 700, color: 'var(--text-color, #000000)', mb: 0.5 }}>
+                            {selectedCallUser.name}
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: GRAY_TEXT, mb: 2.5, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                            {getCallIcon(selectedCallUser.type)}
+                            {selectedCallUser.type === 'missed' ? 'Missed call' : selectedCallUser.type === 'incoming' ? 'Incoming call' : 'Outgoing call'} • {selectedCallUser.time}
+                        </Typography>
+
+                        {/* Audio and Video Call Action Buttons */}
+                        <Box sx={{ display: 'flex', justifyContent: 'center', gap: 2, width: '100%', mb: 1 }}>
+                            {/* Audio Call Button */}
+                            <Button
+                                variant="contained"
+                                onClick={() => {
+                                    const target = selectedCallUser.targetUserId || selectedCallUser.id;
+                                    if (onInitiateCall) {
+                                        onInitiateCall(target, 'audio');
+                                    } else {
+                                        toast.success(`Starting audio call with ${selectedCallUser.name}...`);
+                                    }
+                                    setSelectedCallUser(null);
+                                }}
+                                startIcon={<PhoneInTalkIcon />}
+                                sx={{
+                                    flex: 1,
+                                    bgcolor: '#34c759',
+                                    color: '#fff',
+                                    borderRadius: 3,
+                                    py: 1.2,
+                                    fontWeight: 600,
+                                    textTransform: 'none',
+                                    boxShadow: '0 4px 14px rgba(52, 199, 89, 0.3)',
+                                    '&:hover': {
+                                        bgcolor: '#28a745',
+                                        boxShadow: '0 6px 18px rgba(52, 199, 89, 0.45)',
+                                        transform: 'scale(1.02)'
+                                    }
+                                }}
+                            >
+                                Audio
+                            </Button>
+
+                            {/* Video Call Button */}
+                            <Button
+                                variant="contained"
+                                onClick={() => {
+                                    const target = selectedCallUser.targetUserId || selectedCallUser.id;
+                                    if (onInitiateCall) {
+                                        onInitiateCall(target, 'video');
+                                    } else {
+                                        toast.success(`Starting video call with ${selectedCallUser.name}...`);
+                                    }
+                                    setSelectedCallUser(null);
+                                }}
+                                startIcon={<VideoCallIcon />}
+                                sx={{
+                                    flex: 1,
+                                    bgcolor: 'var(--primary-color, #ff4d86)',
+                                    color: '#fff',
+                                    borderRadius: 3,
+                                    py: 1.2,
+                                    fontWeight: 600,
+                                    textTransform: 'none',
+                                    boxShadow: '0 4px 14px rgba(255, 77, 134, 0.3)',
+                                    '&:hover': {
+                                        bgcolor: 'var(--primary-color, #ff3373)',
+                                        boxShadow: '0 6px 18px rgba(255, 77, 134, 0.45)',
+                                        transform: 'scale(1.02)'
+                                    }
+                                }}
+                            >
+                                Video
+                            </Button>
+                        </Box>
+                    </Box>
+                )}
+            </Dialog>
 
             {/* Custom MUI Delete Confirmation Dialog */}
             <Dialog

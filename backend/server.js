@@ -26,13 +26,13 @@ if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
 if (serviceAccount) {
   admin.initializeApp({
     credential: admin.credential.cert(serviceAccount),
-    projectId: process.env.FIREBASE_PROJECT_ID || 'juicee-144d1'
+    projectId: process.env.FIREBASE_PROJECT_ID || 'juicy1-96e7b'
   });
   console.log('✅ Firebase Admin SDK initialized');
 } else {
   try {
     admin.initializeApp({
-      projectId: process.env.FIREBASE_PROJECT_ID || 'juicee-144d1'
+      projectId: process.env.FIREBASE_PROJECT_ID || 'juicy1-96e7b'
     });
     console.log('✅ Firebase Admin SDK initialized with default credentials');
   } catch (err) {
@@ -62,11 +62,12 @@ const corsOptions = {
       'https://localhost',
       'http://localhost:3000',
       'http://localhost:5000',
+      'capacitor://localhost',
       'https://juicee-30ie.onrender.com/',
-      'https://juicy-6e2y.onrender.com/',
+      'https://juicyapp.in/',
       'https://juicee-30ie.onrender.com',
       'https://juicy.lcind.space',
-      'https://juicy.lcind.space/',
+      'https://juicyapp.in',
       process.env.FRONTEND_URL || 'http://localhost:3000'
     ];
 
@@ -143,12 +144,14 @@ async function startServer() {
           const allowedOrigins = [
             'http://localhost',
             'https://localhost',
-            'https://juicy-6e2y.onrender.com',
+            'capacitor://localhost',
+            'https://juicy.lcind.space',
             'http://localhost:3000',
             'http://localhost:5000',
             'https://juicee-30ie.onrender.com',
             'https://juicy.lcind.space',
-            'https://juicy.lcind.space/',
+            'https://juicyapp.in',
+            'https://juicyapp.in/',
             process.env.FRONTEND_URL || 'http://localhost:3000'
           ];
 
@@ -209,34 +212,35 @@ async function startServer() {
     const socketUserIds = {}; // socketId -> userId
     const onlineUsersSockets = {}; // userId -> Set of socketIds (tracks unique active connections)
     let usersInChat = {}; // { userId: chatWithId }
+    const userAppStates = {}; // userId -> 'foreground' | 'background'
 
     // Helper to broadcast online users filtered by block status
     const broadcastOnlineUsers = async () => {
       try {
         const onlineUserIdsList = Object.keys(onlineUsersSockets).filter(id => onlineUsersSockets[id] && onlineUsersSockets[id].size > 0);
-        
+
         // Find blocked relationship among online users
         const users = await User.find({
           _id: { $in: onlineUserIdsList }
         }).select('_id blockedUsers.userId');
-        
+
         const blockMap = {};
         users.forEach(u => {
           blockMap[String(u._id)] = new Set(u.blockedUsers ? u.blockedUsers.map(b => String(b.userId)) : []);
         });
-        
+
         const sockets = await io.fetchSockets();
         for (const s of sockets) {
           const sUserId = socketUserIds[s.id];
           if (!sUserId) continue;
-          
+
           const filteredOnlineUsers = onlineUserIdsList.filter(otherId => {
             if (otherId === sUserId) return true;
             if (blockMap[sUserId] && blockMap[sUserId].has(otherId)) return false;
             if (blockMap[otherId] && blockMap[otherId].has(sUserId)) return false;
             return true;
           });
-          
+
           s.emit('online_users', filteredOnlineUsers);
         }
       } catch (err) {
@@ -260,6 +264,15 @@ async function startServer() {
         // 🟢 CRITICAL FIX: Send current online users list immediately on connection
         broadcastOnlineUsers();
       }
+
+      // Track app state (foreground/background)
+      socket.on('app_state', ({ state }) => {
+        const uid = socketUserIds[socket.id];
+        if (uid) {
+          userAppStates[uid] = state;
+          console.log(`📱 User ${uid} app_state changed to: ${state}`);
+        }
+      });
 
       // Join QR linking room
       socket.on('join_qr_room', ({ sessionId }) => {
@@ -489,22 +502,23 @@ async function startServer() {
             try {
               const receiverUser = await User.findById(message.receiverId).select('fcmToken username');
               if (receiverUser && receiverUser.fcmToken) {
-                // Check if receiver is NOT currently connected via socket
+                // Check if receiver is NOT currently connected via socket or in background
                 const receiverOnline = onlineUsersSockets[String(message.receiverId)];
                 const isReceiverInChat = usersInChat[String(message.receiverId)] === String(message.senderId);
-                
-                // Send FCM push if receiver is offline OR not actively chatting with sender
-                if (!receiverOnline || receiverOnline.size === 0 || !isReceiverInChat) {
+                const isReceiverBackground = userAppStates[String(message.receiverId)] === 'background';
+
+                // Send FCM push if receiver is offline, not actively chatting with sender, OR in background
+                if (!receiverOnline || receiverOnline.size === 0 || !isReceiverInChat || isReceiverBackground) {
                   const senderUser = await User.findById(message.senderId).select('username profilePic');
                   if (senderUser) {
                     const msgPreview = message.type === 'image' ? '📷 Photo'
                       : message.type === 'video' ? '🎥 Video'
-                      : message.type === 'audio' ? '🎵 Voice message'
-                      : message.type === 'document' ? '📄 Document'
-                      : message.type === 'contact' ? '👤 Contact'
-                      : message.type === 'location' ? '📍 Location'
-                      : (message.text || 'New message').substring(0, 100);
-                    
+                        : message.type === 'audio' ? '🎵 Voice message'
+                          : message.type === 'document' ? '📄 Document'
+                            : message.type === 'contact' ? '👤 Contact'
+                              : message.type === 'location' ? '📍 Location'
+                                : (message.text || 'New message').substring(0, 100);
+
                     await sendMessageNotification(receiverUser, senderUser, msgPreview);
                     console.log('🔔 FCM push sent to', receiverUser.username || message.receiverId);
                   }
@@ -722,9 +736,20 @@ async function startServer() {
           friends.forEach(friend => {
             socket.to(String(friend._id)).emit('receive_mood', mood);
           });
+        } catch (error) {
+          console.error('Error sharing mood via socket:', error);
+        }
+      });
 
+      // Socket event to broadcast mood likes
+      socket.on('like_mood', ({ moodId, targetUserId, likes, likerUserId, isLiked }) => {
+        try {
+          if (targetUserId) {
+            socket.to(String(targetUserId)).emit('receive_mood_like', { moodId, targetUserId, likes, likerUserId, isLiked });
+          }
+          socket.broadcast.emit('receive_mood_like', { moodId, targetUserId, likes, likerUserId, isLiked });
         } catch (err) {
-          console.error('Socket share_mood error:', err);
+          console.error('Socket like_mood error:', err);
         }
       });
 
@@ -824,7 +849,7 @@ async function startServer() {
               User.findById(receiverId).select('fcmToken username'),
             ]);
             if (recipientUser && recipientUser.fcmToken && callerUser) {
-              await sendCallNotification(recipientUser, callerUser, callType);
+              await sendCallNotification(recipientUser, callerUser, callType, data.signal);
               console.log('🔔 FCM call push sent to', recipientUser.username || receiverId);
             }
           } catch (fcmErr) {
@@ -862,6 +887,23 @@ async function startServer() {
           console.log(`✅ Answer signal sent successfully`);
         } catch (error) {
           console.error('❌ answerCall handler error:', error);
+        }
+      });
+
+      // ✅ NEW: Handle trickle ICE candidates exchange
+      socket.on('iceCandidate', (data) => {
+        try {
+          const targetUserId = String(data.to);
+          const senderId = socketUserIds[socket.id];
+          if (targetUserId) {
+            console.log(`📡 Relaying trickle ICE candidate from ${senderId} to ${targetUserId}`);
+            io.to(targetUserId).emit('iceCandidate', {
+              from: senderId,
+              candidate: data.candidate
+            });
+          }
+        } catch (error) {
+          console.error('❌ iceCandidate handler error:', error);
         }
       });
 

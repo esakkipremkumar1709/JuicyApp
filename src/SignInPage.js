@@ -11,6 +11,7 @@ import {
   InputAdornment,
   Checkbox,
   FormControlLabel,
+  Divider,
 } from "@mui/material";
 import React, { useState, useEffect, useRef } from "react";
 import Visibility from "@mui/icons-material/Visibility";
@@ -21,6 +22,7 @@ import { keyframes } from '@emotion/react';
 import "@fontsource/pacifico";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import CancelRoundedIcon from "@mui/icons-material/CancelRounded";
+import LocalPhoneIcon from "@mui/icons-material/LocalPhone";
 import Dialog from "@mui/material/Dialog";
 import DialogContent from "@mui/material/DialogContent";
 import Slide from "@mui/material/Slide";
@@ -126,6 +128,21 @@ function SignInPage() {
     }
   }, [activeTheme]);
 
+  useEffect(() => {
+    const handleStorageChange = () => {
+      try {
+        const savedTheme = localStorage.getItem('appTheme');
+        if (savedTheme) setActiveTheme(JSON.parse(savedTheme));
+      } catch (e) {}
+    };
+    window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('themeChanged', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('themeChanged', handleStorageChange);
+    };
+  }, []);
+
   const getSolidPrimary = (primary) => {
     if (primary && primary.startsWith('linear-gradient')) {
       const match = primary.match(/#(?:[0-9a-fA-F]{3}){1,2}/);
@@ -151,6 +168,7 @@ function SignInPage() {
   const WHATSAPP_TEAL = solidPrimary;
   const WHITE = activeTheme.colors.surface;
   const LIGHT_GRAY = activeTheme.colors.background;
+  const INPUT_TEXT_COLOR = activeTheme.colors.text || '#000000';
   const TEXT_GRAY = `rgba(${rgbText}, 0.65)`;
   const BORDER_GRAY = `rgba(${rgbText}, 0.12)`;
 
@@ -189,8 +207,188 @@ function SignInPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [resetStatus, setResetStatus] = useState(""); // '', 'processing', 'done', 'error'
 
+  // --- GOOGLE SIGN-IN STATES & HANDLERS ---
+  const [googleClientId, setGoogleClientId] = useState(() => {
+    return process.env.REACT_APP_GOOGLE_CLIENT_ID || localStorage.getItem('google_client_id') || '111876729169551705044.apps.googleusercontent.com';
+  });
+  const [googleTokenInput, setGoogleTokenInput] = useState('');
+  const [googleModalOpen, setGoogleModalOpen] = useState(false);
+  const [isGsiLoaded, setIsGsiLoaded] = useState(false);
+  const googleBtnRef = React.useRef(null);
 
-  // Logo animation state
+  // Google Sign-In Phone Number Prompt State
+  const [phoneModalOpen, setPhoneModalOpen] = useState(false);
+  const [googlePhoneInput, setGooglePhoneInput] = useState('');
+  const [phoneSaving, setPhoneSaving] = useState(false);
+  const [phoneError, setPhoneError] = useState('');
+  const [pendingGoogleUser, setPendingGoogleUser] = useState(null);
+
+  const handleGoogleResponse = async (response) => {
+    if (!response || !response.credential) {
+      showPopup(false, "Google Sign-In was cancelled.");
+      return;
+    }
+
+    try {
+      showPopup(true, "Signing in with Google...");
+      const res = await fetch(`${API_BASE_URL}/api/google-login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: response.credential }),
+      });
+
+      const result = await res.json();
+      if (res.ok && result.token && result.user) {
+        localStorage.setItem('userId', result.user._id);
+        localStorage.setItem('token', result.token);
+        if (result.user.username) {
+          localStorage.setItem('username', result.user.username);
+        }
+        if (result.user.profileImage) {
+          localStorage.setItem('profileImage', result.user.profileImage);
+        }
+
+        if (typeof window !== 'undefined' && window.Capacitor) {
+          const { AudioRoute } = window.Capacitor.Plugins || {};
+          if (AudioRoute && typeof AudioRoute.saveSession === 'function') {
+            AudioRoute.saveSession({
+              userId: result.user._id,
+              token: result.token,
+              username: result.user.username || '',
+              profileImage: result.user.profileImage || ''
+            }).catch(err => console.warn('Native saveSession error:', err));
+          }
+        }
+
+        if (result.requirePhone) {
+          setPendingGoogleUser({ token: result.token, user: result.user });
+          setPhoneModalOpen(true);
+        } else {
+          showPopup(true, result.message || "Google Sign-In successful!");
+          setTimeout(() => navigate("/chat"), 1200);
+        }
+      } else {
+        showPopup(false, result.message || "Google Sign-In failed.");
+      }
+    } catch (err) {
+      console.error("Google login error:", err);
+      showPopup(false, "Network error during Google Sign-In.");
+    }
+  };
+
+  const handleSaveGooglePhone = async () => {
+    if (!googlePhoneInput.trim()) {
+      setPhoneError("Please enter a valid mobile number.");
+      return;
+    }
+    setPhoneSaving(true);
+    setPhoneError("");
+    try {
+      const uId = pendingGoogleUser?.user?._id || localStorage.getItem('userId');
+      const res = await fetch(`${API_BASE_URL}/api/save-google-phone`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: uId,
+          phone: googlePhoneInput.trim()
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        if (data.user && data.user.phone) {
+          localStorage.setItem('phone', data.user.phone);
+        }
+        setPhoneModalOpen(false);
+        showPopup(true, "Mobile number saved successfully!");
+        setTimeout(() => navigate("/chat"), 1200);
+      } else {
+        setPhoneError(data.message || "Failed to save mobile number.");
+      }
+    } catch (err) {
+      setPhoneError("Server error. Please try again.");
+    } finally {
+      setPhoneSaving(false);
+    }
+  };
+
+  useEffect(() => {
+    const initializeGoogleGsi = () => {
+      if (window.google && window.google.accounts && window.google.accounts.id) {
+        if (googleClientId) {
+          try {
+            window.google.accounts.id.initialize({
+              client_id: googleClientId,
+              callback: handleGoogleResponse,
+              auto_select: false,
+              ux_mode: 'popup',
+              context: 'signin',
+            });
+            setIsGsiLoaded(true);
+            if (googleBtnRef.current) {
+              googleBtnRef.current.innerHTML = '';
+              window.google.accounts.id.renderButton(googleBtnRef.current, {
+                theme: 'outline',
+                size: 'large',
+                width: '100%',
+                text: 'continue_with',
+                shape: 'rectangular',
+              });
+            }
+          } catch (e) {
+            console.warn("GSI init error:", e);
+          }
+        }
+      }
+    };
+
+    if (window.google && window.google.accounts) {
+      initializeGoogleGsi();
+    } else {
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      script.onload = () => {
+        setIsGsiLoaded(true);
+        initializeGoogleGsi();
+      };
+      document.body.appendChild(script);
+    }
+  }, [googleClientId]);
+
+  const handleGoogleSignIn = () => {
+    if (!googleClientId) {
+      setGoogleModalOpen(true);
+    } else if (window.google && window.google.accounts && window.google.accounts.id) {
+      try {
+        window.google.accounts.id.prompt((notification) => {
+          if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+            const btn = googleBtnRef.current ? googleBtnRef.current.querySelector('div[role="button"]') : null;
+            if (btn) btn.click();
+          }
+        });
+      } catch (e) {
+        setGoogleModalOpen(true);
+      }
+    } else {
+      setGoogleModalOpen(true);
+    }
+  };
+
+  const handleManualGoogleSubmit = async () => {
+    if (!googleTokenInput.trim()) return;
+    setGoogleModalOpen(false);
+    let val = googleTokenInput.trim();
+    if (val.includes('.apps.googleusercontent.com') || /^\d+$/.test(val)) {
+      if (/^\d+$/.test(val)) val = `${val}.apps.googleusercontent.com`;
+      localStorage.setItem('google_client_id', val);
+      setGoogleClientId(val);
+      showPopup(true, "Client ID saved! Click Sign in with Google again.");
+    } else {
+      await handleGoogleResponse({ credential: val });
+    }
+    setGoogleTokenInput('');
+  };
   const [isLoaded, setIsLoaded] = useState(false);
   const [logoLoaded, setLogoLoaded] = useState(false);
 
@@ -278,9 +476,7 @@ function SignInPage() {
           body: JSON.stringify({ email, password }),
         });
 
-        const result = await response.json();
-
-        if (response.ok) {
+        const result = await response.json();        if (response.ok) {
           localStorage.setItem('userId', result.user._id);
           localStorage.setItem('token', result.token);
           if (result.user.username) {
@@ -289,8 +485,22 @@ function SignInPage() {
           if (result.user.profileImage) {
             localStorage.setItem('profileImage', result.user.profileImage);
           }
+
+          // Sync to Android native SharedPreferences for persistent backup
+          if (typeof window !== 'undefined' && window.Capacitor) {
+            const { AudioRoute } = window.Capacitor.Plugins || {};
+            if (AudioRoute && typeof AudioRoute.saveSession === 'function') {
+              AudioRoute.saveSession({
+                userId: result.user._id,
+                token: result.token,
+                username: result.user.username || '',
+                profileImage: result.user.profileImage || ''
+              }).catch(err => console.warn('Native saveSession error:', err));
+            }
+          }
+
           showPopup(true, result.message || "Login successful!");
-          setTimeout(() => navigate("/chat"), 2000);
+          setTimeout(() => navigate("/chat"), 1500);
         } else {
           showPopup(false, result.message || "Invalid credentials.");
         }
@@ -389,37 +599,60 @@ function SignInPage() {
     }, 1200);
   };
 
-  // Auto-redirect if already logged in
+  // Auto-redirect if already logged in (WhatsApp-style 0ms instant redirect)
   useEffect(() => {
-    const userId = localStorage.getItem('userId');
-    const token = localStorage.getItem('token');
-    if (token && userId) {
-      fetch(`${API_BASE_URL}/api/verify-token`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
+    const checkSession = async () => {
+      let userId = localStorage.getItem('userId');
+      let token = localStorage.getItem('token');
+
+      // Native fallback if localStorage was cleared by WebView
+      if ((!token || !userId) && typeof window !== 'undefined' && window.Capacitor) {
+        const { AudioRoute } = window.Capacitor.Plugins || {};
+        if (AudioRoute && typeof AudioRoute.getSession === 'function') {
+          try {
+            const sess = await AudioRoute.getSession();
+            if (sess && sess.token && sess.userId) {
+              userId = sess.userId;
+              token = sess.token;
+              localStorage.setItem('userId', sess.userId);
+              localStorage.setItem('token', sess.token);
+              if (sess.username) localStorage.setItem('username', sess.username);
+              if (sess.profileImage) localStorage.setItem('profileImage', sess.profileImage);
+            }
+          } catch (err) {
+            console.warn('Native getSession error:', err);
+          }
         }
-      })
-      .then(res => {
-        if (!res.ok) throw new Error('Token verification failed');
-        return res.json();
-      })
-      .then(data => {
-        if (data.valid) {
-          navigate('/chat');
-        } else {
-          localStorage.removeItem('userId');
-          localStorage.removeItem('token');
-        }
-      })
-      .catch(err => {
-        console.warn('Startup token validation failed/offline:', err);
-        // If offline, allow navigating to chat for cached/offline usage
-        navigate('/chat');
-      });
-    } else {
-      localStorage.removeItem('userId');
-      localStorage.removeItem('token');
-    }
+      }
+
+      if (token && userId) {
+        // ✅ INSTANT direct navigation to chat (0ms lag, no flashing SignInPage)
+        navigate('/chat', { replace: true });
+
+        // Background silent token verification
+        fetch(`${API_BASE_URL}/api/verify-token`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+        .then(res => res.ok ? res.json() : { valid: false })
+        .then(data => {
+          if (data && data.valid === false) {
+            localStorage.removeItem('userId');
+            localStorage.removeItem('token');
+            if (typeof window !== 'undefined' && window.Capacitor) {
+              const { AudioRoute } = window.Capacitor.Plugins || {};
+              if (AudioRoute && typeof AudioRoute.clearSession === 'function') {
+                AudioRoute.clearSession().catch(() => {});
+              }
+            }
+            navigate('/signin', { replace: true });
+          }
+        })
+        .catch(err => {
+          console.warn('Background token check offline:', err);
+        });
+      }
+    };
+    checkSession();
   }, [navigate]);
 
   return (
@@ -447,6 +680,7 @@ function SignInPage() {
               padding: { xs: 2, sm: 3 },
               borderRadius: 3,
               bgcolor: WHITE,
+              color: INPUT_TEXT_COLOR,
               boxShadow: 'none',
             }}
           >
@@ -520,8 +754,18 @@ function SignInPage() {
                   sx={{
                     backgroundColor: LIGHT_GRAY,
                     borderRadius: 2,
+                    '& .MuiInputBase-input': {
+                      color: INPUT_TEXT_COLOR,
+                    },
+                    '& .MuiInputLabel-root': {
+                      color: TEXT_GRAY,
+                      '&.Mui-focused': {
+                        color: WHATSAPP_GREEN,
+                      },
+                    },
                     '& .MuiOutlinedInput-root': {
                       borderRadius: 2,
+                      color: INPUT_TEXT_COLOR,
                       '& fieldset': {
                         borderColor: 'transparent',
                       },
@@ -554,10 +798,17 @@ function SignInPage() {
                       sx={{
                         backgroundColor: LIGHT_GRAY,
                         borderRadius: 2,
+                        '& .MuiInputLabel-root': {
+                          color: TEXT_GRAY,
+                          '&.Mui-focused': {
+                            color: WHATSAPP_GREEN,
+                          },
+                        },
                         "& .MuiInputBase-root": {
                           height: 56,
                           boxSizing: "border-box",
                           borderRadius: 2,
+                          color: INPUT_TEXT_COLOR,
                           '& fieldset': {
                             borderColor: 'transparent',
                           },
@@ -570,6 +821,7 @@ function SignInPage() {
                         },
                         "& .MuiInputBase-input": {
                           padding: "16px 14px",
+                          color: INPUT_TEXT_COLOR,
                         },
                       }}
                       InputProps={{
@@ -619,16 +871,21 @@ function SignInPage() {
                           borderRadius: 2,
                           pointerEvents: "none",
                           boxShadow: hiddenFocused ? `0 0 0 3px ${WHATSAPP_GREEN}30` : "none",
+                          '& .MuiInputLabel-root': {
+                            color: TEXT_GRAY,
+                          },
                           "& .MuiInputBase-root": {
                             height: 56,
                             boxSizing: "border-box",
                             borderRadius: 2,
+                            color: INPUT_TEXT_COLOR,
                             '& fieldset': {
                               borderColor: 'transparent',
                             },
                           },
                           "& .MuiInputBase-input": {
                             padding: "16px 14px",
+                            color: INPUT_TEXT_COLOR,
                           },
                         }}
                       />
@@ -655,6 +912,7 @@ function SignInPage() {
                           padding: "0",
                           margin: 0,
                           fontSize: "1rem",
+                          color: INPUT_TEXT_COLOR,
                           boxSizing: "border-box",
                         }}
                       />
@@ -707,6 +965,81 @@ function SignInPage() {
                 >
                   Sign In
                 </Button>
+
+                {/* --- OR DIVIDER & GOOGLE SIGN-IN BUTTON --- */}
+                <Box sx={{ display: 'flex', alignItems: 'center', my: 2, width: '100%' }}>
+                  <Divider sx={{ flexGrow: 1, borderColor: BORDER_GRAY }} />
+                  <Typography variant="body2" sx={{ px: 1.5, color: TEXT_GRAY, fontSize: '0.8rem', fontWeight: 500 }}>
+                    OR
+                  </Typography>
+                  <Divider sx={{ flexGrow: 1, borderColor: BORDER_GRAY }} />
+                </Box>
+
+                <Box
+                  sx={{
+                    position: 'relative',
+                    width: '100%',
+                    display: 'flex',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    minHeight: 48,
+                  }}
+                >
+                  <Button
+                    fullWidth
+                    variant="outlined"
+                    onClick={handleGoogleSignIn}
+                    startIcon={
+                      <svg width="20" height="20" viewBox="0 0 24 24">
+                        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+                        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+                      </svg>
+                    }
+                    sx={{
+                      height: 48,
+                      borderRadius: 3,
+                      textTransform: "none",
+                      fontWeight: 600,
+                      fontSize: "0.95rem",
+                      color: INPUT_TEXT_COLOR,
+                      borderColor: BORDER_GRAY,
+                      backgroundColor: LIGHT_GRAY,
+                      "&:hover": {
+                        backgroundColor: "#f8f9fa",
+                        borderColor: WHATSAPP_GREEN,
+                      },
+                      boxShadow: "0 2px 6px rgba(0,0,0,0.05)",
+                      transition: "all 0.3s ease",
+                    }}
+                  >
+                    Sign in with Google
+                  </Button>
+
+                  {/* Overlaid / Native GIS Google button element */}
+                  <Box
+                    ref={googleBtnRef}
+                    sx={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      width: '100%',
+                      height: '100%',
+                      opacity: 0.01,
+                      zIndex: 2,
+                      overflow: 'hidden',
+                      display: googleClientId ? 'block' : 'none',
+                      '& iframe': {
+                        width: '100% !important',
+                        height: '100% !important',
+                        transform: 'scale(1.2)',
+                        transformOrigin: 'top left',
+                        cursor: 'pointer',
+                      }
+                    }}
+                  />
+                </Box>
               </Box>
 
               <Grid container justifyContent="center" sx={{ mt: 2 }}>
@@ -791,14 +1124,16 @@ function SignInPage() {
             minWidth: 350,
             px: 3,
             py: 2,
+            bgcolor: WHITE,
+            color: INPUT_TEXT_COLOR,
           },
         }}
       >
-        <DialogTitle sx={{ fontFamily: "Pacifico, cursive", fontWeight: "bold", ml: 8 }}>
+        <DialogTitle sx={{ fontFamily: "Pacifico, cursive", fontWeight: "bold", ml: 8, color: WHATSAPP_TEAL }}>
           Forgot Password
         </DialogTitle>
         <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <Typography sx={{ fontWeight: "bold" }}>
+          <Typography sx={{ fontWeight: "bold", color: INPUT_TEXT_COLOR }}>
             Username/Email: <span style={{ color: WHATSAPP_GREEN }}>{document.getElementById("email")?.value || ""}</span>
           </Typography>
           <TextField
@@ -809,8 +1144,15 @@ function SignInPage() {
             sx={{
               backgroundColor: LIGHT_GRAY,
               borderRadius: 1,
+              '& .MuiInputBase-input': {
+                color: INPUT_TEXT_COLOR,
+              },
+              '& .MuiInputLabel-root': {
+                color: TEXT_GRAY,
+              },
               '& .MuiOutlinedInput-root': {
                 borderRadius: 2,
+                color: INPUT_TEXT_COLOR,
               }
             }}
           />
@@ -865,14 +1207,16 @@ function SignInPage() {
             minWidth: 350,
             px: 3,
             py: 2,
+            bgcolor: WHITE,
+            color: INPUT_TEXT_COLOR,
           },
         }}
       >
-        <DialogTitle sx={{ fontFamily: "Pacifico, cursive", fontWeight: "bold", ml: 8 }}>
+        <DialogTitle sx={{ fontFamily: "Pacifico, cursive", fontWeight: "bold", ml: 8, color: WHATSAPP_TEAL }}>
           Reset Password
         </DialogTitle>
         <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <Typography sx={{ fontWeight: "bold" }}>
+          <Typography sx={{ fontWeight: "bold", color: INPUT_TEXT_COLOR }}>
             Username/Email: <span style={{ color: WHATSAPP_GREEN }}>{document.getElementById("email")?.value || ""}</span>
           </Typography>
           <TextField
@@ -884,8 +1228,15 @@ function SignInPage() {
             sx={{
               backgroundColor: LIGHT_GRAY,
               borderRadius: 1,
+              '& .MuiInputBase-input': {
+                color: INPUT_TEXT_COLOR,
+              },
+              '& .MuiInputLabel-root': {
+                color: TEXT_GRAY,
+              },
               '& .MuiOutlinedInput-root': {
                 borderRadius: 2,
+                color: INPUT_TEXT_COLOR,
               }
             }}
           />
@@ -898,8 +1249,15 @@ function SignInPage() {
             sx={{
               backgroundColor: LIGHT_GRAY,
               borderRadius: 1,
+              '& .MuiInputBase-input': {
+                color: INPUT_TEXT_COLOR,
+              },
+              '& .MuiInputLabel-root': {
+                color: TEXT_GRAY,
+              },
               '& .MuiOutlinedInput-root': {
                 borderRadius: 2,
+                color: INPUT_TEXT_COLOR,
               }
             }}
           />
@@ -941,6 +1299,166 @@ function SignInPage() {
         </DialogActions>
       </Dialog>
 
+      {/* Google Client ID / Auth Token Modal */}
+      <Dialog
+        open={googleModalOpen}
+        TransitionComponent={Transition}
+        keepMounted
+        onClose={() => setGoogleModalOpen(false)}
+        PaperProps={{
+          sx: {
+            borderRadius: 3,
+            minWidth: 340,
+            px: 3,
+            py: 2,
+            bgcolor: WHITE,
+            color: INPUT_TEXT_COLOR,
+          },
+        }}
+      >
+        <DialogTitle sx={{ fontFamily: "Pacifico, cursive", fontWeight: "bold", textAlign: "center", color: WHATSAPP_TEAL }}>
+          Sign in with Google
+        </DialogTitle>
+        <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
+          <Typography variant="body2" sx={{ color: TEXT_GRAY }}>
+            {googleClientId 
+              ? "Click to sign in with your Google account ID or enter your token below:"
+              : "Please enter your Google OAuth Client ID or ID Token to complete sign-in:"}
+          </Typography>
+          <TextField
+            label={googleClientId ? "Google ID Token / Credential" : "Google Client ID or ID Token"}
+            placeholder={googleClientId ? "Paste Google ID Token..." : "your-client-id.apps.googleusercontent.com"}
+            value={googleTokenInput}
+            onChange={e => setGoogleTokenInput(e.target.value)}
+            fullWidth
+            multiline
+            rows={2}
+            sx={{
+              backgroundColor: LIGHT_GRAY,
+              borderRadius: 1,
+              '& .MuiInputBase-input': {
+                color: INPUT_TEXT_COLOR,
+                fontSize: '0.85rem'
+              },
+              '& .MuiInputLabel-root': {
+                color: TEXT_GRAY,
+              },
+              '& .MuiOutlinedInput-root': {
+                borderRadius: 2,
+                color: INPUT_TEXT_COLOR,
+              }
+            }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button
+            variant="contained"
+            sx={{ bgcolor: "#ef1c1c", "&:hover": { bgcolor: "#cc1818" }, borderRadius: 5, textTransform: 'none' }}
+            onClick={() => setGoogleModalOpen(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            sx={{ bgcolor: WHATSAPP_GREEN, "&:hover": { bgcolor: WHATSAPP_DARK_GREEN }, borderRadius: 5, textTransform: 'none' }}
+            onClick={handleManualGoogleSubmit}
+          >
+            Submit
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Google Sign-In Phone Number Prompt Dialog */}
+      <Dialog
+        open={phoneModalOpen}
+        TransitionComponent={Transition}
+        keepMounted
+        onClose={() => {
+          setPhoneModalOpen(false);
+          showPopup(true, "Signed in successfully!");
+          setTimeout(() => navigate("/chat"), 1000);
+        }}
+        PaperProps={{
+          sx: {
+            borderRadius: 3,
+            minWidth: 340,
+            px: 3,
+            py: 2,
+            bgcolor: WHITE,
+            color: INPUT_TEXT_COLOR,
+          },
+        }}
+      >
+        <DialogTitle sx={{ fontFamily: "Pacifico, cursive", fontWeight: "bold", textAlign: "center", color: WHATSAPP_TEAL }}>
+          Enter Mobile Number
+        </DialogTitle>
+        <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
+          <Typography variant="body2" sx={{ color: TEXT_GRAY }}>
+            Please enter your mobile number to complete your registration:
+          </Typography>
+          <TextField
+            label="Mobile Number"
+            placeholder="e.g. +1 234 567 8900"
+            type="tel"
+            value={googlePhoneInput}
+            onChange={e => {
+              setGooglePhoneInput(e.target.value);
+              setPhoneError("");
+            }}
+            fullWidth
+            autoFocus
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <LocalPhoneIcon sx={{ color: WHATSAPP_GREEN }} />
+                </InputAdornment>
+              ),
+            }}
+            sx={{
+              backgroundColor: LIGHT_GRAY,
+              borderRadius: 1,
+              '& .MuiInputBase-input': {
+                color: INPUT_TEXT_COLOR,
+                fontSize: '0.95rem'
+              },
+              '& .MuiInputLabel-root': {
+                color: TEXT_GRAY,
+              },
+              '& .MuiOutlinedInput-root': {
+                borderRadius: 2,
+                color: INPUT_TEXT_COLOR,
+              }
+            }}
+          />
+          {phoneError && (
+            <Typography variant="caption" sx={{ color: "#ef1c1c", fontWeight: "bold" }}>
+              {phoneError}
+            </Typography>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button
+            variant="outlined"
+            sx={{ borderRadius: 5, textTransform: 'none', color: TEXT_GRAY, borderColor: BORDER_GRAY }}
+            onClick={() => {
+              setPhoneModalOpen(false);
+              showPopup(true, "Signed in successfully!");
+              setTimeout(() => navigate("/chat"), 1000);
+            }}
+            disabled={phoneSaving}
+          >
+            Skip for now
+          </Button>
+          <Button
+            variant="contained"
+            sx={{ bgcolor: WHATSAPP_GREEN, "&:hover": { bgcolor: WHATSAPP_DARK_GREEN }, borderRadius: 5, textTransform: 'none' }}
+            onClick={handleSaveGooglePhone}
+            disabled={phoneSaving}
+          >
+            {phoneSaving ? "Saving..." : "Save & Continue"}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
     </>
   );

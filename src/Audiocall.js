@@ -612,21 +612,6 @@ const Audiocall = ({ videoCall, user, selectedUser, dbFriends, handleCallEnd, an
               }}>
                 {videoCall.call.callerName || 'Unknown'}
               </Typography>
-
-              {/* Caller Number or Email */}
-              <Typography sx={{
-                fontSize: '1rem',
-                opacity: 0.8,
-                fontWeight: 500,
-                mb: 2.5,
-                textShadow: '0 1px 5px rgba(0,0,0,0.2)'
-              }}>
-                {(() => {
-                  const callerUser = videoCall.call?.from ? dbFriends.find(f => f._id === videoCall.call.from) : null;
-                  return callerUser?.phone || callerUser?.email || '+62 1234 5678';
-                })()}
-              </Typography>
-
               {/* Ringing status with dot */}
               <Box sx={{
                 display: 'flex',
@@ -795,10 +780,47 @@ const Audiocall = ({ videoCall, user, selectedUser, dbFriends, handleCallEnd, an
               animation: 'float 6s ease-in-out infinite'
             }} />
 
-            {/* Avatar - Display correct user on both sides */}
+            {/* Call Header - Display correct username on top */}
+            <Box sx={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              textAlign: 'center',
+              pt: { xs: 3, sm: 4 },
+              pb: { xs: 2, sm: 3 },
+              background: 'linear-gradient(to bottom, rgba(0,0,0,0.6), transparent)',
+              zIndex: 5
+            }}>
+              {/* Display correct name */}
+              <Typography sx={{
+                fontSize: { xs: 28, sm: 36 },
+                fontWeight: 700,
+                color: '#fff',
+                textShadow: '0 2px 8px rgba(0,0,0,0.3)'
+              }}>
+                {(() => {
+                  // If we initiated, show selectedUser name
+                  if (selectedUser) {
+                    return selectedUser?.username || selectedUser?.name || 'Unknown';
+                  }
+                  // If we received, show caller name
+                  if (videoCall.call?.callerName) {
+                    return videoCall.call.callerName;
+                  }
+                  return 'Unknown';
+                })()}
+              </Typography>
+            </Box>
+
+            {/* Avatar & Call Info - Display profile picture with duration and status below */}
             <Box sx={{
               position: 'relative',
-              mt: { xs: 8, sm: 10 },
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              mt: { xs: 11, sm: 13 },
+              zIndex: 5,
               animation: 'slideDown 0.8s cubic-bezier(0.34, 1.56, 0.64, 1)'
             }}>
               {/* Get the correct profile picture */}
@@ -836,54 +858,22 @@ const Audiocall = ({ videoCall, user, selectedUser, dbFriends, handleCallEnd, an
                 }
                 return null;
               })()}
-            </Box>
 
-            {/* Call Info - Display correct username on both sides */}
-            <Box sx={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              textAlign: 'center',
-              pt: { xs: 3, sm: 4 },
-              pb: { xs: 2, sm: 3 },
-              background: 'linear-gradient(to bottom, rgba(0,0,0,0.6), transparent)',
-              zIndex: 5
-            }}>
-              {/* Display correct name */}
-              <Typography sx={{
-                fontSize: { xs: 28, sm: 36 },
-                fontWeight: 700,
-                mb: 1,
-                color: '#fff',
-                textShadow: '0 2px 8px rgba(0,0,0,0.3)'
-              }}>
-                {(() => {
-                  // If we initiated, show selectedUser name
-                  if (selectedUser) {
-                    return selectedUser?.username || selectedUser?.name || 'Unknown';
-                  }
-                  // If we received, show caller name
-                  if (videoCall.call?.callerName) {
-                    return videoCall.call.callerName;
-                  }
-                  return 'Unknown';
-                })()}
-              </Typography>
-
-              {/* Call Duration Timer */}
+              {/* Call Duration Timer - Moved to bottom of profile image */}
               <Typography sx={{
                 fontSize: { xs: 18, sm: 22 },
                 fontWeight: 600,
                 fontFamily: 'monospace',
                 color: '#fff',
                 opacity: 0.9,
-                mb: 1
+                mt: 2,
+                mb: 1,
+                textShadow: '0 2px 4px rgba(0,0,0,0.5)'
               }}>
                 {videoCall.callDuration}
               </Typography>
 
-              {/* Call Status */}
+              {/* Call Status - Moved to bottom of profile image */}
               <Box sx={{
                 display: 'flex',
                 alignItems: 'center',
@@ -902,7 +892,8 @@ const Audiocall = ({ videoCall, user, selectedUser, dbFriends, handleCallEnd, an
                   fontSize: '0.9rem',
                   color: '#fff',
                   opacity: 0.85,
-                  fontWeight: 500
+                  fontWeight: 500,
+                  textShadow: '0 1px 3px rgba(0,0,0,0.5)'
                 }}>
                   {videoCall.stream ? 'Connected' : 'Connecting...'}
                 </Typography>

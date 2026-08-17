@@ -52,11 +52,10 @@ import { usePushNotifications } from './notify';
 import { useMessageAnimations, HeartKeyframes, FloatingHearts, CelebrationCanvas } from './MessgeFormat';
 import ShareFriendsDialog from './ShareFriends';
 import ChatList from './ChatList';
-
-
+import { UserGuideModal, USER_GUIDE_STORAGE_KEY } from './UserGuideModal';
 import { Keyboard } from '@capacitor/keyboard';
+import { App as CapacitorApp } from '@capacitor/app';
 import './ChatPage.css';
-
 import Call from './call';
 import { useInitializeCalls } from './initializeCalls';
 import useNetworkStatus from './hooks/useNetworkStatus';
@@ -64,7 +63,7 @@ import { useTheme } from '@mui/material/styles';
 import API_BASE_URL from './config/apiConfig';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { FileOpener } from '@capawesome-team/capacitor-file-opener';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import Profile from './Profile';
 import newJuicyLogo from './logo/juicee2.png';
 import Settings from './Settings';
@@ -96,8 +95,8 @@ import SportsEsportsIcon from '@mui/icons-material/SportsEsports';
 
 const loveBotUser = {
   _id: 'lovebot',
-  username: 'Aura Bot ✨',
-  name: 'Aura Bot',
+  username: 'jerry Bot ✨',
+  name: 'jerry Bot',
   profilePic: loveBotImg,
   isBot: true,
   online: true
@@ -287,6 +286,7 @@ const ChatPage = () => {
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const [bottomNav, setBottomNav] = useState(0);
+  const [isNotificationView, setIsNotificationView] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [showAttachments, setShowAttachments] = useState(false);
   const [message, setMessage] = useState('');
@@ -336,6 +336,13 @@ const ChatPage = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    if ((location.search && location.search.includes('tab=settings')) || location.state?.tab === 'settings' || location.state?.openSettings) {
+      setBottomNav(3);
+    }
+  }, [location.search, location.state]);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [anchorEl, setAnchorEl] = useState(null);
   const [user, setUser] = useState(null);
@@ -346,6 +353,34 @@ const ChatPage = () => {
   const [otherTyping, setOtherTyping] = useState(false);
   const [onlineUserIds, setOnlineUserIds] = useState([]);
   const [lastSeenTimes, setLastSeenTimes] = useState({});
+  const [orderedChatIds, setOrderedChatIds] = useState(() => {
+    try {
+      const storedUserId = localStorage.getItem('userId');
+      if (storedUserId) {
+        const saved = localStorage.getItem(`juicy_chat_order_${storedUserId}`);
+        if (saved) return JSON.parse(saved);
+      }
+    } catch (e) {
+      console.warn('Failed to load chat order from storage:', e);
+    }
+    return [];
+  });
+
+  const moveChatToTop = useCallback((chatId) => {
+    if (!chatId) return;
+    const idStr = String(chatId);
+    setOrderedChatIds(prev => {
+      const filtered = prev.filter(id => String(id) !== idStr);
+      const nextOrder = [idStr, ...filtered];
+      const currentUserId = localStorage.getItem('userId') || (user && user._id);
+      if (currentUserId) {
+        try {
+          localStorage.setItem(`juicy_chat_order_${currentUserId}`, JSON.stringify(nextOrder));
+        } catch (e) {}
+      }
+      return nextOrder;
+    });
+  }, [user]);
 
   const [blockedUsers, setBlockedUsers] = useState([]);
   const [blockedBy, setBlockedBy] = useState([]);
@@ -420,11 +455,19 @@ const ChatPage = () => {
   const [cameraStream, setCameraStream] = useState(null); // <-- New state for camera stream
   const [savedImages, setSavedImages] = useState([]); // Add new state for saved images
   const [fullScreenImage, setFullScreenImage] = useState(null); // { src, id, senderKey, ephemeral, roomId }
+  // Zoom state for fullscreen image viewer
+  const [imgZoom, setImgZoom] = useState(1);
+  const [imgPos, setImgPos] = useState({ x: 0, y: 0 });
+  const imgDragRef = useRef({ dragging: false, startX: 0, startY: 0, lastX: 0, lastY: 0 });
+  const imgPinchRef = useRef({ pinching: false, startDist: 0, startZoom: 1 });
+  const imgLastTapRef = useRef(0);
+  const imgZoomContainerRef = useRef(null);
   const [notifAnchor, setNotifAnchor] = useState(null);
   const [friendSnackbarOpen, setFriendSnackbarOpen] = useState(false);
   const [latestRequest, setLatestRequest] = useState(null);
   const prevFriendReqCountRef = useRef(0);
   const messagesContainerRef = useRef(null);
+  const messagesEndRef = useRef(null);
   const headerRef = useRef(null);
   const inputRef = useRef(null);
   const scrollToBottom = useCallback(() => {
@@ -478,6 +521,7 @@ const ChatPage = () => {
   const [previewTextContent, setPreviewTextContent] = useState('');
   const [previewZoom, setPreviewZoom] = useState(100);
   const [gameSelectorOpen, setGameSelectorOpen] = useState(false);
+  const [showUserGuide, setShowUserGuide] = useState(false);
 
   // Initialize push notification hook (Android/iOS only)
   usePushNotifications(user, setUnread, videoCallRef, navigate);
@@ -904,6 +948,9 @@ const ChatPage = () => {
 
   const startLongPress = (e, msg) => {
     if (msg.type === 'deleted' || msg.deletedForEveryone) return;
+    // Only handle left clicks for mouse events
+    if (e.type === 'mousedown' && e.button !== 0) return;
+
     const currentTarget = e.currentTarget;
     isLongPressActive.current = false;
     if (longPressTimer.current) {
@@ -911,10 +958,10 @@ const ChatPage = () => {
     }
     longPressTimer.current = setTimeout(() => {
       isLongPressActive.current = true;
-      handleMessageMenuOpen({ currentTarget }, msg);
       if (navigator.vibrate) {
         navigator.vibrate(50);
       }
+      handleMessageMenuOpen({ currentTarget }, msg);
       longPressTimer.current = null;
     }, 600);
   };
@@ -1292,6 +1339,23 @@ const ChatPage = () => {
     return { replyObj, cleanText };
   };
 
+  const formatReplyContent = (content) => {
+    if (content && typeof content === 'string' && content.startsWith('JUICY_GAME:')) {
+      try {
+        const jsonStr = content.indexOf('{') !== -1 ? content.slice(content.indexOf('{')) : content.substring(11);
+        const gameData = JSON.parse(jsonStr);
+        const gameType = gameData.gameType;
+        const gameName = gameType === 'tictactoe'
+          ? 'Tic Tac Toe'
+          : (gameType === 'truthordare' ? 'Truth or Dare' : 'Rock Paper Scissors');
+        return `🎮 Game: ${gameName}`;
+      } catch (e) {
+        return '🎮 Game';
+      }
+    }
+    return content;
+  };
+
   const scrollToMessage = (targetMsgId, originalContent, timestamp) => {
     let targetElement = null;
 
@@ -1361,7 +1425,13 @@ const ChatPage = () => {
           if (data && data._id) {
             setUser(data);
             if (data.gestures) {
-              localStorage.setItem('juicee_contact_gestures', JSON.stringify(data.gestures));
+              localStorage.setItem('juicy_contact_gestures', JSON.stringify(data.gestures));
+            }
+            // Show user guide only once for new users
+            const userGuideKey = `juicy_has_seen_user_guide_${data._id}`;
+            const hasSeenGuide = localStorage.getItem(userGuideKey) || localStorage.getItem(USER_GUIDE_STORAGE_KEY);
+            if (!hasSeenGuide) {
+              setShowUserGuide(true);
             }
           } else {
             console.warn('Invalid user data fetched:', data);
@@ -1593,12 +1663,58 @@ const ChatPage = () => {
     }
   }, []);
 
+  // Derive clean pending incoming friend requests (filters out accepted friends, blocked users, non-receivers)
+  const pendingIncomingRequests = React.useMemo(() => {
+    if (!Array.isArray(friendRequestsList)) return [];
 
+    const friendIdsSet = new Set(
+      (Array.isArray(dbFriends) ? dbFriends : []).map(f => String(f._id || f.friendId || f))
+    );
+    const blockedIdsSet = new Set(
+      (Array.isArray(blockedUsers) ? blockedUsers : []).map(b => String(b.userId || b._id || b))
+    );
+    const currentUserId = user && user._id ? String(user._id) : localStorage.getItem('userId');
+
+    const uniqueMap = new Map();
+
+    friendRequestsList.forEach(req => {
+      if (!req) return;
+      const sId = String(req.senderId || req.from || req._id || req);
+      if (!sId) return;
+
+      // Do not count if sender is current user (outgoing)
+      if (currentUserId && sId === currentUserId) return;
+      // Do not count if receiverId is explicitly specified and doesn't match current user
+      if (req.receiverId && currentUserId && String(req.receiverId) !== currentUserId) return;
+      // Do not count if sender is already a friend
+      if (friendIdsSet.has(sId)) return;
+      // Do not count if sender is blocked
+      if (blockedIdsSet.has(sId)) return;
+
+      if (!uniqueMap.has(sId)) {
+        uniqueMap.set(sId, {
+          ...req,
+          senderId: sId
+        });
+      }
+    });
+
+    return Array.from(uniqueMap.values());
+  }, [friendRequestsList, dbFriends, blockedUsers, user]);
 
   const handleAcceptFriend = async (req) => {
-    const userId = localStorage.getItem('userId');
+    const userId = localStorage.getItem('userId') || (user && user._id);
+    const targetSenderId = req.senderId || req._id;
+    if (!userId || !targetSenderId) return;
+
+    // Optimistically remove accepted request from state immediately
+    setFriendRequestsList(prev => (prev || []).filter(r => {
+      const sId = String(r.senderId || r.from || r._id || r);
+      return sId !== String(targetSenderId);
+    }));
+
     try {
-      await fetch(`${API_BASE_URL}/api/friendRequests/${req.senderId}/accept`, {
+      await fetch(`${API_BASE_URL}/api/friendRequests/${targetSenderId}/accept`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ receiverId: userId }),
@@ -1773,6 +1889,8 @@ const ChatPage = () => {
   const handleSendBotMessage = async () => {
     const textToSend = message.trim();
     if (!textToSend) return;
+    moveChatToTop('lovebot');
+    setMessage('');
 
     const userMsgId = generateUniqueId();
     const botMsgId = generateUniqueId();
@@ -1798,8 +1916,6 @@ const ChatPage = () => {
       return updated;
     });
 
-    setMessage('');
-
     // Refocus text input field to keep the keyboard open
     if (messageInputRef.current) {
       setTimeout(() => {
@@ -1822,7 +1938,7 @@ const ChatPage = () => {
       const botMsg = {
         id: botMsgId,
         localId: botMsgId,
-        sender: 'Aura Bot',
+        sender: 'jerry Bot',
         senderId: 'lovebot',
         receiverId: user._id,
         text: botResponseText,
@@ -1852,14 +1968,17 @@ const ChatPage = () => {
     }
   };
 
-  // ...existing code...
   const handleSendMessage = () => {
-    if (!message.trim() || !selectedUser || !socket || !user || !user._id) return;
+    if (!message.trim() || !selectedUser || !user || !user._id) return;
 
     if (selectedUser.isBot) {
       handleSendBotMessage();
       return;
     }
+
+    if (!socket) return;
+
+    moveChatToTop(selectedUser._id);
 
     // Build text payload. If replying to a mood, embed a small JSON marker at the start of the text.
     let textToSend = message.trim();
@@ -1994,8 +2113,9 @@ const ChatPage = () => {
 
   const sendGameMoveMessage = (newGameData) => {
     if (!selectedUser || !socket || !user || !user._id) return;
+    moveChatToTop(selectedUser._id);
     const msgId = generateUniqueId();
-    const textToSend = `JUICEE_GAME:${JSON.stringify(newGameData)}`;
+    const textToSend = `JUICY_GAME:${JSON.stringify(newGameData)}`;
     const newMessage = {
       id: msgId,
       text: textToSend,
@@ -2039,7 +2159,7 @@ const ChatPage = () => {
 
   const handleSelectGame = (gameType) => {
     setGameSelectorOpen(false);
-    
+
     let initialGameData = {};
     if (gameType === 'tictactoe') {
       initialGameData = {
@@ -2184,11 +2304,23 @@ const ChatPage = () => {
 
       // For sender's own messages, check if it exists with a local ID and update it with database ID
       if (isSenderCurrentUser) {
-        const msgIndex = updated[otherId].findIndex(m =>
-          String(m.senderId) === String(senderId) &&
-          String(m.receiverId) === String(receiverId) &&
-          !m.id.startsWith(String(message._id)) // Make sure it's not already the DB ID
-        );
+        // Try to match by the original message.id (which the client set when sending) against local id or localId
+        const originalId = message.id;
+        let msgIndex = -1;
+        if (originalId) {
+          msgIndex = updated[otherId].findIndex(m =>
+            String(m.id) === String(originalId) || String(m.localId) === String(originalId)
+          );
+        }
+        // Fallback: match by senderId + receiverId for messages without localId (e.g., images)
+        if (msgIndex === -1) {
+          msgIndex = updated[otherId].findIndex(m =>
+            String(m.senderId) === String(senderId) &&
+            String(m.receiverId) === String(receiverId) &&
+            m.id !== String(message._id) && // Make sure it's not already the DB ID
+            m.id !== msgId
+          );
+        }
 
         if (msgIndex !== -1) {
           // Update existing local message with database ID for proper read receipt tracking
@@ -2202,9 +2334,18 @@ const ChatPage = () => {
         }
       }
 
-      // avoid duplicates by checking both local ID and database ID
-      const isDuplicate = updated[otherId].some(m => m.id === msgId || m.id === message._id || m.id === message.id);
+      // avoid duplicates by checking local ID, database ID, localId, and content signature
+      const isDuplicate = updated[otherId].some(m =>
+        (msgId && String(m.id) === String(msgId)) ||
+        (message._id && String(m.id) === String(message._id)) ||
+        (message.id && String(m.id) === String(message.id)) ||
+        (m.localId && (String(m.localId) === String(message.id) || String(m.localId) === String(message._id) || String(m.localId) === String(msgId))) ||
+        (m.text && cleanedText && String(m.senderId) === String(senderId) && m.text === cleanedText && Math.abs(new Date(m.createdAt || m.timestamp || 0).getTime() - new Date(message.timestamp || Date.now()).getTime()) < 4000)
+      );
       if (!isDuplicate) {
+        // Move conversation to top of stable chat list on new message
+        moveChatToTop(otherId);
+
         updated[otherId].push({
           id: msgId,
           sender: message.senderUsername || message.sender || senderId,
@@ -2246,6 +2387,18 @@ const ChatPage = () => {
             previewText = `📄 Document: ${message.document}`;
           } else if (message.contact) {
             previewText = '👤 Contact';
+          } else if (cleanedText && cleanedText.startsWith('JUICY_GAME:')) {
+            try {
+              const jsonStr = cleanedText.indexOf('{') !== -1 ? cleanedText.slice(cleanedText.indexOf('{')) : cleanedText.substring(11);
+              const gameData = JSON.parse(jsonStr);
+              const gameType = gameData.gameType;
+              const gameName = gameType === 'tictactoe'
+                ? 'Tic Tac Toe'
+                : (gameType === 'truthordare' ? 'Truth or Dare' : 'Rock Paper Scissors');
+              previewText = `🎮 Game: ${gameName}`;
+            } catch (e) {
+              previewText = '🎮 Game';
+            }
           }
 
           setNotifBannerData({
@@ -2282,7 +2435,7 @@ const ChatPage = () => {
 
       return updated;
     });
-  }, [selectedUser, user]);
+  }, [selectedUser, user, moveChatToTop]);
 
   // Save messages to localStorage whenever they change
   useEffect(() => {
@@ -2413,11 +2566,25 @@ const ChatPage = () => {
 
     // Listen for friend requests in real-time
     const handleFriendRequestReceived = (request) => {
+      if (!request) return;
+      const currentUserId = user && user._id ? String(user._id) : localStorage.getItem('userId');
+      if (request.receiverId && currentUserId && String(request.receiverId) !== currentUserId) {
+        return; // Ignore if request is intended for another user
+      }
+      const reqSenderId = String(request.senderId || request.from || request._id || request);
+      if (!reqSenderId || (currentUserId && reqSenderId === currentUserId)) return;
+
+      // Check if already friends or blocked
+      const isFriend = Array.isArray(dbFriends) && dbFriends.some(f => String(f._id || f.friendId || f) === reqSenderId);
+      if (isFriend) return;
+
       setFriendRequestsList(prev => {
-        // Check if request already exists to avoid duplicates
-        const exists = prev.some(r => r.senderId === request.senderId);
+        const exists = (prev || []).some(r => {
+          const sId = String(r.senderId || r.from || r._id || r);
+          return sId === reqSenderId;
+        });
         if (exists) return prev;
-        return [request, ...prev];
+        return [request, ...(prev || [])];
       });
     };
 
@@ -2429,6 +2596,12 @@ const ChatPage = () => {
         localStorage.removeItem('token');
         localStorage.removeItem('username');
         localStorage.removeItem('profileImage');
+        if (typeof window !== 'undefined' && window.Capacitor) {
+          const { AudioRoute } = window.Capacitor.Plugins || {};
+          if (AudioRoute && typeof AudioRoute.clearSession === 'function') {
+            AudioRoute.clearSession().catch(() => { });
+          }
+        }
         socket.disconnect();
         setTimeout(() => { window.location.href = "/signin"; }, 500);
       }
@@ -2564,26 +2737,39 @@ const ChatPage = () => {
 
   // Auto-scroll to bottom of message list when chat opens or new message is added
   const prevMessagesLengthRef = useRef(0);
+
+  // Scroll to bottom when entering a chat (instant, like WhatsApp)
   useEffect(() => {
     if (!selectedUser) {
       prevMessagesLengthRef.current = 0;
       return;
     }
+    prevMessagesLengthRef.current = 0; // reset so new-message effect triggers on open
+    const t = setTimeout(() => {
+      if (messagesEndRef.current) {
+        messagesEndRef.current.scrollIntoView({ behavior: 'instant', block: 'end' });
+      } else if (messagesContainerRef.current) {
+        messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+      }
+    }, 80);
+    return () => clearTimeout(t);
+  }, [selectedUser]);
+
+  // Scroll to bottom when a new message arrives (smooth)
+  useEffect(() => {
+    if (!selectedUser) return;
     const currentMessages = messages[selectedUser._id] || [];
     const currentLength = currentMessages.length;
-
-    if (currentLength > 0) {
-      if (prevMessagesLengthRef.current === 0 || currentLength > prevMessagesLengthRef.current) {
-        const scrollTimer = setTimeout(() => {
-          if (messagesContainerRef.current) {
-            messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
-          }
-        }, 120);
-        prevMessagesLengthRef.current = currentLength;
-        return () => clearTimeout(scrollTimer);
+    if (currentLength > prevMessagesLengthRef.current) {
+      prevMessagesLengthRef.current = currentLength;
+      if (messagesEndRef.current) {
+        messagesEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      } else if (messagesContainerRef.current) {
+        messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
       }
+    } else {
+      prevMessagesLengthRef.current = currentLength;
     }
-    prevMessagesLengthRef.current = currentLength;
   }, [selectedUser, messages]);
 
   // Mark all unread messages as read when conversation is opened
@@ -2725,7 +2911,7 @@ const ChatPage = () => {
   const friendIdSet = new Set(Array.isArray(dbFriends) ? dbFriends.map(f => String(f._id)) : []);
 
   // Derive lockedSet of gesture-locked contact IDs
-  const savedGesturesStr = localStorage.getItem('juicee_contact_gestures');
+  const savedGesturesStr = localStorage.getItem('juicy_contact_gestures');
   let gestureLockedUserIds = [];
   if (savedGesturesStr) {
     try {
@@ -2760,42 +2946,107 @@ const ChatPage = () => {
       };
     });
 
-  const sortedMembers = [...(Array.isArray(dbFriends) ? dbFriends.map(f => ({
-    ...f,
-    online: onlineUserIds.includes(f._id.toString())
-  })) : []), ...unknownSenderEntries]
-    .filter(member => !lockedSet.has(String(member._id)))
-    .sort((a, b) => {
-      // strictly sort by the timestamp of the most recent message in descending order (WhatsApp behavior)
-      const convA = messages[String(a._id)] || [];
-      const lastMsgA = convA[convA.length - 1];
-      const timeA = lastMsgA ? new Date(lastMsgA.createdAt || lastMsgA.timestamp || 0).getTime() : 0;
+  // Sync dbFriends and unknownSenderEntries into orderedChatIds without altering existing relative order
+  useEffect(() => {
+    if (!Array.isArray(dbFriends) && unknownSenderEntries.length === 0) return;
 
-      const convB = messages[String(b._id)] || [];
-      const lastMsgB = convB[convB.length - 1];
-      const timeB = lastMsgB ? new Date(lastMsgB.createdAt || lastMsgB.timestamp || 0).getTime() : 0;
+    setOrderedChatIds(prev => {
+      const currentSet = new Set(prev.map(id => String(id)));
+      const newIds = [];
 
-      if (timeB !== timeA) {
-        return timeB - timeA;
+      if (Array.isArray(dbFriends)) {
+        dbFriends.forEach(f => {
+          if (f && f._id) {
+            const idStr = String(f._id);
+            if (!currentSet.has(idStr)) {
+              currentSet.add(idStr);
+              newIds.push(idStr);
+            }
+          }
+        });
       }
 
-      // Fallback 1: Conversations with unread messages float to the top
-      const aUnread = unread[String(a._id)] || 0;
-      const bUnread = unread[String(b._id)] || 0;
-      if (bUnread !== aUnread) return bUnread - aUnread;
+      unknownSenderEntries.forEach(u => {
+        if (u && u._id) {
+          const idStr = String(u._id);
+          if (!currentSet.has(idStr)) {
+            currentSet.add(idStr);
+            newIds.push(idStr);
+          }
+        }
+      });
 
-      // Fallback 2: sort by online status
-      if (a.online !== b.online) return b.online - a.online;
+      if (newIds.length === 0) return prev;
+      const next = [...prev, ...newIds];
+      const currentUserId = localStorage.getItem('userId') || (user && user._id);
+      if (currentUserId) {
+        try {
+          localStorage.setItem(`juicy_chat_order_${currentUserId}`, JSON.stringify(next));
+        } catch (e) {}
+      }
+      return next;
+    });
+  }, [dbFriends, unknownSenderEntries, user]);
 
-      // Fallback 3: sort alphabetically
-      return (a.username || a.name || '').localeCompare(b.username || b.name || '');
+  // Stable WhatsApp-style chat list: derived strictly from orderedChatIds
+  const sortedMembers = React.useMemo(() => {
+    const membersMap = new Map();
+
+    if (Array.isArray(dbFriends)) {
+      dbFriends.forEach(f => {
+        if (f && f._id) {
+          const idStr = String(f._id);
+          membersMap.set(idStr, {
+            ...f,
+            online: onlineUserIds.includes(idStr)
+          });
+        }
+      });
+    }
+
+    unknownSenderEntries.forEach(u => {
+      if (u && u._id) {
+        const idStr = String(u._id);
+        if (!membersMap.has(idStr)) {
+          membersMap.set(idStr, {
+            ...u,
+            online: onlineUserIds.includes(idStr)
+          });
+        }
+      }
     });
 
+    const result = [];
+    const addedSet = new Set();
+
+    // 1. Add members following the exact sequence in orderedChatIds
+    orderedChatIds.forEach(id => {
+      const idStr = String(id);
+      if (membersMap.has(idStr) && !lockedSet.has(idStr) && !addedSet.has(idStr)) {
+        result.push(membersMap.get(idStr));
+        addedSet.add(idStr);
+      }
+    });
+
+    // 2. Fallback: append any remaining members in membersMap not yet in orderedChatIds
+    membersMap.forEach((member, idStr) => {
+      if (!lockedSet.has(idStr) && !addedSet.has(idStr)) {
+        result.push(member);
+        addedSet.add(idStr);
+      }
+    });
+
+    return result;
+  }, [orderedChatIds, dbFriends, unknownSenderEntries, onlineUserIds, lockedSet]);
+
   // filteredMembers: derived from sortedMembers so search also finds unknown senders
-  const filteredMembers = sortedMembers.filter((member) => {
-    const name = member.username || member.name || '';
-    return typeof name === 'string' && name.toLowerCase().includes(searchTerm.toLowerCase());
-  });
+  const filteredMembers = React.useMemo(() => {
+    const term = searchTerm.toLowerCase();
+    return sortedMembers.filter((member) => {
+      const name = member.username || member.name || '';
+      return typeof name === 'string' && name.toLowerCase().includes(term);
+    });
+  }, [sortedMembers, searchTerm]);
 
   // Initialize video call hook (moved below `iceServers` declaration)
 
@@ -2989,8 +3240,26 @@ const ChatPage = () => {
 
   const handleCloseFullScreen = () => {
     setFullScreenImage(null);
+    setImgZoom(1);
+    setImgPos({ x: 0, y: 0 });
   }
 
+  // Attach non-passive wheel listener for zoom (fixes passive event listener error)
+  useEffect(() => {
+    const el = imgZoomContainerRef.current;
+    if (!el) return;
+    const handleWheel = (e) => {
+      e.preventDefault();
+      setImgZoom(prev => {
+        const next = prev + (e.deltaY < 0 ? 0.2 : -0.2);
+        const clamped = Math.min(Math.max(next, 1), 5);
+        if (clamped === 1) setImgPos({ x: 0, y: 0 });
+        return clamped;
+      });
+    };
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleWheel);
+  });
 
   const compressImage = (dataUrl, quality = 0.7) => {
     return new Promise((resolve) => {
@@ -3010,6 +3279,7 @@ const ChatPage = () => {
   const handleSendImage = (fileOrDataUrl, overrideUser = null) => {
     const targetUser = overrideUser || selectedUser;
     if (!targetUser || !socket || !user) return;
+    moveChatToTop(targetUser._id);
     const sendDataUrl = (dataUrl) => {
       const msgId = generateUniqueNumericId();
       const newMessage = {
@@ -3030,7 +3300,10 @@ const ChatPage = () => {
         // append to end
         updated[targetUser._id].push({
           id: msgId,
+          localId: msgId,
           sender: 'You',
+          senderId: user._id,
+          receiverId: targetUser._id,
           image: dataUrl,
           timestamp: formatTime(new Date()),
           date: formatDate(new Date()),
@@ -3209,7 +3482,7 @@ const ChatPage = () => {
   // ensure isInChat is used as the single source of truth for "in a conversation"
   const handleSelectUser = (user) => {
     // Check if a gesture password is set for this user
-    const savedGesturesStr = localStorage.getItem('juicee_contact_gestures');
+    const savedGesturesStr = localStorage.getItem('juicy_contact_gestures');
     if (savedGesturesStr) {
       try {
         const savedGestures = JSON.parse(savedGesturesStr);
@@ -3253,15 +3526,16 @@ const ChatPage = () => {
     setIsInChat(false); // leaving chat -> show top AppBar again
   };
 
-  // Handle native Android back button presses cleanly (WhatsApp style)
+  // WhatsApp-style back navigation: overlays → open chat → non-chat tab → (exit on chats)
   useEffect(() => {
-    const handleHardwareBack = (e) => {
+    // Core back-press logic shared by both native and browser back buttons
+    const handleBackPress = (markHandled) => {
       if (fullScreenImage) {
         setFullScreenImage(null);
-        e.detail.handled = true;
+        markHandled();
       } else if (imagePreviewOpen) {
         setImagePreviewOpen(false);
-        e.detail.handled = true;
+        markHandled();
       } else if (showCamera) {
         if (cameraStream) {
           try {
@@ -3272,20 +3546,76 @@ const ChatPage = () => {
           setCameraStream(null);
         }
         setShowCamera(false);
-        e.detail.handled = true;
+        markHandled();
       } else if (showStickerDialog) {
         setShowStickerDialog(false);
-        e.detail.handled = true;
+        markHandled();
       } else if (selectedUser) {
+        // Inside an open chat → go back to chat list
         handleBackToList();
-        e.detail.handled = true;
+        markHandled();
+      } else if (bottomNav !== 0) {
+        // If a modal or subview (such as Theme dialog, Edit Profile, Pattern dialog in Settings) is open,
+        // child component's back handler will close it, so do not navigate away from current tab yet.
+        const isModalOrSubViewOpen = Boolean(
+          document.querySelector('.MuiDialog-root') ||
+          document.querySelector('.MuiModal-root') ||
+          document.querySelector('[data-settings-subview="true"]')
+        );
+        if (isModalOrSubViewOpen) {
+          markHandled();
+          return;
+        }
+
+        // On Calls / Search / Settings tab → go back to Chats tab (like WhatsApp)
+        setBottomNav(0);
+        markHandled();
       }
+      // else: already on Chats with no chat open → let OS handle (app exit)
+    };
+
+    // --- Native Android back button via Capacitor App plugin ---
+    let capListenerHandle = null;
+    try {
+      CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+        handleBackPress(() => { /* handled — prevent default exit */ });
+      }).then(handle => {
+        capListenerHandle = handle;
+      }).catch(() => { });
+    } catch (e) { /* not a Capacitor env */ }
+
+    // --- Legacy hardwareBack event (fallback for custom dispatchers) ---
+    const handleHardwareBack = (e) => {
+      handleBackPress(() => { e.detail.handled = true; });
     };
     window.addEventListener('hardwareBack', handleHardwareBack);
+
+    // --- Browser / PWA mobile back button via popstate ---
+    const handlePopState = (e) => {
+      // Re-push state so we always have an entry to pop from
+      handleBackPress(() => {
+        window.history.pushState({ juicy: true }, '');
+      });
+    };
+    window.addEventListener('popstate', handlePopState);
+
     return () => {
       window.removeEventListener('hardwareBack', handleHardwareBack);
+      window.removeEventListener('popstate', handlePopState);
+      if (capListenerHandle && typeof capListenerHandle.remove === 'function') {
+        capListenerHandle.remove();
+      }
     };
-  }, [selectedUser, fullScreenImage, imagePreviewOpen, showCamera, cameraStream, showStickerDialog]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedUser, fullScreenImage, imagePreviewOpen, showCamera, cameraStream, showStickerDialog, bottomNav]);
+
+  // Push a fake history state whenever user switches to a non-chat tab so
+  // the browser back button has something to pop (needed for PWA/mobile browsers)
+  useEffect(() => {
+    if (bottomNav !== 0) {
+      window.history.pushState({ juicy: true, tab: bottomNav }, '');
+    }
+  }, [bottomNav]);
 
   // Gesture Drawing Logic
   useEffect(() => {
@@ -3377,7 +3707,7 @@ const ChatPage = () => {
     const normalizedDrawn = normalizeGesture(gesturePoints, 32, 200);
 
     // Retrieve saved gestures
-    const savedGesturesStr = localStorage.getItem('juicee_contact_gestures');
+    const savedGesturesStr = localStorage.getItem('juicy_contact_gestures');
     if (!savedGesturesStr) {
       setGestureStatus({ success: false, message: 'No contact gestures mapped yet!' });
       setTimeout(() => setGestureStatus(null), 2000);
@@ -3530,13 +3860,17 @@ const ChatPage = () => {
         };
 
         socket.emit('send_message', newMessage);
+        moveChatToTop(selectedUser._id);
 
         setMessages(prev => {
           const updated = { ...prev };
           if (!updated[selectedUser._id]) updated[selectedUser._id] = [];
           updated[selectedUser._id].push({
             id: msgId,
+            localId: msgId,
             sender: 'You',
+            senderId: user._id,
+            receiverId: selectedUser._id,
             document: file.name,
             documentData: reader.result,
             timestamp: formatTime(new Date()),
@@ -3587,14 +3921,20 @@ const ChatPage = () => {
 
           const bgCol = themeData.colors.background;
           if (bgCol && bgCol.startsWith('#')) {
-            const hex = bgCol.replace('#', '').trim();
-            const r = parseInt(hex.substring(0, 2), 16);
-            const g = parseInt(hex.substring(2, 4), 16);
-            const b = parseInt(hex.substring(4, 6), 16);
-            const brightness = (r * 299 + g * 587 + b * 114) / 1000;
-            isDark = brightness < 128;
+            try {
+              const hex = bgCol.replace('#', '').trim();
+              const r = parseInt(hex.substring(0, 2), 16);
+              const g = parseInt(hex.substring(2, 4), 16);
+              const b = parseInt(hex.substring(4, 6), 16);
+              const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+              isDark = brightness < 128;
+            } catch (e) {
+              const themeIdStr = (themeData.id || '').toLowerCase();
+              isDark = themeIdStr.includes('dark') || themeIdStr.includes('black') || themeIdStr.includes('midnight') || themeIdStr.includes('amoled') || themeIdStr.includes('night');
+            }
           } else {
-            isDark = themeData.id === 'dark' || themeData.id === 'midnight' || themeData.id === 'amoled';
+            const themeIdStr = (themeData.id || '').toLowerCase();
+            isDark = themeIdStr.includes('dark') || themeIdStr.includes('black') || themeIdStr.includes('midnight') || themeIdStr.includes('amoled') || themeIdStr.includes('night');
           }
 
           const metaThemeColor = document.querySelector('meta[name="theme-color"]');
@@ -3768,17 +4108,43 @@ const ChatPage = () => {
   console.log('filteredMembers:', filteredMembers || 'undefined');
 
 
-  // Messages for the currently selected conversation (exclude expired and sort chronologically)
-  const currentConversationMessages = (selectedUser && messages[selectedUser._id]
-    ? (messages[selectedUser._id] || [])
-      .filter(msg => !isMessageExpired(msg.createdAt || msg.timestamp))
-      .sort((a, b) => {
-        const timeA = new Date(a.createdAt || a.timestamp || 0).getTime();
-        const timeB = new Date(b.createdAt || b.timestamp || 0).getTime();
-        return timeA - timeB;
-      })
-    : []
-  );
+  // Messages for the currently selected conversation (exclude expired, deduplicate, and sort chronologically)
+  const currentConversationMessages = React.useMemo(() => {
+    if (!selectedUser || !messages[selectedUser._id]) return [];
+    const rawList = messages[selectedUser._id] || [];
+    const seenKeys = new Set();
+    const deduplicated = [];
+
+    for (const msg of rawList) {
+      if (!msg) continue;
+      if (isMessageExpired(msg.createdAt || msg.timestamp)) continue;
+
+      const primaryKey = msg.id ? String(msg.id) : '';
+      const localKey = msg.localId ? String(msg.localId) : '';
+
+      if (primaryKey && seenKeys.has(primaryKey)) continue;
+      if (localKey && seenKeys.has(localKey)) continue;
+
+      const content = msg.text || msg.image || msg.audio || msg.document || '';
+      const sender = String(msg.senderId || msg.sender || '');
+      const timeSec = Math.floor(new Date(msg.createdAt || msg.timestamp || 0).getTime() / 4000);
+      const signature = `${sender}_${content}_${timeSec}`;
+
+      if (content && seenKeys.has(signature)) continue;
+
+      if (primaryKey) seenKeys.add(primaryKey);
+      if (localKey) seenKeys.add(localKey);
+      if (content) seenKeys.add(signature);
+
+      deduplicated.push(msg);
+    }
+
+    return deduplicated.sort((a, b) => {
+      const timeA = new Date(a.createdAt || a.timestamp || 0).getTime();
+      const timeB = new Date(b.createdAt || b.timestamp || 0).getTime();
+      return timeA - timeB;
+    });
+  }, [selectedUser, messages]);
 
   const handleNotifBannerClick = () => {
     if (!notifBannerData) return;
@@ -3845,13 +4211,13 @@ const ChatPage = () => {
     const handleViewportResize = () => {
       const vv = window.visualViewport;
       const windowHeight = window.innerHeight;
-      
+
       // If the visual viewport height is smaller than innerHeight, a keyboard is likely open.
       // In a natively resized WebView (adjustResize), windowHeight shrinks, so diff is 0 or very small.
       // In a non-resized WebView (or full screen edge-to-edge), windowHeight is constant, so diff is the keyboard height.
       const diff = windowHeight - vv.height;
       const calculatedKbHeight = diff > 80 ? diff : 0;
-      
+
       setKeyboardHeight(calculatedKbHeight);
 
       if (calculatedKbHeight > 0) {
@@ -3861,7 +4227,7 @@ const ChatPage = () => {
 
     window.visualViewport.addEventListener('resize', handleViewportResize);
     window.visualViewport.addEventListener('scroll', handleViewportResize);
-    
+
     return () => {
       if (window.visualViewport) {
         window.visualViewport.removeEventListener('resize', handleViewportResize);
@@ -4073,7 +4439,7 @@ const ChatPage = () => {
               <Box
                 component="img"
                 src={newJuicyLogo}
-                alt="Juicee"
+                alt="Juicy"
                 sx={{
                   height: { xs: 50, sm: 56, md: 62 }, // Slightly larger viewable size
                   width: 'auto',
@@ -4136,15 +4502,15 @@ const ChatPage = () => {
               {/* Notification Icon with Badge */}
               <IconButton
                 key="notifications-btn"
-                onClick={() => { setBottomNav(4); setSelectedUser(null); }}
+                onClick={() => { setIsNotificationView(true); setBottomNav(4); setSelectedUser(null); }}
                 sx={{
                   p: { xs: 1, sm: 1.25, md: 1.5 },
-                  color: friendRequestsList && friendRequestsList.length > 0 ? '#fff' : 'var(--text-color, #000)',
-                  bgcolor: friendRequestsList && friendRequestsList.length > 0 ? 'var(--primary-color, #f06292)' : 'transparent',
+                  color: pendingIncomingRequests.length > 0 ? '#fff' : 'var(--text-color, #000)',
+                  bgcolor: pendingIncomingRequests.length > 0 ? 'var(--primary-color, #f06292)' : 'transparent',
                   borderRadius: '50%',
                   transition: 'all 0.2s ease',
                   '&:hover': {
-                    bgcolor: friendRequestsList && friendRequestsList.length > 0
+                    bgcolor: pendingIncomingRequests.length > 0
                       ? 'var(--primary-color, #e91e63)'
                       : 'rgba(240, 98, 146, 0.08)',
                     transform: 'scale(1.05)'
@@ -4155,9 +4521,9 @@ const ChatPage = () => {
                 size="medium"
               >
                 <Badge
-                  badgeContent={friendRequestsList ? friendRequestsList.length : 0}
+                  badgeContent={pendingIncomingRequests.length}
                   overlap="circular"
-                  invisible={!friendRequestsList || friendRequestsList.length === 0}
+                  invisible={pendingIncomingRequests.length === 0}
                   sx={{
                     '& .MuiBadge-badge': {
                       backgroundColor: '#ff1744',
@@ -4239,7 +4605,7 @@ const ChatPage = () => {
               >
                 <MenuItem
                   key="account-menu"
-                  onClick={() => { setAnchorEl(null); setBottomNav(4); }}
+                  onClick={() => { setAnchorEl(null); setIsNotificationView(false); setBottomNav(4); }}
                   sx={{ color: 'var(--text-color, #000)' }}
                 >
                   <AccountCircleIcon sx={{ fontSize: 20, color: 'var(--primary-color, #f06292)', opacity: 0.8 }} />
@@ -4414,12 +4780,24 @@ const ChatPage = () => {
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button key="cancel-btn" onClick={() => setSignOutDialogOpen(false)} variant="outlined" sx={{ textTransform: 'none', borderRadius: 2, borderColor: 'var(--primary-color)', color: 'var(--primary-color)' }}>Cancel</Button>
-          <Button key="signout-btn" onClick={() => {
+          <Button key="signout-btn" onClick={async () => {
             setSignOutDialogOpen(false);
             localStorage.removeItem("userId");
             localStorage.removeItem("token");
+            localStorage.removeItem("username");
+            localStorage.removeItem("profileImage");
+            if (typeof window !== 'undefined' && window.Capacitor) {
+              const { AudioRoute } = window.Capacitor.Plugins || {};
+              if (AudioRoute && typeof AudioRoute.clearSession === 'function') {
+                try {
+                  await AudioRoute.clearSession();
+                } catch (err) {
+                  console.warn('Native clearSession error:', err);
+                }
+              }
+            }
             if (socket) socket.disconnect();
-            setTimeout(() => { window.location.href = "/signin"; }, 300);
+            window.location.href = "/signin";
           }} variant="contained" sx={{ bgcolor: '#d32f2f', color: '#ffffff', textTransform: 'none', borderRadius: 2, '&:hover': { bgcolor: '#b71c1c' } }}>Yes, Sign Out</Button>
         </DialogActions>
       </Dialog>
@@ -4558,7 +4936,7 @@ const ChatPage = () => {
               {/* BOTTOM PROFILE ICON */}
               <IconButton
                 key="nav-profile"
-                onClick={() => { setBottomNav(4); setSelectedUser(null); }}
+                onClick={() => { setIsNotificationView(false); setBottomNav(4); setSelectedUser(null); }}
                 sx={{
                   p: 0.5,
                   border: bottomNav === 4 ? `2px solid ${isDarkTheme ? '#00a884' : '#008069'}` : '2px solid transparent',
@@ -4687,8 +5065,8 @@ const ChatPage = () => {
 
           {/* Mobile-only page targets (SearchPage, Settings, UserProfile, Call) if bottomNav is not 0 */}
           {isMobile && bottomNav === 1 && (
-            <Box sx={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', marginTop: 3.5 }}>
-              <Call callLogs={callLogs} />
+            <Box sx={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', marginTop: 0 }}>
+              <Call callLogs={callLogs} onInitiateCall={handleInitiateCall} onSelectUser={handleSelectUser} />
             </Box>
           )}
           {isMobile && bottomNav === 2 && (
@@ -4701,9 +5079,11 @@ const ChatPage = () => {
           )}
           {isMobile && bottomNav === 4 && (
             <UserProfile
-              friendRequestsList={friendRequestsList}
+              friendRequestsList={pendingIncomingRequests}
               onAcceptFriend={handleAcceptFriend}
               onBlockChange={fetchBlockedStatus}
+              hideProfileCard={isNotificationView}
+              initialTab={isNotificationView ? 1 : 0}
             />
           )}
 
@@ -4718,7 +5098,20 @@ const ChatPage = () => {
                 height: '100%',
                 overflow: 'hidden',
                 position: 'relative',
-                paddingBottom: isMobile ? `${keyboardHeight}px` : 0
+                bgcolor: 'var(--background-color, #fff)',
+                paddingBottom: isMobile ? `${keyboardHeight}px` : 0,
+                '&::before': {
+                  content: '""',
+                  position: 'absolute',
+                  inset: 0,
+                  background: 'var(--background-pattern, none)',
+                  backgroundSize: 'var(--pattern-size, 20px 20px)',
+                  backgroundRepeat: 'var(--pattern-repeat, repeat)',
+                  backgroundPosition: 'var(--pattern-position, center)',
+                  opacity: 'var(--pattern-opacity, 0.05)',
+                  pointerEvents: 'none',
+                  zIndex: 0,
+                }
               }}
             >
               <Box
@@ -5063,23 +5456,10 @@ const ChatPage = () => {
                   flex: 1,
                   position: 'relative',
                   margin: '0 !important',
-                  bgcolor: 'var(--background-color, #fff)',
+                  bgcolor: 'transparent',
                   overflow: 'hidden',
                   display: 'flex',
                   flexDirection: 'column',
-                  // pattern here
-                  '&::before': {
-                    content: '""',
-                    position: 'absolute',
-                    inset: 0,
-                    background: 'var(--background-pattern, none)',
-                    backgroundSize: 'var(--pattern-size, 20px 20px)',
-                    backgroundRepeat: 'var(--pattern-repeat, repeat)',
-                    backgroundPosition: 'var(--pattern-position, center)',
-                    opacity: 'var(--pattern-opacity, 0.05)',
-                    pointerEvents: 'none',
-                    zIndex: 0,
-                  }
                 }}
               >
                 {/* Floating Hearts Defs & Keyframes */}
@@ -5208,7 +5588,6 @@ const ChatPage = () => {
                           onMouseDown={(e) => startLongPress(e, msg)}
                           onMouseUp={cancelLongPress}
                           onMouseLeave={cancelLongPress}
-                          onMouseMove={cancelLongPress}
                           onTouchStart={(e) => startLongPress(e, msg)}
                           onTouchEnd={cancelLongPress}
                           onTouchMove={cancelLongPress}
@@ -5244,9 +5623,6 @@ const ChatPage = () => {
                             '&:active': (detectWishType(msg.text) || detectHeartKeyword(msg.text)) ? {
                               transform: 'scale(0.98)',
                             } : {},
-                            '&:hover .message-options-btn': {
-                              opacity: 1
-                            },
                             // WhatsApp-style bubble tail
                             '&::after': (msg.type === 'sticker' || msg.type === 'deleted' || msg.deletedForEveryone) ? {} : {
                               content: '""',
@@ -5283,37 +5659,6 @@ const ChatPage = () => {
                             text={msg.text}
                             detectHeartKeyword={detectHeartKeyword}
                           />
-
-                          {/* 3-dot options button */}
-                          {!(msg.type === 'deleted' || msg.deletedForEveryone) && (
-                            <IconButton
-                              className="message-options-btn"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleMessageMenuOpen(e, msg);
-                              }}
-                              size="small"
-                              sx={{
-                                position: 'absolute',
-                                top: 4,
-                                right: 6,
-                                opacity: isMobile ? 1 : 0,
-                                transition: 'opacity 0.2s ease',
-                                color: isDarkTheme ? '#8696a0' : '#667781',
-                                zIndex: 10,
-                                p: 0.2,
-                                background: `linear-gradient(270deg, ${(msg.senderId === user?._id || msg.sender === 'You')
-                                    ? (isDarkTheme ? '#005c4b' : '#d9fdd3')
-                                    : (isDarkTheme ? '#202c33' : '#ffffff')
-                                  } 70%, transparent)`,
-                                '&:hover': {
-                                  bgcolor: 'rgba(0,0,0,0.08)'
-                                }
-                              }}
-                            >
-                              <MoreVertIcon sx={{ fontSize: 16 }} />
-                            </IconButton>
-                          )}
 
                           {msg.type === 'deleted' || msg.deletedForEveryone ? (
                             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, py: 0.5, pr: 1.5 }}>
@@ -5384,13 +5729,13 @@ const ChatPage = () => {
                                       : (((msg.replyTo || msg.replyMetadata).originalType === 'emoji') ? '😊 Replying to emoji' : '💬 Replying to mood')}
                                   </Typography>
                                   <Typography sx={{ color: 'text.secondary', mt: 0.25, wordBreak: 'break-word' }}>
-                                    {(msg.replyTo || msg.replyMetadata).originalContent}
+                                    {formatReplyContent((msg.replyTo || msg.replyMetadata).originalContent)}
                                   </Typography>
                                 </Box>
                               )}
 
                               {msg.text && !msg.text.startsWith(REPLY_MARKER_START) && (
-                                msg.text.startsWith('JUICEE_GAME:') ? (
+                                msg.text.startsWith('JUICY_GAME:') ? (
                                   <GameBubble
                                     msg={msg}
                                     userId={user?._id}
@@ -5409,6 +5754,7 @@ const ChatPage = () => {
                                       fontStyle: msg.text === "Social media links are restricted" ? 'italic' : 'normal',
                                       wordBreak: 'break-word',
                                       lineHeight: 1.4,
+                                      whiteSpace: 'pre-wrap'
                                     }}
                                   >
                                     {msg.text}
@@ -5420,10 +5766,17 @@ const ChatPage = () => {
                                 <Box
                                   sx={{
                                     mt: msg.text ? 1 : 0,
-                                    borderRadius: 1,
+                                    borderRadius: '8px',
                                     overflow: 'hidden',
-                                    maxWidth: msg.type === 'sticker' ? { xs: '100px', sm: '130px' } : '100%',
-                                    background: 'transparent'
+                                    maxWidth: msg.type === 'sticker'
+                                      ? { xs: '100px', sm: '130px' }
+                                      : { xs: '220px', sm: '260px' },
+                                    maxHeight: msg.type === 'sticker' ? 'none' : '200px',
+                                    background: 'transparent',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    boxShadow: msg.type === 'sticker' ? 'none' : '0 1px 2px rgba(0,0,0,0.1)'
                                   }}
                                 >
                                   <img
@@ -5431,7 +5784,8 @@ const ChatPage = () => {
                                     alt={msg.type === 'sticker' ? 'sticker' : 'sent-img'}
                                     style={{
                                       width: '100%',
-                                      height: 'auto',
+                                      height: msg.type === 'sticker' ? 'auto' : '200px',
+                                      objectFit: msg.type === 'sticker' ? 'contain' : 'cover',
                                       display: 'block',
                                       cursor: msg.type === 'sticker' ? 'default' : 'pointer'
                                     }}
@@ -5508,240 +5862,122 @@ const ChatPage = () => {
 
                                 return (
                                   <Box
+                                    onClick={handleCardClick}
                                     sx={{
                                       display: 'flex',
-                                      flexDirection: 'column',
+                                      alignItems: 'center',
                                       width: '100%',
-                                      minWidth: { xs: 150, sm: 200 },
+                                      minWidth: { xs: 200, sm: 250 },
                                       maxWidth: 290,
-                                      borderRadius: '12px',
+                                      borderRadius: '8px',
                                       overflow: 'hidden',
                                       border: '1px solid rgba(0, 0, 0, 0.08)',
                                       bgcolor: isDarkTheme ? 'rgba(0, 0, 0, 0.2)' : (isSent ? '#d9fdd3' : '#ffffff'),
                                       mt: 1,
+                                      p: 1.2,
+                                      gap: 1.2,
                                       boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                                      cursor: isCompleted ? 'pointer' : 'default',
+                                      transition: 'opacity 0.2s',
+                                      '&:hover': isCompleted ? { opacity: 0.95 } : {},
                                     }}
                                   >
-                                    {/* Top Preview Panel */}
-                                    <Box
-                                      onClick={handleCardClick}
-                                      sx={{
-                                        height: 110,
-                                        bgcolor: isDarkTheme ? 'rgba(0, 0, 0, 0.3)' : (isSent ? '#e8f5e9' : '#f5f5f5'),
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        position: 'relative',
-                                        borderBottom: '1px solid rgba(0, 0, 0, 0.05)',
-                                        overflow: 'hidden',
-                                        cursor: isCompleted ? 'pointer' : 'default',
-                                        transition: 'opacity 0.2s',
-                                        '&:hover': isCompleted ? { opacity: 0.95 } : {},
-                                      }}
-                                    >
-                                      {isPdf ? (
-                                        <Box
+                                    {/* Icon or Download Trigger */}
+                                    <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                                      {!isCompleted && !isDownloading ? (
+                                        <IconButton
+                                          size="small"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            if (msg.documentData) {
+                                              handleStartDownload(msg.id, msg.document, msg.documentData);
+                                            }
+                                          }}
+                                          disabled={!msg.documentData}
                                           sx={{
-                                            width: '75%',
-                                            height: '85%',
-                                            bgcolor: '#fff',
-                                            boxShadow: '0 2px 6px rgba(0,0,0,0.06)',
-                                            borderRadius: '4px',
-                                            p: 1.2,
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            gap: 0.8,
-                                            position: 'relative',
-                                            userSelect: 'none',
+                                            bgcolor: '#075E54',
+                                            color: '#fff',
+                                            '&:hover': { bgcolor: '#128C7E' },
+                                            width: 36,
+                                            height: 36,
+                                            boxShadow: '0 1px 3px rgba(0,0,0,0.15)'
                                           }}
                                         >
-                                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f0f0f0', pb: 0.5 }}>
-                                            <Box sx={{ width: '40%', height: 5, bgcolor: '#e0e0e0', borderRadius: 1 }} />
-                                            <Box sx={{ width: '20%', height: 4, bgcolor: '#f0f0f0', borderRadius: 1 }} />
-                                          </Box>
-                                          <Box sx={{ width: '100%', height: 4, bgcolor: '#f5f5f5', borderRadius: 1 }} />
-                                          <Box sx={{ width: '90%', height: 4, bgcolor: '#f5f5f5', borderRadius: 1 }} />
-                                          <Box sx={{ width: '95%', height: 4, bgcolor: '#f5f5f5', borderRadius: 1 }} />
-                                          <Box sx={{ width: '50%', height: 4, bgcolor: '#f5f5f5', borderRadius: 1 }} />
-                                          <Box
-                                            sx={{
-                                              position: 'absolute',
-                                              bottom: 6,
-                                              right: 8,
-                                              color: 'rgba(255, 45, 85, 0.12)',
-                                              fontWeight: 800,
-                                              fontSize: '1.8rem',
-                                              lineHeight: 1,
-                                            }}
-                                          >
-                                            PDF
-                                          </Box>
-                                        </Box>
+                                          <ArrowDownwardIcon sx={{ fontSize: 18 }} />
+                                        </IconButton>
+                                      ) : isDownloading ? (
+                                        <IconButton
+                                          size="small"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleCancelDownload(msg.id);
+                                          }}
+                                          sx={{
+                                            width: 36,
+                                            height: 36,
+                                            bgcolor: 'rgba(0,0,0,0.05)',
+                                            color: '#ff2d55',
+                                            '&:hover': { bgcolor: 'rgba(255,45,85,0.1)' }
+                                          }}
+                                        >
+                                          <CancelIcon sx={{ fontSize: 18 }} />
+                                        </IconButton>
                                       ) : (
-                                        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
-                                          <DocumentIcon sx={{ fontSize: 44, color: '#90a4ae' }} />
-                                          <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, letterSpacing: 0.5 }}>
-                                            {extension} DOCUMENT
-                                          </Typography>
-                                        </Box>
-                                      )}
-
-                                      {/* Overlapping circular progress overlay for download */}
-                                      {isDownloading && (
                                         <Box
                                           sx={{
-                                            position: 'absolute',
-                                            inset: 0,
-                                            bgcolor: 'rgba(0,0,0,0.3)',
+                                            width: 36,
+                                            height: 36,
+                                            borderRadius: '6px',
+                                            bgcolor: isPdf ? '#ff2d55' : '#128C7E',
                                             display: 'flex',
                                             alignItems: 'center',
                                             justifyContent: 'center',
-                                            backdropFilter: 'blur(1px)',
-                                            zIndex: 2,
+                                            color: '#fff',
+                                            fontWeight: 800,
+                                            fontSize: '0.65rem',
+                                            boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
                                           }}
                                         >
-                                          <Box sx={{ position: 'relative', display: 'inline-flex' }}>
-                                            <CircularProgress
-                                              variant="determinate"
-                                              value={progress}
-                                              size={52}
-                                              thickness={4}
-                                              sx={{ color: '#25D366' }}
-                                            />
-                                            <Box
-                                              sx={{
-                                                top: 0, left: 0, bottom: 0, right: 0,
-                                                position: 'absolute',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                cursor: 'pointer'
-                                              }}
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                handleCancelDownload(msg.id);
-                                              }}
-                                            >
-                                              <CancelIcon sx={{ color: '#fff', fontSize: 22, '&:hover': { color: '#ff2d55' } }} />
-                                            </Box>
-                                          </Box>
+                                          {isPdf ? 'PDF' : extension.slice(0, 3)}
                                         </Box>
                                       )}
                                     </Box>
 
-                                    {/* Bottom Info Strip */}
+                                    {/* Filename and size info */}
                                     <Box
                                       sx={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        p: 1.2,
-                                        bgcolor: isDarkTheme ? 'rgba(0, 0, 0, 0.1)' : (isSent ? '#d9fdd3' : '#ffffff'),
-                                        gap: 1.2,
+                                        flex: 1,
+                                        minWidth: 0,
                                       }}
                                     >
-                                      {/* Icon or Download Trigger */}
-                                      <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                                        {!isCompleted && !isDownloading ? (
-                                          <IconButton
-                                            size="small"
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              if (msg.documentData) {
-                                                handleStartDownload(msg.id, msg.document, msg.documentData);
-                                              }
-                                            }}
-                                            disabled={!msg.documentData}
-                                            sx={{
-                                              bgcolor: '#075E54',
-                                              color: '#fff',
-                                              '&:hover': { bgcolor: '#128C7E' },
-                                              width: 36,
-                                              height: 36,
-                                              boxShadow: '0 1px 3px rgba(0,0,0,0.15)'
-                                            }}
-                                          >
-                                            <ArrowDownwardIcon sx={{ fontSize: 18 }} />
-                                          </IconButton>
-                                        ) : isDownloading ? (
-                                          <Box
-                                            sx={{
-                                              width: 36,
-                                              height: 36,
-                                              borderRadius: '50%',
-                                              bgcolor: 'rgba(0,0,0,0.05)',
-                                              display: 'flex',
-                                              alignItems: 'center',
-                                              justifyContent: 'center',
-                                              color: '#075E54',
-                                              fontWeight: 700,
-                                              fontSize: '0.75rem'
-                                            }}
-                                          >
-                                            {`${progress}%`}
-                                          </Box>
-                                        ) : (
-                                          <Box
-                                            onClick={handleCardClick}
-                                            sx={{
-                                              width: 36,
-                                              height: 36,
-                                              borderRadius: '6px',
-                                              bgcolor: isPdf ? '#ff2d55' : '#128C7E',
-                                              display: 'flex',
-                                              alignItems: 'center',
-                                              justifyContent: 'center',
-                                              color: '#fff',
-                                              fontWeight: 800,
-                                              fontSize: '0.65rem',
-                                              cursor: 'pointer',
-                                              boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
-                                              transition: 'transform 0.1s',
-                                              '&:active': { transform: 'scale(0.95)' }
-                                            }}
-                                          >
-                                            {isPdf ? 'PDF' : extension.slice(0, 3)}
-                                          </Box>
-                                        )}
-                                      </Box>
-
-                                      {/* Filename and size info */}
-                                      <Box
-                                        onClick={handleCardClick}
+                                      <Typography
+                                        variant="body2"
                                         sx={{
-                                          flex: 1,
-                                          minWidth: 0,
-                                          cursor: isCompleted ? 'pointer' : 'default'
+                                          fontWeight: 600,
+                                          color: 'inherit',
+                                          overflow: 'hidden',
+                                          textOverflow: 'ellipsis',
+                                          whiteSpace: 'nowrap',
+                                          fontSize: '0.85rem'
                                         }}
                                       >
-                                        <Typography
-                                          variant="body2"
-                                          sx={{
-                                            fontWeight: 600,
-                                            color: 'inherit',
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                            whiteSpace: 'nowrap',
-                                            fontSize: '0.85rem'
-                                          }}
-                                        >
-                                          {msg.document}
-                                        </Typography>
-                                        <Typography
-                                          variant="caption"
-                                          sx={{
-                                            color: 'text.secondary',
-                                            display: 'block',
-                                            fontSize: '0.75rem',
-                                            mt: 0.1
-                                          }}
-                                        >
-                                          {isDownloading ? (
-                                            <span style={{ color: '#075E54', fontWeight: 600 }}>Downloading... {progress}%</span>
-                                          ) : (
-                                            `${sizeStr} · ${extension}`
-                                          )}
-                                        </Typography>
-                                      </Box>
+                                        {msg.document}
+                                      </Typography>
+                                      <Typography
+                                        variant="caption"
+                                        sx={{
+                                          color: 'text.secondary',
+                                          display: 'block',
+                                          fontSize: '0.75rem',
+                                          mt: 0.1
+                                        }}
+                                      >
+                                        {isDownloading ? (
+                                          <span style={{ color: '#075E54', fontWeight: 600 }}>Downloading... {progress}%</span>
+                                        ) : (
+                                          `${sizeStr} · ${extension}`
+                                        )}
+                                      </Typography>
                                     </Box>
                                   </Box>
                                 );
@@ -5800,11 +6036,60 @@ const ChatPage = () => {
                             >
                               {msg.timestamp}
                             </Typography>
-                            {(msg.senderId === user?._id || msg.sender === 'You') && (
-                              <Typography sx={{ fontSize: '0.85rem', ml: 0.3, userSelect: 'none', lineHeight: 1 }}>
-                                {msg.read ? '😊' : '😟'}
-                              </Typography>
-                            )}
+                            {(msg.senderId === user?._id || msg.sender === 'You') && (() => {
+                              // WhatsApp-style read receipts
+                              // single gray tick  → sent (temp ID, not yet confirmed by server)
+                              // double gray ticks → delivered (server confirmed, not yet read)
+                              // double teal ticks → read/seen
+                              const isTempId = msg.id && !/^[0-9a-fA-F]{24}$/.test(String(msg.id));
+                              const isRead = msg.read === true;
+                              const isDelivered = !isTempId; // has a real MongoDB _id → delivered
+
+                              if (isRead) {
+                                // Double teal ticks (seen)
+                                return (
+                                  <Box
+                                    component="span"
+                                    sx={{ display: 'inline-flex', alignItems: 'center', ml: 0.3, flexShrink: 0 }}
+                                    title="Seen"
+                                  >
+                                    <svg width="18" height="11" viewBox="0 0 18 11" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                      {/* First tick */}
+                                      <path d="M1 5.5L4.5 9L10 2" stroke="#53BDEB" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                                      {/* Second tick (offset right) */}
+                                      <path d="M6 5.5L9.5 9L17 1" stroke="#53BDEB" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                                    </svg>
+                                  </Box>
+                                );
+                              } else if (isDelivered) {
+                                // Double gray ticks (delivered, not yet read)
+                                return (
+                                  <Box
+                                    component="span"
+                                    sx={{ display: 'inline-flex', alignItems: 'center', ml: 0.3, flexShrink: 0 }}
+                                    title="Delivered"
+                                  >
+                                    <svg width="18" height="11" viewBox="0 0 18 11" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                      <path d="M1 5.5L4.5 9L10 2" stroke={isDarkTheme ? '#8696a0' : '#92A8B4'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                                      <path d="M6 5.5L9.5 9L17 1" stroke={isDarkTheme ? '#8696a0' : '#92A8B4'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                                    </svg>
+                                  </Box>
+                                );
+                              } else {
+                                // Single gray tick (sent, pending server confirmation)
+                                return (
+                                  <Box
+                                    component="span"
+                                    sx={{ display: 'inline-flex', alignItems: 'center', ml: 0.3, flexShrink: 0 }}
+                                    title="Sent"
+                                  >
+                                    <svg width="12" height="11" viewBox="0 0 12 11" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                      <path d="M1 5.5L4.5 9L11 1" stroke={isDarkTheme ? '#8696a0' : '#92A8B4'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                                    </svg>
+                                  </Box>
+                                );
+                              }
+                            })()}
                             {getTimeUntilExpiry && getTimeUntilExpiry(msg.timestamp) && (
                               <Typography variant="caption" sx={{ color: '#ff9800', fontSize: '0.65rem', ml: 0.5 }}>
                                 {getTimeUntilExpiry(msg.timestamp)}
@@ -5874,6 +6159,8 @@ const ChatPage = () => {
                       </Box>
                     </React.Fragment>
                   ))}
+                  {/* Sentinel element – scroll anchor for auto-scroll to bottom */}
+                  <div ref={messagesEndRef} style={{ height: 0, width: '100%' }} />
 
                 </Box>
               </Box>
@@ -5912,7 +6199,7 @@ const ChatPage = () => {
                         Replying to
                       </Typography>
                       <Typography sx={{ fontSize: 12, color: '#333', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {replyMetadata.originalContent}
+                        {formatReplyContent(replyMetadata.originalContent)}
                       </Typography>
                     </Box>
                     <IconButton size="small" onClick={() => setReplyMetadata(null)} sx={{ bgcolor: '#fff', flexShrink: 0, p: 0.5 }}>
@@ -6016,7 +6303,7 @@ const ChatPage = () => {
                             }}
                             onClick={() => fileInputRef.current?.click()}
                           >
-                            <InsertDriveFileIcon sx={{ color: 'var(--primary-color, #ff4d4d)', fontSize: 28 }} />
+                            <ImageIcon sx={{ color: 'var(--primary-color, #ff4d4d)', fontSize: 28 }} />
                             <Typography variant="caption" sx={{ color: 'var(--text-color, #000)' }}>File</Typography>
                           </Box>
 
@@ -6167,7 +6454,6 @@ const ChatPage = () => {
                           data={data}
                           onEmojiSelect={(emoji) => {
                             setMessage((prev) => prev + emoji.native);
-                            setShowEmojiPicker(false);
                           }}
                           theme="light"
                           maxFrequentRows={2}
@@ -6182,7 +6468,7 @@ const ChatPage = () => {
                         disabled={!message.trim()}
                         sx={{
                           bgcolor: 'var(--primary-color, #ff4d4d)',
-                          color: '#fff',
+                          color: '#ffffff',
                           width: 46,
                           height: 46,
                           '&:hover': {
@@ -6190,8 +6476,9 @@ const ChatPage = () => {
                             opacity: 0.9,
                           },
                           '&.Mui-disabled': {
-                            bgcolor: 'rgba(0, 0, 0, 0.12)',
-                            color: 'rgba(0, 0, 0, 0.26)',
+                            bgcolor: isDarkTheme ? 'rgba(255, 255, 255, 0.16)' : 'rgba(0, 0, 0, 0.12)',
+                            color: isDarkTheme ? 'rgba(255, 255, 255, 0.5)' : 'rgba(0, 0, 0, 0.35)',
+                            border: isDarkTheme ? '1px solid rgba(255, 255, 255, 0.25)' : '1px solid rgba(0, 0, 0, 0.08)',
                           },
                           flexShrink: 0,
                           boxShadow: '0 1px 3px rgba(0,0,0,0.15)',
@@ -6241,6 +6528,7 @@ const ChatPage = () => {
                           date: formatDate(new Date()),
                         };
                         socket.emit('send_message', newMessage);
+                        moveChatToTop(selectedUser._id);
 
                         setMessages(prev => {
                           const updated = { ...prev };
@@ -6283,7 +6571,7 @@ const ChatPage = () => {
                     borderLeft: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(241,220,220,0.5)',
                   }}
                 >
-                  <Call callLogs={callLogs} />
+                  <Call callLogs={callLogs} onInitiateCall={handleInitiateCall} onSelectUser={handleSelectUser} />
                 </Box>
               ) : bottomNav === 2 ? (
                 <Box
@@ -6326,9 +6614,11 @@ const ChatPage = () => {
                   }}
                 >
                   <UserProfile
-                    friendRequestsList={friendRequestsList}
+                    friendRequestsList={pendingIncomingRequests}
                     onAcceptFriend={handleAcceptFriend}
                     onBlockChange={fetchBlockedStatus}
+                    hideProfileCard={isNotificationView}
+                    initialTab={isNotificationView ? 1 : 0}
                   />
                 </Box>
               ) : (
@@ -6359,7 +6649,7 @@ const ChatPage = () => {
                     <Box
                       component="img"
                       src={newJuicyLogo}
-                      alt="Juicee Web"
+                      alt="Juicy Web"
                       sx={{
                         width: 120,
                         height: 'auto',
@@ -6446,20 +6736,16 @@ const ChatPage = () => {
                 transition: 'transform 0.3s ease',
                 '&:hover': { transform: 'scale(1.03)' }
               }}
-              onClick={async () => {
-                // If they click the image, open the full detailed profile dialog
-                try {
-                  const res = await fetch(`${API_BASE_URL}/api/user/${quickProfileUser._id}`);
-                  if (res.ok) {
-                    const fullData = await res.json();
-                    setProfileDialogUser(fullData);
-                  } else {
-                    setProfileDialogUser(quickProfileUser);
-                  }
-                } catch (e) {
-                  setProfileDialogUser(quickProfileUser);
+              onClick={() => {
+                // Open the full-screen image viewer for the profile picture
+                const imgSrc = quickProfileUser.profileImage
+                  ? (quickProfileUser.profileImage.startsWith('data:')
+                    ? quickProfileUser.profileImage
+                    : `data:image/jpeg;base64,${quickProfileUser.profileImage}`)
+                  : (quickProfileUser.profilePic || quickProfileUser.image || '');
+                if (imgSrc) {
+                  setFullScreenImage({ src: imgSrc, isProfileImage: true });
                 }
-                setProfileDialogOpen(true);
                 setQuickProfileUser(null);
               }}
             />
@@ -6524,20 +6810,16 @@ const ChatPage = () => {
 
           {/* Info Icon */}
           <IconButton
-            onClick={async () => {
+            onClick={() => {
               if (quickProfileUser) {
-                try {
-                  const res = await fetch(`${API_BASE_URL}/api/user/${quickProfileUser._id}?viewerId=${user?._id}`);
-                  if (res.ok) {
-                    const fullData = await res.json();
-                    setProfileDialogUser(fullData);
-                  } else {
-                    setProfileDialogUser(quickProfileUser);
-                  }
-                } catch (e) {
-                  setProfileDialogUser(quickProfileUser);
+                const imgSrc = quickProfileUser.profileImage
+                  ? (quickProfileUser.profileImage.startsWith('data:')
+                    ? quickProfileUser.profileImage
+                    : `data:image/jpeg;base64,${quickProfileUser.profileImage}`)
+                  : (quickProfileUser.profilePic || quickProfileUser.image || '');
+                if (imgSrc) {
+                  setFullScreenImage({ src: imgSrc, isProfileImage: true });
                 }
-                setProfileDialogOpen(true);
               }
               setQuickProfileUser(null);
             }}
@@ -7458,20 +7740,6 @@ const ChatPage = () => {
                   {videoCall.call.callerName || 'Unknown'}
                 </Typography>
 
-                {/* Caller Number or Email */}
-                <Typography sx={{
-                  fontSize: '1rem',
-                  opacity: 0.8,
-                  fontWeight: 500,
-                  mb: 2.5,
-                  textShadow: '0 1px 5px rgba(0,0,0,0.2)'
-                }}>
-                  {(() => {
-                    const callerUser = videoCall.call?.from ? dbFriends.find(f => f._id === videoCall.call.from) : null;
-                    return callerUser?.phone || callerUser?.email || '+62 1234 5678';
-                  })()}
-                </Typography>
-
                 {/* Ringing status with dot */}
                 <Box sx={{
                   display: 'flex',
@@ -7640,50 +7908,7 @@ const ChatPage = () => {
                 animation: 'float 6s ease-in-out infinite'
               }} />
 
-              {/* Avatar - Display correct user on both sides */}
-              <Box sx={{
-                position: 'relative',
-                mt: { xs: 8, sm: 10 },
-                animation: 'slideDown 0.8s cubic-bezier(0.34, 1.56, 0.64, 1)'
-              }}>
-                {/* Get the correct profile picture */}
-                {(() => {
-                  // If we initiated the call, show selectedUser (receiver)
-                  if (selectedUser) {
-                    return (
-                      <Avatar
-                        src={selectedUser?.profilePic || selectedUser?.image}
-                        sx={{
-                          width: { xs: 120, sm: 140 },
-                          height: { xs: 120, sm: 140 },
-                          border: '6px solid rgba(255,255,255,0.4)',
-                          boxShadow: '0 30px 80px rgba(0,0,0,0.4)',
-                          fontSize: 50
-                        }}
-                      />
-                    );
-                  }
-                  // If we received the call, show the caller (from dbFriends)
-                  if (videoCall.call?.from) {
-                    const callerUser = dbFriends.find(f => f._id === videoCall.call.from);
-                    return (
-                      <Avatar
-                        src={callerUser?.profilePic || callerUser?.image}
-                        sx={{
-                          width: { xs: 120, sm: 140 },
-                          height: { xs: 120, sm: 140 },
-                          border: '6px solid rgba(255,255,255,0.4)',
-                          boxShadow: '0 30px 80px rgba(0,0,0,0.4)',
-                          fontSize: 50
-                        }}
-                      />
-                    );
-                  }
-                  return null;
-                })()}
-              </Box>
-
-              {/* Call Info - Display correct username on both sides */}
+              {/* Call Header - Display correct username on top */}
               <Box sx={{
                 position: 'absolute',
                 top: 0,
@@ -7699,7 +7924,6 @@ const ChatPage = () => {
                 <Typography sx={{
                   fontSize: { xs: 28, sm: 36 },
                   fontWeight: 700,
-                  mb: 1,
                   color: '#fff',
                   textShadow: '0 2px 8px rgba(0,0,0,0.3)'
                 }}>
@@ -7715,47 +7939,105 @@ const ChatPage = () => {
                     return 'Unknown';
                   })()}
                 </Typography>
-
-                {/* Call Duration Timer */}
-                <Typography sx={{
-                  fontSize: { xs: 18, sm: 22 },
-                  fontWeight: 600,
-                  fontFamily: 'monospace',
-                  color: '#fff',
-                  opacity: 0.9,
-                  mb: 1
-                }}>
-                  {videoCall.callDuration}
-                </Typography>
-
-                {/* Call Status */}
-                <Box sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 1,
-                  animation: 'pulse 2s ease-in-out infinite'
-                }}>
-                  <Box sx={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: '50%',
-                    bgcolor: '#4fc3f7',
-                    animation: 'blink 1s ease-in-out infinite'
-                  }} />
-                  <Typography sx={{
-                    fontSize: '0.9rem',
-                    color: '#fff',
-                    opacity: 0.85,
-                    fontWeight: 500
-                  }}>
-                    {videoCall.stream ? 'Connected' : 'Connecting...'}
-                  </Typography>
-                </Box>
               </Box>
 
+              {/* Avatar & Call Info - Display profile picture with duration and status below */}
+              {/* Hidden during video call once remote stream arrives (WhatsApp style) */}
+              {!(videoCall.callType === 'video' && videoCall.remoteStream) && (
+                <Box sx={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  mt: { xs: 11, sm: 13 },
+                  zIndex: 10,
+                  animation: 'slideDown 0.8s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                  pointerEvents: 'none',
+                }}>
+                  {/* Get the correct profile picture */}
+                  {(() => {
+                    // If we initiated the call, show selectedUser (receiver)
+                    if (selectedUser) {
+                      return (
+                        <Avatar
+                          src={selectedUser?.profilePic || selectedUser?.image}
+                          sx={{
+                            width: { xs: 120, sm: 140 },
+                            height: { xs: 120, sm: 140 },
+                            border: '6px solid rgba(255,255,255,0.4)',
+                            boxShadow: '0 30px 80px rgba(0,0,0,0.4)',
+                            fontSize: 50
+                          }}
+                        />
+                      );
+                    }
+                    // If we received the call, show the caller (from dbFriends)
+                    if (videoCall.call?.from) {
+                      const callerUser = dbFriends.find(f => f._id === videoCall.call.from);
+                      return (
+                        <Avatar
+                          src={callerUser?.profilePic || callerUser?.image}
+                          sx={{
+                            width: { xs: 120, sm: 140 },
+                            height: { xs: 120, sm: 140 },
+                            border: '6px solid rgba(255,255,255,0.4)',
+                            boxShadow: '0 30px 80px rgba(0,0,0,0.4)',
+                            fontSize: 50
+                          }}
+                        />
+                      );
+                    }
+                    return null;
+                  })()}
+
+                  {/* Call Duration Timer - Moved to bottom of profile image */}
+                  <Typography sx={{
+                    fontSize: { xs: 18, sm: 22 },
+                    fontWeight: 600,
+                    fontFamily: 'monospace',
+                    color: '#fff',
+                    opacity: 0.9,
+                    mt: 2,
+                    mb: 1,
+                    textShadow: '0 2px 4px rgba(0,0,0,0.5)'
+                  }}>
+                    {videoCall.callDuration}
+                  </Typography>
+
+                  {/* Call Status - Moved to bottom of profile image */}
+                  <Box sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 1,
+                    animation: 'pulse 2s ease-in-out infinite'
+                  }}>
+                    <Box sx={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: '50%',
+                      bgcolor: '#4fc3f7',
+                      animation: 'blink 1s ease-in-out infinite'
+                    }} />
+                    <Typography sx={{
+                      fontSize: '0.9rem',
+                      color: '#fff',
+                      opacity: 0.85,
+                      fontWeight: 500,
+                      textShadow: '0 1px 3px rgba(0,0,0,0.5)'
+                    }}>
+                      {videoCall.stream ? 'Connected' : 'Connecting...'}
+                    </Typography>
+                  </Box>
+                </Box>
+              )}
+
               {/* Video UI - Remote fullscreen (WhatsApp style - no preview) */}
-              {videoCall.callType === 'video' && (
+              {videoCall.callType === 'video' && videoCall.remoteStream && (
                 <>
                   <Box sx={{ position: 'absolute', inset: 0, zIndex: 1, backgroundColor: '#000' }}>
                     <video
@@ -8183,27 +8465,91 @@ const ChatPage = () => {
           <Box sx={{ width: 40 }} /> {/* Spacer */}
         </Box>
 
-        {/* Image Display Area - Full Screen */}
-        <Box sx={{
-          flex: 1,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          bgcolor: '#000',
-          position: 'relative',
-          overflow: 'hidden'
-        }}>
+        {/* Image Display Area - Full Screen Zoomable */}
+        <Box
+          ref={imgZoomContainerRef}
+          sx={{
+            flex: 1,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            bgcolor: '#000',
+            position: 'relative',
+            overflow: 'hidden',
+            touchAction: 'none',
+            cursor: imgZoom > 1 ? 'grab' : 'default',
+            userSelect: 'none'
+          }}
+          onMouseDown={(e) => {
+            if (imgZoom <= 1) return;
+            imgDragRef.current = { dragging: true, startX: e.clientX - imgPos.x, startY: e.clientY - imgPos.y, lastX: imgPos.x, lastY: imgPos.y };
+          }}
+          onMouseMove={(e) => {
+            if (!imgDragRef.current.dragging) return;
+            setImgPos({ x: e.clientX - imgDragRef.current.startX, y: e.clientY - imgDragRef.current.startY });
+          }}
+          onMouseUp={() => { imgDragRef.current.dragging = false; }}
+          onMouseLeave={() => { imgDragRef.current.dragging = false; }}
+          onTouchStart={(e) => {
+            if (e.touches.length === 2) {
+              // Pinch start
+              const dx = e.touches[0].clientX - e.touches[1].clientX;
+              const dy = e.touches[0].clientY - e.touches[1].clientY;
+              imgPinchRef.current = { pinching: true, startDist: Math.hypot(dx, dy), startZoom: imgZoom };
+            } else if (e.touches.length === 1) {
+              // Double-tap detection
+              const now = Date.now();
+              if (now - imgLastTapRef.current < 300) {
+                // Double tap: toggle zoom
+                if (imgZoom > 1) {
+                  setImgZoom(1);
+                  setImgPos({ x: 0, y: 0 });
+                } else {
+                  setImgZoom(2.5);
+                }
+                imgLastTapRef.current = 0;
+              } else {
+                imgLastTapRef.current = now;
+                // Pan start
+                if (imgZoom > 1) {
+                  imgDragRef.current = { dragging: true, startX: e.touches[0].clientX - imgPos.x, startY: e.touches[0].clientY - imgPos.y };
+                }
+              }
+            }
+          }}
+          onTouchMove={(e) => {
+            if (e.touches.length === 2 && imgPinchRef.current.pinching) {
+              const dx = e.touches[0].clientX - e.touches[1].clientX;
+              const dy = e.touches[0].clientY - e.touches[1].clientY;
+              const dist = Math.hypot(dx, dy);
+              const scale = dist / imgPinchRef.current.startDist;
+              const next = Math.min(Math.max(imgPinchRef.current.startZoom * scale, 1), 5);
+              if (next === 1) setImgPos({ x: 0, y: 0 });
+              setImgZoom(next);
+            } else if (e.touches.length === 1 && imgDragRef.current.dragging && imgZoom > 1) {
+              setImgPos({ x: e.touches[0].clientX - imgDragRef.current.startX, y: e.touches[0].clientY - imgDragRef.current.startY });
+            }
+          }}
+          onTouchEnd={(e) => {
+            if (e.touches.length < 2) imgPinchRef.current.pinching = false;
+            if (e.touches.length === 0) imgDragRef.current.dragging = false;
+          }}
+        >
           {fullScreenImage && (
             <Box
               component="img"
               src={fullScreenImage.src}
               alt="full-screen"
+              draggable={false}
               sx={{
                 maxWidth: '100%',
                 maxHeight: '100%',
                 width: '100%',
                 height: '100%',
                 objectFit: 'contain',
+                transform: `scale(${imgZoom}) translate(${imgPos.x / imgZoom}px, ${imgPos.y / imgZoom}px)`,
+                transition: imgDragRef.current?.dragging ? 'none' : 'transform 0.2s ease-out',
+                pointerEvents: 'none',
                 animation: 'fadeIn 0.3s ease-in',
                 '@keyframes fadeIn': {
                   '0%': { opacity: 0 },
@@ -8217,7 +8563,7 @@ const ChatPage = () => {
         {/* Bottom Info Bar - WhatsApp Style */}
         <Box sx={{
           display: 'flex',
-          justifyContent: 'space-between',
+          justifyContent: fullScreenImage?.isProfileImage ? 'center' : 'space-between',
           alignItems: 'center',
           p: 2,
           bgcolor: 'rgba(0,0,0,0.7)',
@@ -8225,106 +8571,200 @@ const ChatPage = () => {
           borderTop: '1px solid rgba(255,255,255,0.1)',
           gap: 2
         }}>
-          {/* Download button */}
-          <Button
-            variant="outlined"
-            startIcon={<SaveIcon />}
-            onClick={() => {
-              if (fullScreenImage?.src) {
-                const link = document.createElement('a');
-                link.href = fullScreenImage.src;
-                link.download = `photo-${Date.now()}.jpg`;
-                link.click();
-              }
-            }}
-            sx={{
-              color: '#fff',
-              borderColor: '#fff',
-              borderRadius: 50,
-              px: 3,
-              py: 1.2,
-              fontWeight: 600,
-              textTransform: 'none',
-              transition: 'all 0.3s ease',
-              '&:hover': {
-                borderColor: '#fff',
-                bgcolor: 'rgba(255,255,255,0.15)',
-                transform: 'scale(1.05)'
-              },
-              '&:active': {
-                transform: 'scale(0.95)'
-              }
-            }}
-          >
-            Save
-          </Button>
+          {/* Download button - hidden for profile images */}
+          {!fullScreenImage?.isProfileImage && (
+            <Button
+              variant="outlined"
+              startIcon={<SaveIcon />}
+              onClick={async () => {
+                const imgSrc = fullScreenImage?.src || (typeof fullScreenImage === 'string' ? fullScreenImage : null);
+                if (!imgSrc) return;
 
-          {/* Share button */}
-          <Button
-            variant="outlined"
-            startIcon={<SendIcon />}
-            onClick={() => {
-              if (fullScreenImage?.src) {
-                setCapturedImage(fullScreenImage.src);
-                setSelectedShareFriends([]);
-                setShareDialogOpen(true);
-              }
-            }}
-            sx={{
-              color: '#fff',
-              borderColor: '#fff',
-              borderRadius: 50,
-              px: 3,
-              py: 1.2,
-              fontWeight: 600,
-              textTransform: 'none',
-              transition: 'all 0.3s ease',
-              '&:hover': {
-                borderColor: '#fff',
-                bgcolor: 'rgba(255,255,255,0.15)',
-                transform: 'scale(1.05)'
-              },
-              '&:active': {
-                transform: 'scale(0.95)'
-              }
-            }}
-          >
-            Share
-          </Button>
+                if (isNativeApp()) {
+                  const hasPermission = await requestStoragePermission();
+                  if (!hasPermission) {
+                    toast.error('Permission denied: cannot save photo.');
+                    return;
+                  }
 
-          {/* Close button */}
-          <Button
-            variant="contained"
-            startIcon={<CloseIcon />}
-            onClick={handleCloseFullScreen}
-            sx={{
-              bgcolor: 'var(--primary-color, #ff4d86)',
-              color: '#fff',
-              borderRadius: 50,
-              px: 3,
-              py: 1.2,
-              fontWeight: 700,
-              textTransform: 'none',
-              boxShadow: '0 4px 12px rgba(255,77,134,0.4)',
-              transition: 'all 0.3s ease',
-              '&:hover': {
-                bgcolor: 'var(--primary-color, #ff3373)',
-                boxShadow: '0 6px 16px rgba(255,77,134,0.6)',
-                transform: 'scale(1.05)'
-              },
-              '&:active': {
-                transform: 'scale(0.95)'
-              }
-            }}
-          >
-            Close
-          </Button>
+                  try {
+                    const { AudioRoute } = window.Capacitor?.Plugins || {};
+                    const fileName = `photo-${Date.now()}.jpg`;
+                    let base64Data = null;
+
+                    if (imgSrc.startsWith('data:image')) {
+                      base64Data = imgSrc.includes(';base64,') ? imgSrc.split(';base64,')[1] : imgSrc;
+                    }
+
+                    if (AudioRoute && (typeof AudioRoute.saveImageToGallery === 'function' || typeof AudioRoute.saveFileToDownloads === 'function')) {
+                      const saveMethod = AudioRoute.saveImageToGallery || AudioRoute.saveFileToDownloads;
+                      if (base64Data) {
+                        await saveMethod({
+                          base64Data: base64Data,
+                          fileName: fileName,
+                          mimeType: 'image/jpeg'
+                        });
+                      } else {
+                        await saveMethod({
+                          url: imgSrc,
+                          fileName: fileName,
+                          mimeType: 'image/jpeg'
+                        });
+                      }
+                      toast.success('Photo saved to device!');
+                    } else {
+                      if (!base64Data && (imgSrc.startsWith('http://') || imgSrc.startsWith('https://'))) {
+                        const res = await fetch(imgSrc);
+                        const blob = await res.blob();
+                        base64Data = await new Promise((resolve) => {
+                          const reader = new FileReader();
+                          reader.onloadend = () => resolve(reader.result.split(',')[1]);
+                          reader.readAsDataURL(blob);
+                        });
+                      }
+
+                      if (base64Data) {
+                        await Filesystem.writeFile({
+                          path: `Download/${fileName}`,
+                          data: base64Data,
+                          directory: Directory.ExternalStorage,
+                          recursive: true
+                        });
+                        toast.success('Photo saved to device Downloads!');
+                      } else {
+                        toast.error('Could not save photo.');
+                      }
+                    }
+                  } catch (err) {
+                    console.error('Failed to save image natively:', err);
+                    toast.error('Failed to save photo.');
+                  }
+                } else {
+                  try {
+                    const link = document.createElement('a');
+                    link.href = imgSrc;
+                    link.download = `photo-${Date.now()}.jpg`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    toast.success('Photo download started.');
+                  } catch (err) {
+                    console.error('Failed to trigger web download:', err);
+                    toast.error('Could not download photo.');
+                  }
+                }
+              }}
+              sx={{
+                color: '#fff',
+                borderColor: '#fff',
+                borderRadius: 50,
+                px: 3,
+                py: 1.2,
+                fontWeight: 600,
+                textTransform: 'none',
+                transition: 'all 0.3s ease',
+                '&:hover': {
+                  borderColor: '#fff',
+                  bgcolor: 'rgba(255,255,255,0.15)',
+                  transform: 'scale(1.05)'
+                },
+                '&:active': {
+                  transform: 'scale(0.95)'
+                }
+              }}
+            >
+              Save
+            </Button>
+          )}
+
+          {/* Share button - hidden for profile images */}
+          {!fullScreenImage?.isProfileImage && (
+            <Button
+              variant="outlined"
+              startIcon={<SendIcon />}
+              onClick={() => {
+                if (fullScreenImage?.src) {
+                  setCapturedImage(fullScreenImage.src);
+                  setSelectedShareFriends([]);
+                  setShareDialogOpen(true);
+                }
+              }}
+              sx={{
+                color: '#fff',
+                borderColor: '#fff',
+                borderRadius: 50,
+                px: 3,
+                py: 1.2,
+                fontWeight: 600,
+                textTransform: 'none',
+                transition: 'all 0.3s ease',
+                '&:hover': {
+                  borderColor: '#fff',
+                  bgcolor: 'rgba(255,255,255,0.15)',
+                  transform: 'scale(1.05)'
+                },
+                '&:active': {
+                  transform: 'scale(0.95)'
+                }
+              }}
+            >
+              Share
+            </Button>
+          )}
+
+          {/* Close button - round icon for profile images, normal button for chat images */}
+          {fullScreenImage?.isProfileImage ? (
+            <IconButton
+              onClick={handleCloseFullScreen}
+              sx={{
+                bgcolor: 'var(--primary-color, #ff4d86)',
+                color: '#fff',
+                width: 48,
+                height: 48,
+                boxShadow: '0 4px 12px rgba(255,77,134,0.4)',
+                transition: 'all 0.3s ease',
+                '&:hover': {
+                  bgcolor: 'var(--primary-color, #ff3373)',
+                  boxShadow: '0 6px 16px rgba(255,77,134,0.6)',
+                  transform: 'scale(1.1)'
+                },
+                '&:active': {
+                  transform: 'scale(0.95)'
+                }
+              }}
+            >
+              <CloseIcon />
+            </IconButton>
+          ) : (
+            <Button
+              variant="contained"
+              startIcon={<CloseIcon />}
+              onClick={handleCloseFullScreen}
+              sx={{
+                bgcolor: 'var(--primary-color, #ff4d86)',
+                color: '#fff',
+                borderRadius: 50,
+                px: 3,
+                py: 1.2,
+                fontWeight: 700,
+                textTransform: 'none',
+                boxShadow: '0 4px 12px rgba(255,77,134,0.4)',
+                transition: 'all 0.3s ease',
+                '&:hover': {
+                  bgcolor: 'var(--primary-color, #ff3373)',
+                  boxShadow: '0 6px 16px rgba(255,77,134,0.6)',
+                  transform: 'scale(1.05)'
+                },
+                '&:active': {
+                  transform: 'scale(0.95)'
+                }
+              }}
+            >
+              Close
+            </Button>
+          )}
         </Box>
       </Dialog>
-
-
-
-
       {/* Gesture Drawing Overlay */}
       {showGestureOverlay && (
         <Box
@@ -8404,6 +8844,32 @@ const ChatPage = () => {
                 }}
               >
                 Clear
+              </Button>
+              <Button
+                variant="contained"
+                onClick={() => {
+                  setShowGestureOverlay(false);
+                  setGestureUnlockTarget(null);
+                  clearGestureCanvas();
+                  navigate('/finder');
+                }}
+                sx={{
+                  borderRadius: 5,
+                  textTransform: 'none',
+                  bgcolor: 'var(--primary-color, #ff4d86)',
+                  color: '#fff',
+                  fontWeight: 600,
+                  transition: 'all 0.3s ease',
+                  '&:hover': {
+                    bgcolor: 'var(--primary-color, #ff3373)',
+                    transform: 'scale(1.05)',
+                  },
+                  '&:active': {
+                    transform: 'scale(0.95)'
+                  }
+                }}
+              >
+                Add new
               </Button>
             </Box>
           </Box>
@@ -8992,6 +9458,8 @@ const ChatPage = () => {
         anchorEl={messageMenuAnchor}
         open={Boolean(messageMenuAnchor)}
         onClose={handleMessageMenuClose}
+        disableRestoreFocus
+        keepMounted={false}
         PaperProps={{
           sx: {
             bgcolor: 'var(--surface-color, #fff)',
@@ -9245,6 +9713,14 @@ const ChatPage = () => {
 
       {/* Celebration animation canvas overlay */}
       <CelebrationCanvas canvasRef={canvasRef} />
+
+      {/* User Guide Modal - shows only once for new users */}
+      <UserGuideModal
+        open={showUserGuide}
+        onClose={() => setShowUserGuide(false)}
+        initialStep={0}
+        isDarkTheme={isDarkTheme}
+      />
     </>
   );
 };

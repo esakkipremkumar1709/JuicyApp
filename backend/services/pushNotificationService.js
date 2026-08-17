@@ -108,7 +108,7 @@ async function sendMessageNotification(recipientUser, sender, messageText) {
 /**
  * Send incoming call notification
  */
-async function sendCallNotification(recipientUser, caller, callType = 'audio') {
+async function sendCallNotification(recipientUser, caller, callType = 'audio', signal = null) {
   if (!recipientUser.fcmToken) {
     console.warn('⚠️ Recipient has no FCM token');
     return;
@@ -126,6 +126,7 @@ async function sendCallNotification(recipientUser, caller, callType = 'audio') {
       callId: `call_${Date.now()}`,
       timestamp: new Date().toISOString(),
       callerImage: caller.profilePic || '',
+      signal: signal ? (typeof signal === 'string' ? signal : JSON.stringify(signal)) : '',
     },
     channelId: 'call_notifications',
   };

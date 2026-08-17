@@ -41,9 +41,9 @@ export const useInitializeCalls = (socket, user, selectedUser, dbFriends, setCal
     ]);
   }, [setCallLogs]);
 
-  // ICE servers for supporting international calls
+  // ICE servers for NAT traversal and fallback relay
   const iceServers = [
-    // STUN servers for NAT traversal (used for domestic/optimal connectivity)
+    // STUN servers for direct NAT traversal
     {
       urls: [
         'stun:stun.l.google.com:19302',
@@ -53,32 +53,24 @@ export const useInitializeCalls = (socket, user, selectedUser, dbFriends, setCal
         'stun:stun4.l.google.com:19302'
       ]
     },
-    // TURN servers for relay (used as fallback when direct connection fails - for international calls)
+    // TURN servers for relay fallback (supporting UDP & TCP)
     {
-      urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443?transport=tcp'],
+      urls: [
+        'turn:openrelay.metered.ca:80',
+        'turn:openrelay.metered.ca:443',
+        'turn:openrelay.metered.ca:443?transport=tcp'
+      ],
       username: 'openrelayproject',
       credential: 'openrelayproject'
     },
     {
-      urls: ['turn:numb.viagenie.ca:3478?transport=tcp', 'turn:numb.viagenie.ca:3478'],
-      username: 'webrtc@example.com',
-      credential: 'webrtc'
-    },
-    // Additional TURN servers for improved reliability and geographic coverage
-    {
-      urls: ['turn:global.relay.metered.ca:80', 'turn:global.relay.metered.ca:443?transport=tcp'],
+      urls: [
+        'turn:global.relay.metered.ca:80',
+        'turn:global.relay.metered.ca:443',
+        'turn:global.relay.metered.ca:443?transport=tcp'
+      ],
       username: 'cfb9d79f53f4d7f0ca10c84f',
       credential: 'r3k0rWoUV9pYx/k+'
-    },
-    {
-      urls: ['turn:relay1.internetofthings.ibm.com:443'],
-      username: 'd6d7b39f17d85747623e7d5e66d7e815',
-      credential: 'gxBRmROICe4qxHYU'
-    },
-    {
-      urls: ['turn:turnserver.example.com:3478', 'turn:turnserver.example.com:3479'],
-      username: 'guest',
-      credential: 'somepassword'
     }
   ];
 
@@ -235,6 +227,18 @@ export const useInitializeCalls = (socket, user, selectedUser, dbFriends, setCal
 
     socket.on('incomingCall', videoCall.handleIncomingCall);
     return () => socket.off('incomingCall', videoCall.handleIncomingCall);
+  }, [socket, videoCall]);
+
+  // Listen for trickle ICE candidate messages from peer
+  useEffect(() => {
+    if (!socket || !videoCall.handleIceCandidate) return;
+
+    const handleCandidate = (data) => {
+      videoCall.handleIceCandidate(data);
+    };
+
+    socket.on('iceCandidate', handleCandidate);
+    return () => socket.off('iceCandidate', handleCandidate);
   }, [socket, videoCall]);
 
   useEffect(() => {

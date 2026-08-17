@@ -110,7 +110,7 @@ router.post('/api/notifications/send-message', async (req, res) => {
  */
 router.post('/api/notifications/send-call', async (req, res) => {
   try {
-    const { callerId, recipientId, callType } = req.body;
+    const { callerId, recipientId, callType, signal } = req.body;
 
     if (!callerId || !recipientId) {
       return res.status(400).json({ error: 'Missing required fields' });
@@ -134,7 +134,7 @@ router.post('/api/notifications/send-call', async (req, res) => {
 
     // Send call notification
     if (recipient.fcmToken) {
-      await sendCallNotification(recipient, caller, callType || 'audio');
+      await sendCallNotification(recipient, caller, callType || 'audio', signal);
     }
 
     res.json({ success: true, message: 'Call notification sent' });

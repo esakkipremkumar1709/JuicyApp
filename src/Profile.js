@@ -84,7 +84,7 @@ const iconStyle = {
   opacity: 0.7,
 };
 
-const EditProfile = () => {
+const EditProfile = ({ onBack }) => {
   const [image, setImage] = useState(null);
   const [imageFile, setImageFile] = useState(null);
   const [fullName, setFullName] = useState('');
@@ -103,6 +103,14 @@ const EditProfile = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const navigate = useNavigate();
+
+  const handleBack = () => {
+    if (typeof onBack === 'function') {
+      onBack();
+    } else {
+      navigate('/chat?tab=settings');
+    }
+  };
 
   // Get userId from localStorage
   const userId = localStorage.getItem('userId');
@@ -165,7 +173,7 @@ const EditProfile = () => {
           setImageFile(null);
           setSnackbarOpen(true);
           setTimeout(() => {
-            navigate('/chat?tab=settings');
+            handleBack();
           }, 1500);
         };
         reader.readAsDataURL(imageFile);
@@ -179,7 +187,7 @@ const EditProfile = () => {
 
         setSnackbarOpen(true);
         setTimeout(() => {
-          navigate('/chat?tab=settings');
+          handleBack();
         }, 1500);
       }
     } catch (err) {
@@ -202,6 +210,44 @@ const EditProfile = () => {
       overflow: 'hidden',
     }}>
       {/* Fixed AppBar */}
+      <AppBar
+        position="static"
+        elevation={0}
+        sx={{
+          bgcolor: 'var(--surface-color, #ffffff)',
+          color: 'var(--text-color, #000000)',
+          borderBottom: '1px solid rgba(240, 98, 146, 0.15)',
+          boxShadow: '0 2px 8px rgba(240, 98, 146, 0.05)',
+        }}
+      >
+        <Toolbar>
+          <IconButton
+            edge="start"
+            onClick={handleBack}
+            aria-label="back to settings"
+            sx={{
+              color: '#f06292',
+              mr: 1,
+              '&:hover': {
+                bgcolor: 'rgba(240, 98, 146, 0.08)',
+              },
+            }}
+          >
+            <ArrowBackIcon />
+          </IconButton>
+          <Typography
+            variant="h6"
+            sx={{
+              fontWeight: 600,
+              fontFamily: 'Poppins, sans-serif',
+              color: 'var(--text-color, #000000)',
+              fontSize: { xs: '1.1rem', sm: '1.25rem' },
+            }}
+          >
+            Edit Profile
+          </Typography>
+        </Toolbar>
+      </AppBar>
 
       {/* Scrollable Content Area */}
       <Box sx={{
@@ -344,24 +390,11 @@ const EditProfile = () => {
                 </Box>
               </Box>
 
-              {/* Date of Birth */}
-              <Box sx={fieldWrapperStyle}>
-                <CakeIcon sx={iconStyle} />
-                <input
-                  type="date"
-                  value={dob}
-                  onChange={(e) => setDob(e.target.value)}
-                  onFocus={() => setFocusedField('dob')}
-                  onBlur={() => setFocusedField(null)}
-                  style={getInputStyle('dob')}
-                />
-              </Box>
-
               {/* Gender */}
               <Box sx={fieldWrapperStyle}>
                 <TransgenderIcon sx={iconStyle} />
                 <select
-                  value={gender}
+                  value={(gender || '').toLowerCase()}
                   onChange={(e) => setGender(e.target.value)}
                   style={getInputStyle('gender')}
                   onFocus={() => setFocusedField('gender')}

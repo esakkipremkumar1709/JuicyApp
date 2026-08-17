@@ -31,8 +31,8 @@ export const SocketProvider = ({ children }) => {
     const socketConfig = {
       withCredentials: true,
       autoConnect: true,
-      // CRITICAL: Start with polling to ensure high reliability during Render server spin-up/wake-up, then auto-upgrade to websocket
-      transports: ['polling', 'websocket'],
+      // On native mobile APKs, attempt direct WebSocket connection first for lower latency
+      transports: isNative ? ['websocket', 'polling'] : ['polling', 'websocket'],
       reconnection: true,
       reconnectionAttempts: isNative ? 20 : 15, // High attempts to allow time for Render container to launch
       reconnectionDelay: 2000,
@@ -61,6 +61,10 @@ export const SocketProvider = ({ children }) => {
       if (userId) {
         newSocket.emit('join_room', userId, localStorage.getItem('username') || 'User');
         console.log('🔐 Socket authenticated with userId:', userId);
+
+        // Tell backend this user is now in foreground (connected and active)
+        newSocket.emit('app_state', { state: 'foreground' });
+        console.log('[SOCKET] Emitted app_state: foreground on connect');
         
         // 🟢 CRITICAL FIX: Request online users after join_room
         setTimeout(() => {
@@ -135,13 +139,23 @@ export const SocketProvider = ({ children }) => {
           if (CapacitorApp && typeof CapacitorApp.addListener === 'function') {
             pauseListener = CapacitorApp.addListener('pause', () => {
               console.log('📱 [SocketProvider] App paused - maintaining socket connection');
+              // Tell backend we are in background so it sends FCM for incoming messages
+              if (newSocket && newSocket.connected) {
+                newSocket.emit('app_state', { state: 'background' });
+                console.log('[SOCKET] Emitted app_state: background');
+              }
             });
 
             resumeListener = CapacitorApp.addListener('resume', () => {
               console.log('📱 [SocketProvider] App resumed - checking socket connection');
               if (newSocket && !newSocket.connected) {
-                console.log('🔄 Reconnecting after app resume...');
+                console.log('[SOCKET] Reconnecting after app resume...');
                 newSocket.connect();
+              }
+              // Tell backend we are now in foreground
+              if (newSocket && newSocket.connected) {
+                newSocket.emit('app_state', { state: 'foreground' });
+                console.log('[SOCKET] Emitted app_state: foreground');
               }
             });
           }

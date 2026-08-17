@@ -47,9 +47,21 @@ import PersonAddAlt1Icon from '@mui/icons-material/PersonAddAlt1';
 import API_BASE_URL from './config/apiConfig';
 import { useSocket } from './context/socketContext';
 
-const UserProfile = ({ friendRequestsList = [], onAcceptFriend, onBlockChange }) => {
+const UserProfile = ({
+  friendRequestsList = [],
+  onAcceptFriend,
+  onBlockChange,
+  hideProfileCard = false,
+  initialTab = 0
+}) => {
   useSwipeBack();
-  const [activeTab, setActiveTab] = useState(0);
+  const [activeTab, setActiveTab] = useState(initialTab);
+
+  useEffect(() => {
+    if (initialTab !== undefined) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
 
   const isMobile = useMediaQuery('(max-width:768px)');
   const [friends, setFriends] = useState([]);
@@ -113,9 +125,23 @@ const UserProfile = ({ friendRequestsList = [], onAcceptFriend, onBlockChange })
   useEffect(() => {
     const userId = localStorage.getItem('userId');
     if (userId) {
+      // --- Local cache: pre-fill profile image instantly from localStorage ---
+      const cachedImage = localStorage.getItem('profileImageCache');
+      if (cachedImage) {
+        setUser(prev => prev ? { ...prev, profileImage: cachedImage } : { profileImage: cachedImage });
+      }
+      // Fetch full user data; update state (cache stays fresh from save handler)
       fetch(`${API_BASE_URL}/api/user/${userId}`)
         .then(res => res.json())
-        .then(data => setUser(data));
+        .then(data => {
+          setUser(data);
+          // Keep cache in sync with latest server value
+          if (data.profileImage) {
+            localStorage.setItem('profileImageCache', data.profileImage);
+          } else {
+            localStorage.removeItem('profileImageCache');
+          }
+        });
       fetch(`${API_BASE_URL}/api/user/${userId}/friends`)
         .then(res => res.json())
         .then(data => setFriends(data));
@@ -130,11 +156,16 @@ const UserProfile = ({ friendRequestsList = [], onAcceptFriend, onBlockChange })
 
   useEffect(() => {
     async function fetchAvatars() {
-      const filtered = friendRequestsList.filter(req => req.receiverId === (user && user._id));
+      const currentIdStr = user && user._id ? String(user._id) : localStorage.getItem('userId');
+      const filtered = (friendRequestsList || []).filter(req => {
+        if (!req) return false;
+        if (req.receiverId && currentIdStr && String(req.receiverId) !== currentIdStr) return false;
+        return true;
+      });
       const requestsWithImages = await populateRequests(filtered);
       setPendingRequests(requestsWithImages);
     }
-    if (user) fetchAvatars();
+    if (user || friendRequestsList) fetchAvatars();
   }, [friendRequestsList, user]);
 
   useEffect(() => {
@@ -145,56 +176,85 @@ const UserProfile = ({ friendRequestsList = [], onAcceptFriend, onBlockChange })
       fetch(`${API_BASE_URL}/api/user/${userId}/friendRequests`)
         .then(res => res.json())
         .then(async data => {
-          const populated = await populateRequests(data);
-          setPendingRequests(populated);
+          if (Array.isArray(data)) {
+            const populated = await populateRequests(data);
+            setPendingRequests(populated);
+          }
         })
         .catch(err => console.error('Error fetching friend requests:', err));
     }, 5000);
     return () => clearInterval(pollInterval);
   }, [activeTab]);
 
-  const filteredPendingRequests = friendRequestsList
-    .filter(req => req.receiverId === (user && user._id))
+  const currentIdStr = user && user._id ? String(user._id) : localStorage.getItem('userId');
+  const filteredPendingRequests = (friendRequestsList || [])
+    .filter(req => {
+      if (!req) return false;
+      if (req.receiverId && currentIdStr && String(req.receiverId) !== currentIdStr) return false;
+      return true;
+    })
     .map(req => ({
-      name: req.senderUsername,
+      name: req.senderUsername || req.username || 'User',
       avatar: req.profileImage || req.senderProfilePic || null,
       status: 'pending',
       online: false,
-      _id: req.senderId,
+      _id: req.senderId || req._id,
       requestId: req.requestId || req._id
     }));
 
   // Filter out requests from users who are already friends
-  const friendIds = new Set(friends.map(f => f._id));
-  const activePendingRequests = pendingRequests.filter(req => !friendIds.has(req._id));
+  const friendIds = new Set(friends.map(f => String(f._id || f.friendId || f)));
+  const activePendingRequests = pendingRequests.filter(req => !friendIds.has(String(req._id || req.senderId)));
 
   const handleRequestAction = async (req, action) => {
-    const userId = user && user._id;
+    const userId = (user && user._id) || localStorage.getItem('userId');
     if (!userId) return;
     const senderId = req.senderId || req._id;
     if (!senderId) return;
+
+    // Optimistically update local pendingRequests list
+    setPendingRequests(prev => prev.filter(r => String(r._id || r.senderId) !== String(senderId)));
+
     if (action === 'accept') {
-      await fetch(`${API_BASE_URL}/api/friendRequests/${senderId}/accept`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ receiverId: userId }),
-      });
+      try {
+        await fetch(`${API_BASE_URL}/api/friendRequests/${senderId}/accept`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ receiverId: userId }),
+        });
+        // Notify ChatPage.js to refresh its friends/chat list
+        if (onAcceptFriend) {
+          onAcceptFriend(req);
+        }
+        // Switch to Friends tab so user instantly sees the new friend
+        setActiveTab(0);
+      } catch (err) {
+        console.error('Error accepting friend:', err);
+      }
     } else if (action === 'reject') {
-      await fetch(`${API_BASE_URL}/api/friendRequests/${senderId}/reject`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ receiverId: userId }),
-      });
+      try {
+        await fetch(`${API_BASE_URL}/api/friendRequests/${senderId}/reject`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ receiverId: userId }),
+        });
+      } catch (err) {
+        console.error('Error rejecting friend:', err);
+      }
     }
     fetch(`${API_BASE_URL}/api/user/${userId}/friends`)
       .then(res => res.json())
-      .then(data => setFriends(data));
+      .then(data => Array.isArray(data) && setFriends(data))
+      .catch(err => console.error(err));
     fetch(`${API_BASE_URL}/api/user/${userId}/friendRequests`)
       .then(res => res.json())
       .then(async data => {
-        const populated = await populateRequests(data);
-        setPendingRequests(populated);
-      });
+        if (Array.isArray(data)) {
+          const populated = await populateRequests(data);
+          setPendingRequests(populated);
+        }
+      })
+      .catch(err => console.error(err));
   };
 
   const handleRemoveFriend = async (friendId) => {
@@ -226,7 +286,10 @@ const UserProfile = ({ friendRequestsList = [], onAcceptFriend, onBlockChange })
     setUser(prev => ({ ...prev, profileImage: '' }));
     setEditingImg(false);
 
-    // 2. Persist to backend in the background (fire-and-forget)
+    // 2. Clear local cache so next load doesn't show the old image
+    localStorage.removeItem('profileImageCache');
+
+    // 3. Persist to backend in the background (fire-and-forget)
     fetch(`${API_BASE_URL}/api/user/${userId}/profile-image`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -244,7 +307,17 @@ const UserProfile = ({ friendRequestsList = [], onAcceptFriend, onBlockChange })
       if (res.ok) {
         localStorage.removeItem('userId');
         localStorage.removeItem('token');
-        window.location.href = '/';
+        localStorage.removeItem('username');
+        localStorage.removeItem('profileImage');
+        if (typeof window !== 'undefined' && window.Capacitor) {
+          const { AudioRoute } = window.Capacitor.Plugins || {};
+          if (AudioRoute && typeof AudioRoute.clearSession === 'function') {
+            try {
+              await AudioRoute.clearSession();
+            } catch (e) {}
+          }
+        }
+        window.location.href = '/signin';
       } else {
         alert('Failed to delete account');
       }
@@ -337,15 +410,17 @@ const UserProfile = ({ friendRequestsList = [], onAcceptFriend, onBlockChange })
           position: 'relative',
           zIndex: 1,
           '&::-webkit-scrollbar': {
-            width: '6px',
+            width: '0px',
+            display: 'none',
           },
           '&::-webkit-scrollbar-track': {
             background: 'transparent',
           },
           '&::-webkit-scrollbar-thumb': {
-            background: 'linear-gradient(180deg, var(--primary-color, #ec407a), var(--primary-color, #ec407a))',
-            borderRadius: '10px',
+            background: 'transparent',
           },
+          scrollbarWidth: 'none',
+          msOverflowStyle: 'none',
         }}
       >
         <Box
@@ -358,13 +433,14 @@ const UserProfile = ({ friendRequestsList = [], onAcceptFriend, onBlockChange })
           }}
         >
           {/* Profile Card - Full width on mobile */}
-          <Box
-            sx={{
-              flex: isMobile ? '1 1 100%' : '0 0 380px',
-              position: 'relative',
-              width: isMobile ? '100%' : 'auto',
-            }}
-          >
+          {!hideProfileCard && (
+            <Box
+              sx={{
+                flex: isMobile ? '1 1 100%' : '0 0 380px',
+                position: 'relative',
+                width: isMobile ? '100%' : 'auto',
+              }}
+            >
             <Paper
               elevation={0}
               sx={{
@@ -629,6 +705,7 @@ const UserProfile = ({ friendRequestsList = [], onAcceptFriend, onBlockChange })
               </Box>
             </Paper>
           </Box>
+          )}
 
           {/* Friends / Requests Panel - With 5 default users and scroll */}
           <Box sx={{ flex: 1, width: '100%' }}>
@@ -641,71 +718,86 @@ const UserProfile = ({ friendRequestsList = [], onAcceptFriend, onBlockChange })
                 border: '1px solid rgba(255, 255, 255, 0.6)',
                 boxShadow: '0 8px 32px rgba(var(--primary-color, 236,64,122), 0.08), 0 2px 8px rgba(0, 0, 0, 0.04)',
                 overflow: 'hidden',
-                height: isMobile ? 'auto' : '580px',
-                minHeight: isMobile ? '500px' : '580px',
-                maxHeight: isMobile ? '60vh' : '580px',
+                height: isMobile ? 'auto' : (hideProfileCard ? 'calc(100vh - 120px)' : '580px'),
+                minHeight: isMobile ? '500px' : (hideProfileCard ? 'calc(100vh - 120px)' : '580px'),
+                maxHeight: isMobile ? '80vh' : (hideProfileCard ? 'calc(100vh - 120px)' : '580px'),
                 display: 'flex',
                 flexDirection: 'column',
               }}
             >
-              {/* Custom Tabs */}
-              <Box sx={{ px: isMobile ? 1 : 2, pt: 2 }}>
-                <Box
+              {/* MUI Tabs */}
+              <Box sx={{ px: isMobile ? 1 : 2, pt: 1.5 }}>
+                <Tabs
+                  value={activeTab}
+                  onChange={(_, newVal) => setActiveTab(newVal)}
+                  variant="fullWidth"
+                  TabIndicatorProps={{
+                    style: {
+                      height: 3,
+                      borderRadius: '3px 3px 0 0',
+                      background: 'var(--primary-color, #ec407a)',
+                    },
+                  }}
                   sx={{
-                    display: 'flex',
-                    bgcolor: 'rgba(var(--primary-color, 236,64,122), 0.06)',
-                    borderRadius: '16px',
-                    p: '4px',
-                    position: 'relative',
+                    bgcolor: 'rgba(236,64,122, 0.05)',
+                    borderRadius: '16px 16px 0 0',
+                    minHeight: 52,
+                    '& .MuiTabs-root': { minHeight: 52 },
+                    '& .MuiTab-root': {
+                      minHeight: 52,
+                      textTransform: 'none',
+                      fontWeight: 600,
+                      fontSize: isMobile ? '0.82rem' : '0.9rem',
+                      fontFamily: "'Poppins', 'Inter', sans-serif",
+                      color: '#999',
+                      letterSpacing: '0.01em',
+                      transition: 'color 0.25s ease',
+                      gap: 0.8,
+                      '&.Mui-selected': {
+                        color: 'var(--primary-color, #ec407a)',
+                        fontWeight: 700,
+                      },
+                    },
                   }}
                 >
-                  {['Friends', 'Requests'].map((label, idx) => (
-                    <Button
-                      key={label}
-                      fullWidth
-                      onClick={() => setActiveTab(idx)}
-                      startIcon={idx === 0 ? <PeopleAltIcon /> : <PersonAddAlt1Icon />}
-                      sx={{
-                        py: 1.2,
-                        borderRadius: '12px',
-                        textTransform: 'none',
-                        fontWeight: activeTab === idx ? 700 : 600,
-                        fontSize: isMobile ? '0.8rem' : '0.9rem',
-                        color: activeTab === idx ? '#fff' : '#888',
-                        bgcolor: activeTab === idx ? 'var(--primary-color, #ec407a)' : 'transparent',
-                        boxShadow: activeTab === idx ? '0 4px 16px rgba(var(--primary-color, 236,64,122), 0.35)' : 'none',
-                        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                        position: 'relative',
-                        zIndex: 1,
-                        '&:hover': {
-                          bgcolor: activeTab === idx ? 'var(--primary-color, #d81b60)' : 'rgba(var(--primary-color, 236,64,122), 0.08)',
-                        },
-                      }}
-                    >
-                      {label}
-                      {idx === 1 && activePendingRequests.length > 0 && (
-                        <Box
-                          component="span"
-                          sx={{
-                            ml: 1,
-                            bgcolor: 'var(--surface-color, #fff)',
-                            color: 'var(--primary-color, #ec407a)',
-                            borderRadius: '50%',
-                            width: 20,
-                            height: 20,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '0.7rem',
-                            fontWeight: 700,
-                          }}
-                        >
-                          {activePendingRequests.length}
-                        </Box>
-                      )}
-                    </Button>
-                  ))}
-                </Box>
+                  <Tab
+                    icon={<PeopleAltIcon sx={{ fontSize: isMobile ? '1.1rem' : '1.2rem' }} />}
+                    iconPosition="start"
+                    label="Friends"
+                  />
+                  <Tab
+                    icon={<PersonAddAlt1Icon sx={{ fontSize: isMobile ? '1.1rem' : '1.2rem' }} />}
+                    iconPosition="start"
+                    label={
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
+                        Requests
+                        {activePendingRequests.length > 0 && (
+                          <Box
+                            component="span"
+                            sx={{
+                              bgcolor: 'var(--primary-color, #ec407a)',
+                              color: '#fff',
+                              borderRadius: '20px',
+                              minWidth: 20,
+                              height: 20,
+                              px: 0.6,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: '0.65rem',
+                              fontWeight: 800,
+                              lineHeight: 1,
+                              boxShadow: '0 2px 6px rgba(236,64,122,0.4)',
+                            }}
+                          >
+                            {activePendingRequests.length}
+                          </Box>
+                        )}
+                      </Box>
+                    }
+                  />
+                </Tabs>
+                <Box sx={{ height: '1px', bgcolor: 'rgba(236,64,122,0.12)', mx: -2 }} />
               </Box>
 
               {/* Scrollable List Container - 5 users default, scroll for others */}
@@ -717,15 +809,17 @@ const UserProfile = ({ friendRequestsList = [], onAcceptFriend, onBlockChange })
                   px: isMobile ? 2 : 2,
                   py: 0.5,
                   '&::-webkit-scrollbar': {
-                    width: '4px',
+                    width: '0px',
+                    display: 'none',
                   },
                   '&::-webkit-scrollbar-track': {
                     background: 'transparent',
                   },
                   '&::-webkit-scrollbar-thumb': {
-                    background: 'rgba(236, 64, 122, 0.3)',
-                    borderRadius: '4px',
+                    background: 'transparent',
                   },
+                  scrollbarWidth: 'none', /* Firefox */
+                  msOverflowStyle: 'none', /* IE/Edge */
                 }}
               >
                 <List sx={{ p: 0, pb: isMobile ? 13 : 10 }}>
@@ -1563,7 +1657,14 @@ const UserProfile = ({ friendRequestsList = [], onAcceptFriend, onBlockChange })
               setCropModalOpen(false);
               setEditingImg(false);
 
-              // 3. Persist to backend in the background (fire-and-forget)
+              // 3. Write to local cache immediately so next load is instant
+              try {
+                localStorage.setItem('profileImageCache', croppedImage);
+              } catch (cacheErr) {
+                console.warn('Profile image cache write failed (storage full?):', cacheErr);
+              }
+
+              // 4. Persist to backend in the background (fire-and-forget)
               const userId = localStorage.getItem('userId');
               fetch(`${API_BASE_URL}/api/user/${userId}/profile-image`, {
                 method: 'PUT',

@@ -495,7 +495,7 @@ const StickerDialog = forwardRef(({ open, setOpen, selectedUser, user, socket, s
   };
 
   const handleSendSticker = () => {
-    if (!stickerCanvasRef.current || !selectedUser || !socket || !user) return;
+    if (!stickerImage || !stickerCanvasRef.current || !selectedUser || !socket || !user) return;
 
     try {
       const resizedDataUrl = resizeCanvasImage(stickerCanvasRef.current, 200, 200);
@@ -611,31 +611,43 @@ const StickerDialog = forwardRef(({ open, setOpen, selectedUser, user, socket, s
         open={open}
         onClose={handleCancelSticker}
         fullWidth
-        maxWidth="sm"
-        TransitionComponent={Slide}
-        TransitionProps={{ direction: "up" }}
+        maxWidth={isMobile ? "sm" : "lg"}
+        TransitionComponent={isMobile ? Slide : undefined}
+        TransitionProps={isMobile ? { direction: "up" } : undefined}
         PaperProps={{
-          sx: {
+          sx: isMobile ? {
             position: 'fixed',
             bottom: 0,
             left: 0,
             right: 0,
             m: 0,
-            borderRadius: '16px 16px 0 0',
+            borderRadius: '20px 20px 0 0',
             width: '100%',
             height: { xs: '85vh', sm: '80vh', md: '75vh' },
             overflow: 'hidden',
             bgcolor: 'var(--surface-color, background.paper)',
             display: 'flex',
-            flexDirection: 'column'
+            flexDirection: 'column',
+            paddingBottom: 'env(safe-area-inset-bottom)'
+          } : {
+            borderRadius: '24px',
+            width: '960px',
+            maxWidth: '95vw',
+            height: '85vh',
+            maxHeight: '900px',
+            overflow: 'hidden',
+            bgcolor: 'var(--surface-color, background.paper)',
+            display: 'flex',
+            flexDirection: 'column',
+            boxShadow: '0 12px 40px rgba(0,0,0,0.15)'
           }
         }}
         BackdropProps={{ sx: { backgroundColor: 'rgba(0,0,0,0.35)' } }}
       >
         <Box sx={{
-          px: 2,
-          pt: 1,
-          pb: 1.5,
+          px: 3,
+          pt: isMobile ? 1 : 2.5,
+          pb: isMobile ? 1.5 : 2.5,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -645,13 +657,15 @@ const StickerDialog = forwardRef(({ open, setOpen, selectedUser, user, socket, s
           flexShrink: 0
         }}>
           {/* Top pull indicator pill bar */}
-          <Box sx={{
-            width: 42,
-            height: 6,
-            borderRadius: 3,
-            bgcolor: 'rgba(255,255,255,0.6)',
-            mb: 1
-          }} />
+          {isMobile && (
+            <Box sx={{
+              width: 42,
+              height: 6,
+              borderRadius: 3,
+              bgcolor: 'rgba(255,255,255,0.6)',
+              mb: 1
+            }} />
+          )}
           <Box sx={{
             width: '100%',
             display: 'flex',
@@ -713,6 +727,7 @@ const StickerDialog = forwardRef(({ open, setOpen, selectedUser, user, socket, s
                 key="send-sticker-btn"
                 variant="contained"
                 onClick={handleSendSticker}
+                disabled={!stickerImage}
                 size={isMobile ? "small" : "medium"}
                 startIcon={isMobile ? null : <SendIcon />}
                 sx={{
@@ -725,6 +740,11 @@ const StickerDialog = forwardRef(({ open, setOpen, selectedUser, user, socket, s
                   fontWeight: 600,
                   textTransform: 'none',
                   fontSize: isMobile ? '0.75rem' : '0.875rem',
+                  '&.Mui-disabled': {
+                    bgcolor: 'rgba(255, 255, 255, 0.5)',
+                    color: 'rgba(255, 77, 134, 0.5)',
+                    cursor: 'not-allowed'
+                  },
                   '&:hover': {
                     bgcolor: '#fff',
                     opacity: 0.95,
@@ -744,20 +764,20 @@ const StickerDialog = forwardRef(({ open, setOpen, selectedUser, user, socket, s
           flex: 1,
           overflow: 'hidden',
           display: 'flex',
-          flexDirection: { xs: 'column', md: 'row' },
+          flexDirection: isMobile ? 'column' : 'row',
           background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)'
         }}>
           <Box sx={{
-            p: { xs: 2, md: 4 },
+            p: isMobile ? 2 : 4,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
             background: 'linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%)',
             flexShrink: 0,
-            width: { xs: '100%', md: '450px' },
-            height: { xs: 'auto', md: '100%' },
-            minHeight: { xs: 260, md: 'auto' }
+            width: isMobile ? '100%' : '450px',
+            height: isMobile ? 'auto' : '100%',
+            minHeight: isMobile ? 260 : 'auto'
           }}>
             <Box sx={{
               position: 'relative',

@@ -261,26 +261,36 @@ const TruthOrDareGame = ({ gameData, userId, username, onSendGameMessage, isDark
   const { player1, player2, turnPlayerId, selectedCategory, prompt, answered, answer, lastRound, status } = gameData;
   const isMyTurn = turnPlayerId === userId;
   const [typedAnswer, setTypedAnswer] = useState('');
+  const [customDare, setCustomDare] = useState('');
   const opponentName = userId === player1.id ? player2.username : player1.username;
 
   const handleChoose = (category) => {
     if (!isMyTurn) return;
 
-    const list = category === 'truth' ? TRUTHS : DARES;
-    const selectedPrompt = list[Math.floor(Math.random() * list.length)];
-
-    onSendGameMessage({
-      ...gameData,
-      selectedCategory: category,
-      prompt: selectedPrompt,
-      answered: false,
-      answer: ''
-    });
+    if (category === 'truth') {
+      const list = TRUTHS;
+      const selectedPrompt = list[Math.floor(Math.random() * list.length)];
+      onSendGameMessage({
+        ...gameData,
+        selectedCategory: 'truth',
+        prompt: selectedPrompt,
+        answered: false,
+        answer: ''
+      });
+    } else {
+      // For Dare, set placeholder to await custom input from opponent
+      onSendGameMessage({
+        ...gameData,
+        selectedCategory: 'dare',
+        prompt: '__AWAITING_CUSTOM_DARE__',
+        answered: false,
+        answer: ''
+      });
+    }
   };
 
   const handleSubmitAnswer = () => {
     if (!typedAnswer.trim()) return;
-
     onSendGameMessage({
       ...gameData,
       answered: true,
@@ -299,7 +309,15 @@ const TruthOrDareGame = ({ gameData, userId, username, onSendGameMessage, isDark
   };
 
   return (
-    <Box sx={{ width: 260, p: 1, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+    <Box sx={{
+      width: '100%',
+      maxWidth: { xs: 220, sm: 260 },
+      p: { xs: 0.5, sm: 1 },
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 1.5,
+      boxSizing: 'border-box'
+    }}>
       {/* Last Round History Banner */}
       {lastRound && (
         <Box sx={{
@@ -309,13 +327,13 @@ const TruthOrDareGame = ({ gameData, userId, username, onSendGameMessage, isDark
           borderLeft: '3px solid #ff9800',
           fontSize: '0.8rem'
         }}>
-          <Typography variant="caption" fontWeight="bold" sx={{ color: '#ff9800', display: 'block' }}>
+          <Typography variant="caption" fontWeight="bold" sx={{ color: '#ff9800', display: 'block', wordBreak: 'break-word' }}>
             Last Turn: {lastRound.player} ({lastRound.category.toUpperCase()})
           </Typography>
-          <Typography variant="caption" sx={{ fontStyle: 'italic', display: 'block', mb: 0.5 }}>
+          <Typography variant="caption" sx={{ fontStyle: 'italic', display: 'block', mb: 0.5, wordBreak: 'break-word' }}>
             "{lastRound.prompt}"
           </Typography>
-          <Typography variant="caption" fontWeight={600} sx={{ display: 'block' }}>
+          <Typography variant="caption" fontWeight={600} sx={{ display: 'block', wordBreak: 'break-word' }}>
             Answer: {lastRound.answer}
           </Typography>
         </Box>
@@ -362,13 +380,22 @@ const TruthOrDareGame = ({ gameData, userId, username, onSendGameMessage, isDark
             </Box>
           )}
 
-          {/* Phase 2: Answer the challenge */}
-          {selectedCategory && !answered && (
+          {/* Phase 2A: Waiting for opponent to write custom dare */}
+          {selectedCategory === 'dare' && prompt === '__AWAITING_CUSTOM_DARE__' && (
+            <Box sx={{ textAlign: 'center', py: 1.5 }}>
+              <Typography variant="body2" sx={{ fontStyle: 'italic', color: 'text.secondary' }}>
+                Waiting for {opponentName} to write a dare for you... ⏳
+              </Typography>
+            </Box>
+          )}
+
+          {/* Phase 2B: Answer the challenge */}
+          {selectedCategory && prompt !== '__AWAITING_CUSTOM_DARE__' && !answered && (
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
               <Typography variant="caption" fontWeight="bold" sx={{ color: selectedCategory === 'truth' ? '#00f2fe' : '#ff0844' }}>
                 {selectedCategory.toUpperCase()}:
               </Typography>
-              <Typography variant="body2" fontWeight={600} sx={{ fontStyle: 'italic', mb: 1 }}>
+              <Typography variant="body2" fontWeight={600} sx={{ fontStyle: 'italic', mb: 1, wordBreak: 'break-word' }}>
                 "{prompt}"
               </Typography>
               <TextField
@@ -398,17 +425,65 @@ const TruthOrDareGame = ({ gameData, userId, username, onSendGameMessage, isDark
         </>
       ) : (
         /* Opponent's turn */
-        <Box sx={{ textAlign: 'center', py: 1 }}>
-          {!selectedCategory ? (
-            <Typography variant="body2" sx={{ fontStyle: 'italic', color: 'text.secondary' }}>
+        <Box sx={{ py: 1 }}>
+          {!selectedCategory && (
+            <Typography variant="body2" align="center" sx={{ fontStyle: 'italic', color: 'text.secondary' }}>
               Choosing truth or dare...
             </Typography>
-          ) : (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+          )}
+
+          {selectedCategory === 'dare' && prompt === '__AWAITING_CUSTOM_DARE__' && (
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              <Typography variant="body2" sx={{ fontWeight: 600, color: '#ff0844' }}>
+                {opponentName} chose Dare! ⚡
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary', mb: 0.5 }}>
+                Type a custom dare challenge for {opponentName}:
+              </Typography>
+              <TextField
+                size="small"
+                fullWidth
+                multiline
+                maxRows={3}
+                placeholder="Type the dare challenge..."
+                value={customDare}
+                onChange={(e) => setCustomDare(e.target.value)}
+                variant="outlined"
+                InputProps={{
+                  sx: { fontSize: '0.85rem' }
+                }}
+              />
+              <Button
+                size="small"
+                variant="contained"
+                onClick={() => {
+                  if (!customDare.trim()) return;
+                  onSendGameMessage({
+                    ...gameData,
+                    prompt: customDare.trim()
+                  });
+                  setCustomDare('');
+                }}
+                disabled={!customDare.trim()}
+                sx={{
+                  background: 'linear-gradient(135deg, #ff0844 0%, #ffb199 100%)',
+                  color: '#fff',
+                  textTransform: 'none',
+                  fontWeight: 'bold',
+                  mt: 0.5
+                }}
+              >
+                Send Dare
+              </Button>
+            </Box>
+          )}
+
+          {selectedCategory && prompt !== '__AWAITING_CUSTOM_DARE__' && (
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, textAlign: 'center' }}>
               <Typography variant="caption" fontWeight="bold" sx={{ color: selectedCategory === 'truth' ? '#00f2fe' : '#ff0844' }}>
                 CHALLENGE ({selectedCategory.toUpperCase()}):
               </Typography>
-              <Typography variant="body2" sx={{ fontStyle: 'italic', fontWeight: 600 }}>
+              <Typography variant="body2" sx={{ fontStyle: 'italic', fontWeight: 600, wordBreak: 'break-word' }}>
                 "{prompt}"
               </Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary', mt: 0.5 }}>
@@ -582,26 +657,31 @@ const RockPaperScissorsGame = ({ gameData, userId, onSendGameMessage, isDarkThem
 // ----------------------------------------------------
 export const GameBubble = ({ msg, userId, username, selectedUser, onSendGameMessage, isDarkTheme }) => {
   const textStr = msg.text || '';
-  if (!textStr.startsWith('JUICEE_GAME:')) return null;
+  if (!textStr.startsWith('JUICY_GAME:')) return null;
 
   let gameData = null;
   try {
-    gameData = JSON.parse(textStr.substring(12));
+    const jsonStr = textStr.indexOf('{') !== -1 ? textStr.slice(textStr.indexOf('{')) : textStr.substring(11);
+    gameData = JSON.parse(jsonStr);
   } catch (e) {
+    console.error('Failed to parse game data:', e, 'Raw text:', textStr);
     return (
       <Box sx={{ p: 1 }}>
-        <Typography variant="caption" sx={{ color: 'error.main', fontStyle: 'italic' }}>
-          ⚠️ Failed to parse game data
+        <Typography variant="caption" sx={{ color: 'error.main', fontStyle: 'italic', display: 'block' }}>
+          ⚠️ Failed to parse game data: {e.message}
+        </Typography>
+        <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem', display: 'block', wordBreak: 'break-all', mt: 0.5 }}>
+          Raw data: {textStr}
         </Typography>
       </Box>
     );
   }
 
   const { gameType, status, player1, player2, player1Id, player2Id } = gameData;
-  const isInviter = gameType === 'rps' ? (userId === player1Id) : (userId === player1.id);
+  const isInviter = gameType === 'rps' ? (userId === player1Id) : (userId === player1?.id);
   const oppName = gameType === 'rps' 
-    ? (isInviter ? selectedUser.username : selectedUser.username) // selectedUser represents the opponent in active chat
-    : (isInviter ? player2.username : player1.username);
+    ? (selectedUser?.username || 'Opponent')
+    : (isInviter ? (player2?.username || 'Opponent') : (player1?.username || 'Opponent'));
 
   // Invite view
   if (status === 'invited') {

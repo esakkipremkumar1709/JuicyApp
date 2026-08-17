@@ -31,6 +31,7 @@ import GestureIcon from '@mui/icons-material/Gesture';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import { useNavigate } from 'react-router-dom';
 import API_BASE_URL from './config/apiConfig';
+import { UserGuideModal } from './UserGuideModal';
 
 // ==========================================
 // GESTURE MATCHER MATHEMATICAL UTILITIES
@@ -180,10 +181,10 @@ const FinderPage = () => {
       .then(user => {
         if (user && user.gestures) {
           setSavedGestures(user.gestures);
-          localStorage.setItem('juicee_contact_gestures', JSON.stringify(user.gestures));
+          localStorage.setItem('juicy_contact_gestures', JSON.stringify(user.gestures));
         } else {
           // Fallback to localStorage if backend has none
-          const saved = localStorage.getItem('juicee_contact_gestures');
+          const saved = localStorage.getItem('juicy_contact_gestures');
           if (saved) {
             try {
               setSavedGestures(JSON.parse(saved));
@@ -197,7 +198,7 @@ const FinderPage = () => {
       .catch(err => {
         console.error('Failed to load user profile gestures:', err);
         // Fallback to localStorage on error
-        const saved = localStorage.getItem('juicee_contact_gestures');
+        const saved = localStorage.getItem('juicy_contact_gestures');
         if (saved) {
           try {
             setSavedGestures(JSON.parse(saved));
@@ -304,7 +305,7 @@ const FinderPage = () => {
     };
 
     setSavedGestures(updated);
-    localStorage.setItem('juicee_contact_gestures', JSON.stringify(updated));
+    localStorage.setItem('juicy_contact_gestures', JSON.stringify(updated));
 
     // Sync to Backend
     fetch(`${API_BASE_URL}/api/user/${userId}`, {
@@ -338,7 +339,7 @@ const FinderPage = () => {
     delete updated[friendId];
 
     setSavedGestures(updated);
-    localStorage.setItem('juicee_contact_gestures', JSON.stringify(updated));
+    localStorage.setItem('juicy_contact_gestures', JSON.stringify(updated));
 
     // Sync to Backend
     fetch(`${API_BASE_URL}/api/user/${userId}`, {
@@ -417,7 +418,7 @@ const FinderPage = () => {
       }}>
         <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
           <IconButton 
-            onClick={() => navigate(-1)} 
+            onClick={() => navigate('/chat?tab=settings')} 
             sx={{
               color: '#f06292',
               mr: 1.5,

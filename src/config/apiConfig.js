@@ -8,12 +8,14 @@ const isNative = typeof window !== 'undefined' && window.Capacitor;
 
 // Prioritize environment variable if defined (for local development/custom builds)
 // Otherwise fallback to the active production backend
-const PRODUCTION_URL = 'https://juicy-6e2y.onrender.com';
+const PRODUCTION_URL = 'https://juicyapp.in';
+const isLocalhost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
-const rawApiUrl = process.env.REACT_APP_API_URL || PRODUCTION_URL;
+// When running on localhost web browser, route requests to local backend server (http://localhost:5000)
+const rawApiUrl = isLocalhost ? 'http://localhost:5000' : (process.env.REACT_APP_API_URL || PRODUCTION_URL);
 const API_BASE_URL = rawApiUrl.endsWith('/') ? rawApiUrl.slice(0, -1) : rawApiUrl;
 
-const rawSocketUrl = process.env.REACT_APP_SOCKET_URL || process.env.REACT_APP_SERVER_URL || PRODUCTION_URL;
+const rawSocketUrl = isLocalhost ? 'http://localhost:5000' : (process.env.REACT_APP_SOCKET_URL || process.env.REACT_APP_SERVER_URL || PRODUCTION_URL);
 const SOCKET_BASE_URL = rawSocketUrl.endsWith('/') ? rawSocketUrl.slice(0, -1) : rawSocketUrl;
 
 console.log(`🌐 [API Config] Running on: ${isNative ? 'MOBILE' : 'WEB'}`);

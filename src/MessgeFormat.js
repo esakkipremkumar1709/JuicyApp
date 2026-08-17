@@ -45,11 +45,15 @@ export const useMessageAnimations = () => {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
 
-    // Set canvas dimensions with high-DPI scaling
+    // Set canvas dimensions with high-DPI scaling ONLY if dimension changed
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = window.innerWidth * dpr;
-    canvas.height = window.innerHeight * dpr;
-    ctx.scale(dpr, dpr);
+    const targetWidth = Math.floor(window.innerWidth * dpr);
+    const targetHeight = Math.floor(window.innerHeight * dpr);
+    if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+      ctx.scale(dpr, dpr);
+    }
 
     let emojis = ['🎉', '✨', '🎈', '🥳', '💖'];
     let colors = ['#FFC107', '#FF4081', '#00E676', '#29B6F6', '#AB47BC', '#FF5722'];
@@ -68,7 +72,7 @@ export const useMessageAnimations = () => {
       colors = ['#FF2D55', '#FF4081', '#FF69B4', '#E91E63', '#FF85A2', '#FF007F', '#FF3366'];
     }
 
-    const particleCount = 80;
+    const particleCount = 50;
     const newParticles = [];
 
     // Confetti particles shooting upwards
@@ -91,7 +95,7 @@ export const useMessageAnimations = () => {
     }
 
     // Rise & Drift Emoji particles (celebration theme icons)
-    const emojiCount = 20;
+    const emojiCount = 15;
     for (let i = 0; i < emojiCount; i++) {
       newParticles.push({
         x: window.innerWidth * Math.random(),
@@ -112,6 +116,7 @@ export const useMessageAnimations = () => {
     particlesRef.current = [...particlesRef.current, ...newParticles];
 
     if (!animationFrameRef.current) {
+      let lastFont = '';
       const runAnimation = () => {
         if (particlesRef.current.length === 0) {
           ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
@@ -120,6 +125,8 @@ export const useMessageAnimations = () => {
         }
 
         ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
 
         particlesRef.current.forEach((p) => {
           p.vy += p.gravity;
@@ -128,7 +135,7 @@ export const useMessageAnimations = () => {
           p.x += p.vx;
           p.y += p.vy;
           p.rotation += p.rvel;
-          p.opacity -= 0.0065; // fade out speed
+          p.opacity -= 0.0075; // slightly faster cleanup
 
           ctx.save();
           ctx.globalAlpha = Math.max(0, p.opacity);
@@ -136,9 +143,11 @@ export const useMessageAnimations = () => {
           if (p.type === 'emoji') {
             ctx.translate(p.x, p.y);
             ctx.rotate(p.rotation * Math.PI / 180);
-            ctx.font = `${p.size}px serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
+            const fontStr = `${p.size}px sans-serif`;
+            if (lastFont !== fontStr) {
+              ctx.font = fontStr;
+              lastFont = fontStr;
+            }
             ctx.fillText(p.emoji, 0, 0);
           } else {
             ctx.translate(p.x, p.y);
@@ -165,12 +174,12 @@ export const useMessageAnimations = () => {
 
   const triggerHeartAnimation = useCallback((msgId) => {
     if (!msgId) return;
-    const newHearts = Array.from({ length: 15 }).map((_, i) => ({
+    const newHearts = Array.from({ length: 10 }).map((_, i) => ({
       id: Date.now() + i + Math.random(),
       msgId,
       left: Math.random() * 80 + 10,
-      delay: Math.random() * 0.8,
-      duration: 1.5 + Math.random() * 1.5,
+      delay: Math.random() * 0.5,
+      duration: 1.5 + Math.random() * 1.2,
       size: 12 + Math.random() * 16,
       opacity: 0.7 + Math.random() * 0.3,
       sway: 10 + Math.random() * 20,
@@ -181,7 +190,7 @@ export const useMessageAnimations = () => {
 
     setTimeout(() => {
       setHearts(prev => prev.filter(h => !newHearts.some(nh => nh.id === h.id)));
-    }, 4000);
+    }, 3200);
   }, []);
 
   useEffect(() => {
@@ -204,7 +213,32 @@ export const useMessageAnimations = () => {
   };
 };
 
-export const HeartKeyframes = ({ heartsCount }) => {
+const FLOAT_STYLE = (
+  <style>{`
+    @keyframes floatUp {
+      0% {
+        transform: translateY(0) translateX(0) rotate(0deg) scale(0.3);
+        opacity: 0;
+      }
+      15% {
+        opacity: var(--max-opacity, 0.9);
+        transform: translateY(-15vh) translateX(var(--sway-left)) rotate(var(--rot-angle)) scale(1.1);
+      }
+      45% {
+        transform: translateY(-45vh) translateX(var(--sway-right)) rotate(calc(var(--rot-angle) * -0.8)) scale(0.9);
+      }
+      75% {
+        transform: translateY(-75vh) translateX(var(--sway-left)) rotate(calc(var(--rot-angle) * 0.6)) scale(1.0);
+      }
+      100% {
+        transform: translateY(-110vh) translateX(var(--sway-right)) rotate(calc(var(--rot-angle) * -0.4)) scale(0.6);
+        opacity: 0;
+      }
+    }
+  `}</style>
+);
+
+export const HeartKeyframes = React.memo(({ heartsCount }) => {
   if (heartsCount === 0) return null;
   return (
     <Box sx={{ position: 'absolute', width: 0, height: 0, pointerEvents: 'none', zIndex: -1 }}>
@@ -232,35 +266,14 @@ export const HeartKeyframes = ({ heartsCount }) => {
           </linearGradient>
         </defs>
       </svg>
-
-      <style>{`
-        @keyframes floatUp {
-          0% {
-            transform: translateY(0) translateX(0) rotate(0deg) scale(0.3);
-            opacity: 0;
-          }
-          15% {
-            opacity: var(--max-opacity, 0.9);
-            transform: translateY(-15vh) translateX(var(--sway-left)) rotate(var(--rot-angle)) scale(1.1);
-          }
-          45% {
-            transform: translateY(-45vh) translateX(var(--sway-right)) rotate(calc(var(--rot-angle) * -0.8)) scale(0.9);
-          }
-          75% {
-            transform: translateY(-75vh) translateX(var(--sway-left)) rotate(calc(var(--rot-angle) * 0.6)) scale(1.0);
-          }
-          100% {
-            transform: translateY(-110vh) translateX(var(--sway-right)) rotate(calc(var(--rot-angle) * -0.4)) scale(0.6);
-            opacity: 0;
-          }
-        }
-      `}</style>
+      {FLOAT_STYLE}
     </Box>
   );
-};
+});
 
-export const FloatingHearts = ({ hearts, msgId, localId, text, detectHeartKeyword }) => {
-  if (!detectHeartKeyword(text)) return null;
+export const FloatingHearts = React.memo(({ hearts, msgId, localId, text, detectHeartKeyword }) => {
+  const hasKeyword = React.useMemo(() => detectHeartKeyword(text), [text, detectHeartKeyword]);
+  if (!hasKeyword) return null;
 
   const filteredHearts = hearts.filter(
     h => h.msgId === msgId || (localId && h.msgId === localId)
@@ -294,7 +307,7 @@ export const FloatingHearts = ({ hearts, msgId, localId, text, detectHeartKeywor
             '--rot-angle': `${heart.angle}deg`,
             '--max-opacity': heart.opacity,
             animation: `floatUp ${heart.duration}s ease-in-out ${heart.delay}s forwards`,
-            filter: 'drop-shadow(0 2px 4px rgba(255, 51, 102, 0.25))'
+            willChange: 'transform, opacity'
           }}
         >
           <svg viewBox="0 0 24 24" width="100%" height="100%">
@@ -307,9 +320,9 @@ export const FloatingHearts = ({ hearts, msgId, localId, text, detectHeartKeywor
       ))}
     </Box>
   );
-};
+});
 
-export const CelebrationCanvas = ({ canvasRef }) => {
+export const CelebrationCanvas = React.memo(({ canvasRef }) => {
   return (
     <canvas
       ref={canvasRef}
@@ -320,8 +333,10 @@ export const CelebrationCanvas = ({ canvasRef }) => {
         width: '100%',
         height: '100%',
         pointerEvents: 'none',
-        zIndex: 99999
+        zIndex: 99999,
+        willChange: 'transform'
       }}
     />
   );
-};
+});
+

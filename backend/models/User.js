@@ -6,7 +6,7 @@ const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true, lowercase: true },
   phone: { type: String, default: '', sparse: true, unique: true },
   password: { type: String, required: true },
-  gender: { type: String, required: true },
+  gender: { type: String, default: '' },
   govidproof: { type: String },
   profileImage: { type: String, default: '' },
   profileVisible: { type: Boolean, default: true },
@@ -29,6 +29,12 @@ const userSchema = new mongoose.Schema({
     emoji: String,
     text: String,
     timestamp: { type: Date, default: Date.now },
+    likes: [{
+      userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      username: String,
+      profilePic: String,
+      timestamp: { type: Date, default: Date.now }
+    }]
   }],
   lastSeen: {
     type: Date,

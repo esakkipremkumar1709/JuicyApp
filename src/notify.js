@@ -6,13 +6,15 @@ import {
   setupNotificationListeners,
   createNotificationChannels,
   removeNotificationListeners,
-  checkCallLaunchIntent
+  checkCallLaunchIntent,
+  setCachedFCMToken
 } from './services/pushNotificationService';
 import API_BASE_URL from './config/apiConfig';
 
 export const usePushNotifications = (user, setUnread, videoCallRef, navigate) => {
   useEffect(() => {
     let appStateListener = null;
+
     // 🔔 Handle received push notifications
     const handleNotificationReceived = (notification) => {
       try {
@@ -31,6 +33,45 @@ export const usePushNotifications = (user, setUnread, videoCallRef, navigate) =>
         }
       } catch (err) {
         console.error('❌ Error handling notification:', err);
+      }
+    };
+
+    const saveTokenToBackend = async (fcmToken) => {
+      if (!fcmToken || !user?._id) return;
+      try {
+        setCachedFCMToken(fcmToken);
+        const response = await fetch(
+          `${API_BASE_URL}/api/user/${user._id}/fcm-token`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fcmToken }),
+          }
+        );
+        if (response.ok) {
+          console.log('✅ FCM token saved to backend');
+
+          // 🔑 Also persist session to Android SharedPreferences so onNewToken()
+          // in MyFirebaseMessagingService can send refreshed tokens to the backend
+          // even when the app is completely closed.
+          try {
+            const { AudioRoute } = window?.Capacitor?.Plugins || {};
+            if (AudioRoute && typeof AudioRoute.saveSession === 'function') {
+              const authToken = localStorage.getItem('token') || '';
+              const username  = localStorage.getItem('username') || '';
+              await AudioRoute.saveSession({
+                userId:  user._id,
+                token:   authToken,
+                username: username,
+              });
+              console.log('[FCM] Session persisted to native SharedPreferences for token refresh support');
+            }
+          } catch (sessionErr) {
+            console.warn('[FCM] Could not save session to native SharedPreferences:', sessionErr.message);
+          }
+        }
+      } catch (err) {
+        console.error('❌ Error saving FCM token to backend:', err.message);
       }
     };
 
@@ -64,39 +105,7 @@ export const usePushNotifications = (user, setUnread, videoCallRef, navigate) =>
         }
 
         try {
-          // Request permissions and register with FCM
-          await initPushNotifications();
-          console.log('✅ Push notifications registered');
-        } catch (err) {
-          console.error('❌ Error initializing push notifications:', err.message);
-          return; // Stop if init fails
-        }
-
-        try {
-          // Get FCM token
-          const fcmToken = await getFCMToken();
-          console.log('📱 FCM Token obtained:', fcmToken ? '✅' : '❌');
-
-          if (fcmToken && user?._id) {
-            // Save token to backend
-            const response = await fetch(
-              `${API_BASE_URL}/api/user/${user._id}/fcm-token`,
-              {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ fcmToken }),
-              }
-            );
-            if (response.ok) {
-              console.log('✅ FCM token saved to backend');
-            }
-          }
-        } catch (err) {
-          console.error('❌ Error with FCM token:', err.message);
-        }
-
-        try {
-          // Setup listeners for incoming notifications
+          // Setup listeners BEFORE registration so events are captured immediately
           setupNotificationListeners(
             (notification) => {
               handleNotificationReceived(notification);
@@ -119,20 +128,48 @@ export const usePushNotifications = (user, setUnread, videoCallRef, navigate) =>
         }
 
         try {
+          // Request permissions and register with FCM
+          await initPushNotifications();
+          console.log('✅ Push notifications registered');
+        } catch (err) {
+          console.error('❌ Error initializing push notifications:', err.message);
+          return; // Stop if init fails
+        }
+
+        try {
+          // Get FCM token
+          const fcmToken = await getFCMToken();
+          console.log('📱 FCM Token obtained:', fcmToken ? '✅' : '❌');
+
+          if (fcmToken) {
+            await saveTokenToBackend(fcmToken);
+          }
+        } catch (err) {
+          console.error('❌ Error with FCM token:', err.message);
+        }
+
+        try {
           const handleCallIntent = (intent) => {
             if (intent && intent.isCall) {
               console.log('📱 Processing call intent:', intent);
-              if (intent.action === 'accept') {
-                sessionStorage.setItem('pendingCallAccept', JSON.stringify(intent));
-              } else {
-                if (videoCallRef.current) {
-                  videoCallRef.current.handleIncomingCall({
-                    from: intent.senderId,
-                    callerName: intent.senderName,
-                    callType: intent.callType,
-                    signal: null
-                  });
+              let parsedSignal = null;
+              if (intent.signal) {
+                try {
+                  parsedSignal = typeof intent.signal === 'string' ? JSON.parse(intent.signal) : intent.signal;
+                } catch (e) {
+                  console.warn('Error parsing intent signal:', e);
                 }
+              }
+              if (intent.action === 'accept') {
+                sessionStorage.setItem('pendingCallAccept', JSON.stringify({ ...intent, signal: parsedSignal }));
+              }
+              if (videoCallRef.current) {
+                videoCallRef.current.handleIncomingCall({
+                  from: intent.senderId,
+                  callerName: intent.senderName,
+                  callType: intent.callType,
+                  signal: parsedSignal
+                });
               }
             }
           };
@@ -147,6 +184,12 @@ export const usePushNotifications = (user, setUnread, videoCallRef, navigate) =>
               console.log('📱 App became active, checking for call launch intent...');
               const resumedIntent = await checkCallLaunchIntent();
               handleCallIntent(resumedIntent);
+
+              // Re-check and sync FCM token when app returns to foreground
+              const token = await getFCMToken();
+              if (token) {
+                saveTokenToBackend(token);
+              }
             }
           });
         } catch (intentErr) {

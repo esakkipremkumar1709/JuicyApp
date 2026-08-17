@@ -3,18 +3,13 @@ const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
+const axios = require('axios');
 
 
 const multer = require('multer');
 const path = require('path');
 const passport = require('passport');
-const twilio = require('twilio');
 
-// Initialize Twilio client
-const accountSid = process.env.TWILIO_ACCOUNT_SID;
-const authToken = process.env.TWILIO_AUTH_TOKEN;
-const twilioPhoneNumber = process.env.TWILIO_PHONE_NUMBER;
-const client = twilio(accountSid, authToken);
 
 // Multer setup for file uploads
 const storage = multer.diskStorage({
@@ -27,157 +22,112 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage });
 
-// Temporary OTP storage (in-memory)
-const otpStorage = {};
-const verifiedPhones = {}; // Track verified phones temporarily
 
-// ================= Send OTP via Twilio =================
-router.post('/send-signup-otp', async (req, res) => {
+
+// ================= Check Username Availability =================
+// Called by SignUp.js on every username keystroke (debounced)
+router.get('/check-username', async (req, res) => {
   try {
-    const { phone } = req.body;
-    
-    if (!phone) {
-      return res.status(400).json({ message: 'Phone number required' });
+    const { username } = req.query;
+    if (!username || username.trim().length < 3) {
+      return res.status(400).json({ exists: false, message: 'Username too short' });
     }
-
-    // Extract only digits from phone
-    const digitsOnly = phone.replace(/\D/g, '');
-    
-    // Determine country code and format
-    let formattedPhone;
-    if (phone.startsWith('+966')) {
-      // Saudi Arabia: +966XXXXXXXXX (9 digits after +966)
-      if (digitsOnly.length < 12) { // 966 + 9 digits = 12
-        return res.status(400).json({ message: 'Invalid Saudi phone number. Use +966 followed by 9 digits' });
-      }
-      formattedPhone = '+' + digitsOnly.substring(0, 12);
-    } else if (phone.startsWith('+91')) {
-      // India: +91XXXXXXXXXX (10 digits after +91)
-      if (digitsOnly.length < 12) { // Should be 91 + 10 digits = 12
-        return res.status(400).json({ message: 'Invalid Indian phone number. Use +91 followed by 10 digits' });
-      }
-      formattedPhone = '+' + digitsOnly.substring(0, 12);
-    } else if (phone.startsWith('+1')) {
-      // US/Canada: +1XXXXXXXXXX (10 digits after +1)
-      if (digitsOnly.length < 11) { // Should be 1 + 10 digits = 11
-        return res.status(400).json({ message: 'Invalid US phone number. Use +1 followed by 10 digits' });
-      }
-      formattedPhone = '+' + digitsOnly.substring(0, 11);
-    } else if (phone.startsWith('+')) {
-      // Generic fallback for any other country code starting with +
-      formattedPhone = '+' + digitsOnly;
-    } else if (phone.startsWith('91') && !phone.startsWith('91 ')) {
-      // Indian format without +: 91XXXXXXXXXX
-      if (digitsOnly.length < 12) {
-        return res.status(400).json({ message: 'Invalid Indian phone number. Use 91 followed by 10 digits' });
-      }
-      formattedPhone = '+' + digitsOnly.substring(0, 12);
-    } else {
-      // Default: assume 10-digit number and add +1
-      if (digitsOnly.length < 10) {
-        return res.status(400).json({ message: 'Invalid phone number. Provide 10 digits or appropriate prefix' });
-      }
-      formattedPhone = '+1' + digitsOnly.substring(0, 10);
-    }
-
-    // Check if phone already registered (store normalized format)
-    const normalizedPhone = formattedPhone.replace('+', '');
-    const existingUser = await User.findOne({ phone: normalizedPhone });
-    if (existingUser) {
-      return res.status(409).json({ message: 'Phone number already registered' });
-    }
-
-    // Generate 6-digit OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const ttl = 5 * 60 * 1000; // 5 minutes
-
-    // Send SMS via Twilio
-    await client.messages.create({
-      body: `Your Juicee App registration code: ${otp}`,
-      from: twilioPhoneNumber,
-      to: formattedPhone
-    });
-
-    // Store OTP temporarily (use normalized phone as key)
-    otpStorage[normalizedPhone] = { 
-      otp, 
-      expires: Date.now() + ttl,
-      attempts: 0
-    };
-
-    console.log('OTP sent to:', formattedPhone);
-    res.json({ 
-      message: 'OTP sent successfully', 
-      expiresIn: 300 // seconds
-    });
+    const existing = await User.findOne({ username: username.trim().toLowerCase() });
+    return res.json({ exists: !!existing });
   } catch (error) {
-    console.error('Send OTP error:', error);
-    res.status(500).json({ message: 'Failed to send OTP' });
+    console.error('check-username error:', error);
+    return res.status(500).json({ exists: false, message: 'Server error' });
   }
 });
 
-// ================= Verify OTP for Signup =================
-router.post('/verify-signup-otp', async (req, res) => {
+// ================= Signup =================
+router.post('/signup', upload.single('idProof'), async (req, res) => {
   try {
-    const { phone, otp } = req.body;
+    const { name, username, email, phone, password, gender, profileImage } = req.body;
 
-    if (!phone || !otp) {
-      return res.status(400).json({ message: 'Phone and OTP required' });
+    // Check required fields
+    if (!name || !username || !email) {
+      return res.status(400).json({ message: 'Name, username, and email are required.' });
     }
 
-    // Normalize phone number to match storage key
-    const digitsOnly = phone.replace(/\D/g, '');
-    let normalizedPhone;
-    
-    if (phone.startsWith('+966')) {
-      normalizedPhone = digitsOnly.substring(0, 12);
-    } else if (phone.startsWith('+91')) {
-      normalizedPhone = digitsOnly.substring(0, 12);
-    } else if (phone.startsWith('+1')) {
-      normalizedPhone = digitsOnly.substring(0, 11);
-    } else if (phone.startsWith('+')) {
-      normalizedPhone = digitsOnly;
-    } else if (phone.startsWith('91') && !phone.startsWith('91 ')) {
-      normalizedPhone = digitsOnly.substring(0, 12);
-    } else {
-      normalizedPhone = digitsOnly.substring(0, 10);
+    // Normalize phone number for consistent storage
+    let normalizedPhone = '';
+    if (phone) {
+      const digitsOnly = phone.replace(/\D/g, '');
+
+      if (phone.startsWith('+966')) {
+        normalizedPhone = '+966' + digitsOnly.substring(3, 12);
+      } else if (phone.startsWith('+91')) {
+        normalizedPhone = '+91' + digitsOnly.substring(2, 12);
+      } else if (phone.startsWith('+1')) {
+        normalizedPhone = '+1' + digitsOnly.substring(1, 11);
+      } else if (phone.startsWith('+')) {
+        normalizedPhone = '+' + digitsOnly;
+      } else if (phone.startsWith('91') && !phone.startsWith('91 ')) {
+        normalizedPhone = '+91' + digitsOnly.substring(2, 12);
+      } else {
+        normalizedPhone = '+1' + digitsOnly.substring(0, 10);
+      }
     }
 
-    const stored = otpStorage[normalizedPhone];
-    
-    if (!stored) {
-      return res.status(400).json({ message: 'OTP not sent or expired. Request a new one.' });
+    // Check for duplicate username, email, phone
+    const duplicate = await User.findOne({
+      $or: [
+        { email: email.toLowerCase() },
+        { username: username.toLowerCase() },
+        ...(normalizedPhone ? [{ phone: normalizedPhone }] : [])
+      ]
+    });
+
+    if (duplicate) {
+      let field = '';
+      let message = '';
+
+      if (duplicate.email === email.toLowerCase()) {
+        field = 'email';
+        message = 'Email already registered.';
+      } else if (duplicate.username === username.toLowerCase()) {
+        field = 'username';
+        message = 'Username already taken.';
+      } else if (normalizedPhone && duplicate.phone === normalizedPhone) {
+        field = 'phone';
+        message = 'Phone number already registered.';
+      } else {
+        message = 'User already exists with similar details.';
+      }
+
+      console.log(`⚠️ Signup conflict: ${field} - ${message}`);
+      return res.status(409).json({ message, field });
     }
 
-    if (Date.now() > stored.expires) {
-      delete otpStorage[normalizedPhone];
-      return res.status(400).json({ message: 'OTP expired. Request a new one.' });
+    // Handle file upload
+    let govidproof = '';
+    if (req.file) {
+      govidproof = req.file.filename;
     }
 
-    stored.attempts += 1;
-    if (stored.attempts > 5) {
-      delete otpStorage[normalizedPhone];
-      return res.status(400).json({ message: 'Too many attempts. Request a new OTP.' });
-    }
+    const user = new User({
+      name,
+      username: username.toLowerCase(),
+      email: email.toLowerCase(),
+      phone: normalizedPhone,
+      password: password || '',
+      gender: gender || '',
+      govidproof,
+      profileImage: profileImage || '',
+    });
 
-    if (stored.otp !== otp.toString()) {
-      return res.status(400).json({ message: 'Invalid OTP' });
-    }
+    await user.save();
 
-    // OTP verified - mark phone as verified and remove OTP
-    verifiedPhones[normalizedPhone] = { 
-      verified: true, 
-      timestamp: Date.now(),
-      expires: Date.now() + (15 * 60 * 1000) // Valid for 15 minutes after verification
-    };
-    delete otpStorage[normalizedPhone];
-    
-    res.json({ message: 'OTP verified successfully' });
-  } catch (error) {
-    console.error('Verify OTP error:', error);
-    res.status(500).json({ message: 'Server error' });
+    console.log('✅ User registered:', { name, username, email, phone: normalizedPhone });
+    res.status(201).json({ message: 'User registered successfully.' });
+  } catch (err) {
+    console.error('Signup error:', err);
+    res.status(500).json({ message: 'Server error.' });
   }
 });
+
+
 
 // ================= Get Message History =================
 router.get('/messages/:userId/:otherUserId', async (req, res) => {
@@ -287,7 +237,7 @@ router.post('/signup', upload.single('idProof'), async (req, res) => {
     let normalizedPhone = '';
     if (phone) {
       const digitsOnly = phone.replace(/\D/g, '');
-      
+
       if (phone.startsWith('+966')) {
         normalizedPhone = '+966' + digitsOnly.substring(3, 12); // +966XXXXXXXXX
       } else if (phone.startsWith('+91')) {
@@ -302,12 +252,7 @@ router.post('/signup', upload.single('idProof'), async (req, res) => {
         normalizedPhone = '+1' + digitsOnly.substring(0, 10); // Default to +1 for plain 10-digit
       }
 
-      // Check if phone is verified (IMPORTANT!)
-      const cleanedNorm = normalizedPhone.replace(/\D/g, '');
-      const verified = verifiedPhones[cleanedNorm];
-      if (!verified || verified.expires < Date.now()) {
-        return res.status(400).json({ message: 'Phone number must be verified first.' });
-      }
+
     }
 
     // Check for duplicate username, email, phone
@@ -322,7 +267,7 @@ router.post('/signup', upload.single('idProof'), async (req, res) => {
     if (duplicate) {
       let field = '';
       let message = '';
-      
+
       if (duplicate.email === email.toLowerCase()) {
         field = 'email';
         message = 'Email already registered.';
@@ -336,7 +281,7 @@ router.post('/signup', upload.single('idProof'), async (req, res) => {
         // Fallback - shouldn't happen but just in case
         message = 'User already exists with similar details.';
       }
-      
+
       console.log(`⚠️ Signup conflict: ${field} - ${message}`);
       return res.status(409).json({ message, field });
     }
@@ -360,11 +305,9 @@ router.post('/signup', upload.single('idProof'), async (req, res) => {
     });
 
     await user.save();
-    
-    // Clean up verified phone record
-    const cleanedPhone = normalizedPhone.replace(/\D/g, '');
-    delete verifiedPhones[cleanedPhone];
-    
+
+
+
     console.log('✅ User registered:', { name, username, email, phone: normalizedPhone });
     res.status(201).json({ message: 'User registered successfully.' });
   } catch (err) {
@@ -398,7 +341,7 @@ router.post('/login', async (req, res) => {
     // Generate JWT token (expires in 30 days)
     const token = jwt.sign(
       { id: user._id, email: user.email },
-      process.env.JWT_SECRET || 'juicee_jwt_secret_key_2026_default',
+      process.env.JWT_SECRET || 'juicy_jwt_secret_key_2026_default',
       { expiresIn: '30d' }
     );
 
@@ -412,6 +355,146 @@ router.post('/login', async (req, res) => {
   }
 });
 
+// ================= Google Login =================
+router.post('/google-login', async (req, res) => {
+  try {
+    const { credential, email: bodyEmail, name: bodyName, picture: bodyPicture, googleId: bodyGoogleId, phone: bodyPhone } = req.body;
+
+    let email = bodyEmail;
+    let name = bodyName;
+    let picture = bodyPicture;
+    let googleId = bodyGoogleId;
+
+    // If Google ID token (credential) is passed, verify and parse payload
+    if (credential) {
+      try {
+        // Try verifying via Google TokenInfo API first
+        const tokenRes = await axios.get(`https://oauth2.googleapis.com/tokeninfo?id_token=${credential}`);
+        if (tokenRes.data && tokenRes.data.email) {
+          email = tokenRes.data.email;
+          name = tokenRes.data.name || tokenRes.data.given_name || name;
+          picture = tokenRes.data.picture || picture;
+          googleId = tokenRes.data.sub || googleId;
+        }
+      } catch (tokenErr) {
+        console.warn('Google tokeninfo fetch failed, falling back to JWT payload decode:', tokenErr.message);
+        try {
+          const parts = credential.split('.');
+          if (parts.length === 3) {
+            const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString('utf-8'));
+            email = payload.email || email;
+            name = payload.name || payload.given_name || name;
+            picture = payload.picture || picture;
+            googleId = payload.sub || googleId;
+          }
+        } catch (e) {
+          console.error('Failed to parse credential payload:', e);
+        }
+      }
+    }
+
+    if (!email) {
+      return res.status(400).json({ message: 'Google authentication failed: Email not found.' });
+    }
+
+    email = email.toLowerCase();
+
+    // Check if user already exists with this email
+    let user = await User.findOne({ email });
+
+    const cleanPhone = bodyPhone && bodyPhone.trim() ? bodyPhone.trim() : undefined;
+
+    if (!user) {
+      // User does not exist, create a new account automatically
+      // Generate a unique username based on email handle
+      const baseUsername = email.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '');
+      let username = baseUsername;
+      let counter = 1;
+      while (await User.findOne({ username })) {
+        username = `${baseUsername}${counter}`;
+        counter++;
+      }
+
+      const randomPassword = 'google_' + Math.random().toString(36).slice(-10);
+
+      const userFields = {
+        name: name || baseUsername,
+        username,
+        email,
+        password: randomPassword,
+        profileImage: picture || '',
+      };
+      if (cleanPhone) userFields.phone = cleanPhone;
+
+      user = new User(userFields);
+      await user.save();
+      console.log('✅ New Google user registered:', { id: user._id, username: user.username, email: user.email, phone: user.phone });
+    } else {
+      // User exists, update profile picture or phone if provided
+      let updated = false;
+      if (!user.profileImage && picture) {
+        user.profileImage = picture;
+        updated = true;
+      }
+      if (!user.phone && cleanPhone) {
+        user.phone = cleanPhone;
+        updated = true;
+      }
+      if (updated) {
+        await user.save();
+      }
+      console.log('✅ Existing Google user logged in:', { id: user._id, username: user.username, email: user.email, phone: user.phone });
+    }
+
+    // Generate JWT token (expires in 30 days)
+    const token = jwt.sign(
+      { id: user._id, email: user.email },
+      process.env.JWT_SECRET || 'juicy_jwt_secret_key_2026_default',
+      { expiresIn: '30d' }
+    );
+
+    const requirePhone = !Boolean(user.phone && user.phone.trim());
+
+    return res.status(200).json({
+      message: 'Google login successful',
+      token,
+      user,
+      requirePhone
+    });
+  } catch (err) {
+    console.error('Google login server error:', err);
+    return res.status(500).json({ message: 'Google authentication failed. Server error.' });
+  }
+});
+
+// ================= Save Google Phone Number =================
+router.post('/save-google-phone', async (req, res) => {
+  try {
+    const { userId, phone } = req.body;
+    if (!userId || !phone || !phone.trim()) {
+      return res.status(400).json({ message: 'User ID and mobile number are required.' });
+    }
+    const cleanPhone = phone.trim();
+
+    // Check if phone number is already registered to another account
+    const existing = await User.findOne({ phone: cleanPhone, _id: { $ne: userId } });
+    if (existing) {
+      return res.status(400).json({ message: 'This mobile number is already registered with another account.' });
+    }
+
+    const user = await User.findByIdAndUpdate(userId, { phone: cleanPhone }, { new: true });
+    if (!user) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
+
+    console.log('✅ Updated phone for Google user:', { id: user._id, phone: user.phone });
+    return res.status(200).json({ message: 'Mobile number saved successfully.', user });
+  } catch (err) {
+    console.error('Error saving Google phone:', err);
+    return res.status(500).json({ message: 'Server error while saving mobile number.' });
+  }
+});
+
 // Middleware to authenticate JWT tokens
 const authenticateToken = async (req, res, next) => {
   try {
@@ -422,7 +505,7 @@ const authenticateToken = async (req, res, next) => {
       return res.status(401).json({ message: 'Authentication token required' });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'juicee_jwt_secret_key_2026_default');
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'juicy_jwt_secret_key_2026_default');
     const user = await User.findById(decoded.id);
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
@@ -445,7 +528,7 @@ router.get('/verify-token', async (req, res) => {
       return res.status(401).json({ valid: false, message: 'Authentication token required' });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'juicee_jwt_secret_key_2026_default');
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'juicy_jwt_secret_key_2026_default');
     const user = await User.findById(decoded.id).select('-password');
     if (!user) {
       return res.status(401).json({ valid: false, message: 'User not found' });
@@ -458,60 +541,7 @@ router.get('/verify-token', async (req, res) => {
 });
 
 
-// ================= Send OTP =================
-router.post('/send-otp', async (req, res) => {
-  try {
-    const { phone } = req.body;
 
-    if (!phone) {
-      return res.status(400).json({ message: 'Phone number is required' });
-    }
-
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const ttl = 5 * 60 * 1000; // 5 minutes
-
-    otpStorage[phone] = { otp, expires: Date.now() + ttl };
-
-    // Twilio SMS sending removed
-    // await twilio.messages.create({ ... });
-
-    res.status(200).json({ message: 'OTP generated successfully', otp }); // For testing, return OTP in response
-  } catch (err) {
-    console.error('OTP send error:', err);
-    res.status(500).json({ message: 'Failed to generate OTP' });
-  }
-});
-
-// ================= Verify OTP =================
-router.post('/verify-otp', async (req, res) => {
-  try {
-    const { phone, otp } = req.body;
-
-    if (!phone || !otp) {
-      return res.status(400).json({ message: 'Phone and OTP are required' });
-    }
-
-    const storedOtp = otpStorage[phone];
-    if (!storedOtp) {
-      return res.status(400).json({ message: 'OTP not found or expired' });
-    }
-
-    if (Date.now() > storedOtp.expires) {
-      delete otpStorage[phone];
-      return res.status(400).json({ message: 'OTP expired' });
-    }
-
-    if (storedOtp.otp !== otp) {
-      return res.status(400).json({ message: 'Invalid OTP' });
-    }
-
-    delete otpStorage[phone];
-    res.status(200).json({ message: 'Phone number verified' });
-  } catch (err) {
-    console.error('OTP verification error:', err);
-    res.status(500).json({ message: 'Failed to verify OTP' });
-  }
-});
 
 // ================= Search Users =================
 router.get('/search', async (req, res) => {
@@ -548,7 +578,7 @@ router.post('/search-by-phones', async (req, res) => {
 
     // Fetch all users (except current user) and match by normalized phone suffix
     const allUsers = await User.find({ _id: { $ne: userId } }).select('username name profileImage _id phone');
-    
+
     const matchedUsers = allUsers.filter(u => {
       if (!u.phone) return false;
       const userPhoneNorm = u.phone.toString().replace(/\D/g, '');
@@ -595,7 +625,7 @@ router.get('/user/:id', async (req, res) => {
       try {
         const token = req.headers['authorization'].split(' ')[1];
         if (token) {
-          const decoded = jwt.verify(token, process.env.JWT_SECRET || 'juicee_jwt_secret_key_2026_default');
+          const decoded = jwt.verify(token, process.env.JWT_SECRET || 'juicy_jwt_secret_key_2026_default');
           viewerId = decoded.id;
         }
       } catch (e) {
@@ -790,14 +820,27 @@ router.post('/friendRequests', async (req, res) => {
     const receiver = await User.findById(receiverId);
     if (!sender || !receiver) return res.status(404).json({ message: 'User not found' });
 
+    const sIdStr = String(senderId);
+
+    // Prevent sending request if already friends
+    const isAlreadyFriend = (receiver.friends || []).some(f => String(f.friendId || f._id || f) === sIdStr);
+    if (isAlreadyFriend) {
+      return res.status(400).json({ message: 'Already friends' });
+    }
+
     // Prevent duplicate requests
-    if (receiver.friendRequests.some(r => r.senderId.equals(senderId))) {
+    const isAlreadyRequested = (receiver.friendRequests || []).some(r => {
+      if (!r) return false;
+      const id = String(r.senderId || r.from || r._id || r);
+      return id === sIdStr;
+    });
+    if (isAlreadyRequested) {
       return res.status(409).json({ message: 'Request already sent' });
     }
 
     // Add request to receiver
     receiver.friendRequests.push({
-      senderId,
+      senderId: sender._id,
       senderUsername: senderUsername || sender.username,
       senderProfilePic: senderProfilePic || sender.profileImage || '',
     });
@@ -805,16 +848,37 @@ router.post('/friendRequests', async (req, res) => {
 
     res.json({ message: 'Friend request sent' });
   } catch (err) {
+    console.error('Send friend request error:', err);
     res.status(500).json({ message: 'Server error' });
   }
 });
 
-// Get all friend requests for a user (received)
+// Get all friend requests for a user (received) - Server Source of Truth
 router.get('/user/:id/friendRequests', async (req, res) => {
   try {
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ message: 'User not found' });
-    res.json(user.friendRequests || []);
+
+    const friendIdsSet = new Set((user.friends || []).map(f => String(f.friendId || f._id || f)));
+    const blockedIdsSet = new Set((user.blockedUsers || []).map(b => String(b.userId || b._id || b)));
+    const currentUserId = String(user._id);
+
+    const validRequests = (user.friendRequests || []).filter(r => {
+      if (!r) return false;
+      const sId = String(r.senderId || r.from || r._id || r);
+      if (!sId || sId === currentUserId) return false;
+      if (friendIdsSet.has(sId)) return false; // Already accepted
+      if (blockedIdsSet.has(sId)) return false; // Blocked user
+      return true;
+    });
+
+    // If DB contained accepted or stale requests, clean up DB document silently
+    if (user.friendRequests && user.friendRequests.length !== validRequests.length) {
+      user.friendRequests = validRequests;
+      await user.save().catch(e => console.warn('Failed to clean stale friend requests:', e));
+    }
+
+    res.json(validRequests);
   } catch (err) {
     console.error('Get friend requests error:', err);
     res.status(500).json({ message: 'Server error' });
@@ -829,18 +893,32 @@ router.post('/friendRequests/:senderId/accept', async (req, res) => {
     const sender = await User.findById(req.params.senderId);
     if (!receiver || !sender) return res.status(404).json({ message: 'User not found' });
 
+    const sIdStr = String(sender._id);
+    const rIdStr = String(receiver._id);
+
     // Remove request from receiver
-    receiver.friendRequests = receiver.friendRequests.filter(r => !r.senderId.equals(sender._id));
+    receiver.friendRequests = (receiver.friendRequests || []).filter(r => {
+      if (!r) return false;
+      const sId = String(r.senderId || r.from || r._id || r);
+      return sId !== sIdStr;
+    });
+
+    // Also remove from sender's friendRequests if present
+    sender.friendRequests = (sender.friendRequests || []).filter(r => {
+      if (!r) return false;
+      const otherId = String(r.receiverId || r.senderId || r.from || r._id || r);
+      return otherId !== rIdStr;
+    });
 
     // Add each other to friends
-    if (!receiver.friends.some(f => f.friendId.equals(sender._id))) {
+    if (!receiver.friends.some(f => String(f.friendId || f._id || f) === sIdStr)) {
       receiver.friends.push({
         friendId: sender._id,
         username: sender.username,
         profilePic: sender.profileImage || ''
       });
     }
-    if (!sender.friends.some(f => f.friendId.equals(receiver._id))) {
+    if (!sender.friends.some(f => String(f.friendId || f._id || f) === rIdStr)) {
       sender.friends.push({
         friendId: receiver._id,
         username: receiver.username,
@@ -852,6 +930,7 @@ router.post('/friendRequests/:senderId/accept', async (req, res) => {
 
     res.json({ message: 'Friend request accepted' });
   } catch (err) {
+    console.error('Accept friend request error:', err);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -862,22 +941,31 @@ router.post('/friendRequests/:senderId/reject', async (req, res) => {
     const receiverId = req.body.receiverId;
     const receiver = await User.findById(receiverId);
     const sender = await User.findById(req.params.senderId);
-    if (!receiver || !sender) return res.status(404).json({ message: 'User not found' });
 
-    // Remove from receiver's friendRequests
-    receiver.friendRequests = receiver.friendRequests.filter(
-      r => !r.senderId.equals(req.params.senderId)
-    );
-    await receiver.save();
+    const sIdStr = String(req.params.senderId);
+    const rIdStr = String(receiverId);
 
-    // Remove from sender's friendRequests (sent requests)
-    sender.friendRequests = sender.friendRequests.filter(
-      r => !r.receiverId.equals(receiverId)
-    );
-    await sender.save();
+    if (receiver) {
+      receiver.friendRequests = (receiver.friendRequests || []).filter(r => {
+        if (!r) return false;
+        const sId = String(r.senderId || r.from || r._id || r);
+        return sId !== sIdStr;
+      });
+      await receiver.save();
+    }
+
+    if (sender) {
+      sender.friendRequests = (sender.friendRequests || []).filter(r => {
+        if (!r) return false;
+        const otherId = String(r.receiverId || r.senderId || r.from || r._id || r);
+        return otherId !== rIdStr;
+      });
+      await sender.save();
+    }
 
     res.json({ message: 'Friend request rejected' });
   } catch (err) {
+    console.error('Reject friend request error:', err);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -901,7 +989,7 @@ router.get('/user/:id/friends', async (req, res) => {
         ).catch(() => { });
         continue;
       }
-      
+
       const hasBlockedMe = friend.blockedUsers && friend.blockedUsers.some(b => String(b.userId) === String(user._id));
       const IBlockedFriend = user.blockedUsers && user.blockedUsers.some(b => String(b.userId) === String(friend._id));
 
@@ -1083,37 +1171,14 @@ router.get('/last-logins/enhanced', async (req, res) => {
   }
 });
 
-// ================= Forgot Password - Request OTP =================
+// ================= Forgot Password - Verification Request =================
 router.post('/forgot-password/request', async (req, res) => {
   const { email, phone } = req.body;
   const user = await User.findOne({ email, phone });
   if (!user) {
     return res.status(404).json({ message: 'Email and phone do not match.' });
   }
-  // Generate OTP and store it (no SMS)
-  const otp = Math.floor(100000 + Math.random() * 900000).toString();
-  const ttl = 5 * 60 * 1000;
-  otpStorage[phone] = { otp, expires: Date.now() + ttl, email };
-  // Twilio SMS sending removed
-  res.json({ message: 'OTP generated for password reset.', otp }); // For testing, return OTP in response
-});
-
-// ================= Forgot Password - Verify OTP =================
-router.post('/forgot-password/verify-otp', async (req, res) => {
-  const { email, phone, otp } = req.body;
-  const stored = otpStorage[phone];
-  if (!stored || stored.email !== email) {
-    return res.status(400).json({ message: 'OTP not found or expired.' });
-  }
-  if (Date.now() > stored.expires) {
-    delete otpStorage[phone];
-    return res.status(400).json({ message: 'OTP expired.' });
-  }
-  if (stored.otp !== otp) {
-    return res.status(400).json({ message: 'Invalid OTP.' });
-  }
-  delete otpStorage[phone];
-  res.json({ message: 'OTP verified.' });
+  res.json({ message: 'User verified for password reset.' });
 });
 
 // ================= Forgot Password - Reset Password =================
@@ -1311,12 +1376,14 @@ router.get('/mood/:userId', async (req, res) => {
       .filter(mood => new Date(mood.timestamp) > twentyFourHoursAgo)
       .map(mood => ({
         id: mood._id,
+        _id: mood._id,
         userId: user._id,
         username: user.username,
         emoji: mood.emoji,
         text: mood.text,
         timestamp: mood.timestamp,
         profilePic: user.profileImage || '',
+        likes: mood.likes || [],
         user: {
           _id: user._id,
           username: user.username,
@@ -1332,12 +1399,14 @@ router.get('/mood/:userId', async (req, res) => {
       );
       return activeMoods.map(mood => ({
         id: mood._id,
+        _id: mood._id,
         userId: friend.friendId._id,
         username: friend.friendId.username,
         emoji: mood.emoji,
         text: mood.text,
         timestamp: mood.timestamp,
         profilePic: friend.friendId.profileImage || '',
+        likes: mood.likes || [],
         user: {
           _id: friend.friendId._id,
           username: friend.friendId.username,
@@ -1441,12 +1510,14 @@ router.get('/auth/mood/:userId', async (req, res) => {
       .filter(mood => new Date(mood.timestamp) > twentyFourHoursAgo)
       .map(mood => ({
         _id: mood._id,
+        id: mood._id,
         userId: user._id,
         username: user.username,
         emoji: mood.emoji,
         text: mood.text,
         timestamp: mood.timestamp,
         profilePic: user.profileImage || '',
+        likes: mood.likes || [],
         user: {
           _id: user._id,
           username: user.username,
@@ -1462,12 +1533,14 @@ router.get('/auth/mood/:userId', async (req, res) => {
       );
       return activeMoods.map(mood => ({
         _id: mood._id,
+        id: mood._id,
         userId: friend.friendId._id,
         username: friend.friendId.username,
         emoji: mood.emoji,
         text: mood.text,
         timestamp: mood.timestamp,
         profilePic: friend.friendId.profileImage || '',
+        likes: mood.likes || [],
         user: {
           _id: friend.friendId._id,
           username: friend.friendId.username,
@@ -1487,8 +1560,78 @@ router.get('/auth/mood/:userId', async (req, res) => {
   }
 });
 
+// Toggle like on a mood
+router.post('/auth/moods/:moodId/like', async (req, res) => {
+  try {
+    const { moodId } = req.params;
+    const { userId } = req.body;
+
+    if (!userId || !moodId) {
+      return res.status(400).json({ message: 'Missing parameters' });
+    }
+
+    const ownerUser = await User.findOne({ 'moods._id': moodId });
+    if (!ownerUser) {
+      return res.status(404).json({ message: 'Mood not found' });
+    }
+
+    const likerUser = await User.findById(userId);
+    if (!likerUser) {
+      return res.status(404).json({ message: 'Liker user not found' });
+    }
+
+    const moodItem = ownerUser.moods.id(moodId);
+    if (!moodItem) {
+      return res.status(404).json({ message: 'Mood item not found' });
+    }
+
+    if (!moodItem.likes) {
+      moodItem.likes = [];
+    }
+
+    const existingLikeIndex = moodItem.likes.findIndex(
+      l => String(l.userId) === String(userId)
+    );
+
+    let isLiked = false;
+    if (existingLikeIndex > -1) {
+      moodItem.likes.splice(existingLikeIndex, 1);
+      isLiked = false;
+    } else {
+      moodItem.likes.push({
+        userId: likerUser._id,
+        username: likerUser.username,
+        profilePic: likerUser.profileImage || likerUser.profilePic || '',
+        timestamp: new Date()
+      });
+      isLiked = true;
+    }
+
+    await ownerUser.save();
+
+    const updatedLikes = moodItem.likes.map(l => ({
+      userId: l.userId,
+      username: l.username,
+      profilePic: l.profilePic || '',
+      timestamp: l.timestamp
+    }));
+
+    res.json({
+      success: true,
+      isLiked,
+      likesCount: updatedLikes.length,
+      likes: updatedLikes,
+      moodId,
+      ownerUserId: ownerUser._id
+    });
+  } catch (error) {
+    console.error('Like mood error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 // Create new mood
-{/*router.post('/auth/moods', async (req, res) => {
+/* router.post('/auth/moods', async (req, res) => {
   try {
     const { userId, emoji, text } = req.body;
     console.log('Creating mood for user:', userId, emoji, text); // Debug log
@@ -1535,7 +1678,7 @@ router.get('/auth/mood/:userId', async (req, res) => {
     console.error('Create mood error:', error);
     res.status(500).json({ message: 'Server error' });
   }
-});*/}
+}); */
 
 router.post('/auth/moods', authenticateToken, async (req, res) => {
   try {
@@ -1905,15 +2048,14 @@ router.post('/link-device/init-qr', async (req, res) => {
       return res.status(400).json({ message: 'Session ID is required' });
     }
 
-    // Create session in database
-    await QrSession.deleteMany({ sessionId }); // Clean up any duplicate
-    const qrSession = new QrSession({
-      sessionId,
-      status: 'pending'
-    });
-    await qrSession.save();
+    // Create or update session in database atomically
+    const qrSession = await QrSession.findOneAndUpdate(
+      { sessionId },
+      { $set: { status: 'pending', createdAt: new Date() } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
 
-    res.status(200).json({ message: 'QR session initialized successfully', sessionId });
+    res.status(200).json({ message: 'QR session initialized successfully', sessionId: qrSession.sessionId });
   } catch (err) {
     console.error('Error initializing QR session:', err);
     res.status(500).json({ message: 'Server error' });
@@ -1924,7 +2066,7 @@ router.post('/link-device/init-qr', async (req, res) => {
 router.post('/link-device/generate-code', authenticateToken, async (req, res) => {
   try {
     const code = String(Math.floor(10000 + Math.random() * 90000));
-    const sessionId = `juicee-code-sess-${Date.now()}`;
+    const sessionId = `juicy-code-sess-${Date.now()}`;
 
     const qrSession = new QrSession({
       sessionId,
@@ -1957,7 +2099,7 @@ router.post('/link-device/submit-code', async (req, res) => {
     // Clear any pre-existing QR session with the same web sessionId to avoid MongoDB E11000 unique key conflict
     await QrSession.deleteMany({ sessionId });
 
-    session.status = 'scanned'; 
+    session.status = 'scanned';
     session.sessionId = sessionId;
     session.browserInfo = { browserName, deviceName, osName, ipAddress };
     await session.save();
@@ -2005,7 +2147,7 @@ router.post('/link-device/confirm', authenticateToken, async (req, res) => {
 
     const webToken = jwt.sign(
       { id: req.user._id, email: req.user.email },
-      process.env.JWT_SECRET || 'juicee_jwt_secret_key_2026_default',
+      process.env.JWT_SECRET || 'juicy_jwt_secret_key_2026_default',
       { expiresIn: '30d' }
     );
 

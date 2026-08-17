@@ -38,6 +38,9 @@ import MuiAlert from '@mui/material/Alert';
 import EditProfile from './Profile';
 import Cropper from 'react-easy-crop';
 import getCroppedImg from './utils/cropImage';
+import { UserGuideModal } from './UserGuideModal';
+import Help from './Help';
+import { App as CapacitorApp } from '@capacitor/app';
 
 
 // Theme options (keep all your existing theme options here)
@@ -258,6 +261,21 @@ const settingsSections = [
         type: 'link'
       },
     ]
+  },
+  {
+    title: 'Help & Onboarding',
+    items: [
+      {
+        label: 'Help & Support',
+        desc: 'Report an issue or contact support via WhatsApp',
+        type: 'link'
+      },
+      {
+        label: 'App Tutorial & User Guide',
+        desc: 'Re-read the 9-step tutorial guide anytime.',
+        type: 'link'
+      }
+    ]
   }
 ];
 
@@ -269,6 +287,8 @@ const initialSwitchState = {
 const Settings = ({ onBack }) => {
   useSwipeBack();
   const [showEditProfile, setShowEditProfile] = React.useState(false);
+  const [showHelp, setShowHelp] = React.useState(false);
+  const [showTutorialGuide, setShowTutorialGuide] = React.useState(false);
   const [switchState, setSwitchState] = React.useState(initialSwitchState);
   const [snackbar, setSnackbar] = React.useState({ open: false, message: '', severity: 'success' });
   const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false);
@@ -391,10 +411,12 @@ const Settings = ({ onBack }) => {
         const brightness = (r * 299 + g * 587 + b * 114) / 1000;
         isDark = brightness < 128;
       } catch (e) {
-        isDark = themeData.id === 'dark' || themeData.id === 'midnight' || themeData.id === 'amoled';
+        const themeIdStr = (themeData.id || '').toLowerCase();
+        isDark = themeIdStr.includes('dark') || themeIdStr.includes('black') || themeIdStr.includes('midnight') || themeIdStr.includes('amoled') || themeIdStr.includes('night');
       }
     } else {
-      isDark = themeData.id === 'dark' || themeData.id === 'midnight' || themeData.id === 'amoled';
+      const themeIdStr = (themeData.id || '').toLowerCase();
+      isDark = themeIdStr.includes('dark') || themeIdStr.includes('black') || themeIdStr.includes('midnight') || themeIdStr.includes('amoled') || themeIdStr.includes('night');
     }
     root.style.setProperty('--pattern-color', isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.15)');
 
@@ -477,6 +499,7 @@ const Settings = ({ onBack }) => {
       setSelectedTheme(themeId);
       localStorage.setItem('appTheme', JSON.stringify(theme));
       applyTheme(theme);
+      window.dispatchEvent(new Event('themeChanged'));
       setThemeDialogOpen(false);
       setSnackbar({
         open: true,
@@ -973,10 +996,129 @@ const Settings = ({ onBack }) => {
     localStorage.setItem('settingsSwitchState', JSON.stringify(switchState));
   }, [switchState]);
 
+  // Track if any popup, dialog, or subview is open in Settings
+  const isAnySettingsModalOpen = 
+    uploadDialogOpen ||
+    themeDialogOpen ||
+    patternDialogOpen ||
+    opacityDialogOpen ||
+    deleteDialogOpen ||
+    confirmPrivacyDialogOpen ||
+    showTutorialGuide ||
+    showHelp ||
+    showEditProfile;
+
+  // Push fake history state when a popup/subview opens so browser back button fires popstate
+  React.useEffect(() => {
+    if (isAnySettingsModalOpen) {
+      window.history.pushState({ settingsModal: true }, '');
+    }
+  }, [isAnySettingsModalOpen]);
+
+  // Mobile Back Button Handler for Settings popups & subviews
+  React.useEffect(() => {
+    const handleSettingsBackPress = () => {
+      if (uploadDialogOpen) {
+        setUploadDialogOpen(false);
+        return true;
+      }
+      if (themeDialogOpen) {
+        setThemeDialogOpen(false);
+        return true;
+      }
+      if (patternDialogOpen) {
+        setPatternDialogOpen(false);
+        return true;
+      }
+      if (opacityDialogOpen) {
+        setOpacityDialogOpen(false);
+        return true;
+      }
+      if (deleteDialogOpen) {
+        setDeleteDialogOpen(false);
+        return true;
+      }
+      if (confirmPrivacyDialogOpen) {
+        setConfirmPrivacyDialogOpen(false);
+        return true;
+      }
+      if (showTutorialGuide) {
+        setShowTutorialGuide(false);
+        return true;
+      }
+      if (showHelp) {
+        setShowHelp(false);
+        return true;
+      }
+      if (showEditProfile) {
+        setShowEditProfile(false);
+        return true;
+      }
+      return false;
+    };
+
+    // Native Capacitor Android back button
+    let capListenerHandle = null;
+    try {
+      CapacitorApp.addListener('backButton', () => {
+        handleSettingsBackPress();
+      }).then(handle => {
+        capListenerHandle = handle;
+      }).catch(() => {});
+    } catch (e) {}
+
+    // Custom hardwareBack event
+    const handleHardwareBack = (e) => {
+      if (e.detail && e.detail.handled) return;
+      const handled = handleSettingsBackPress();
+      if (handled) {
+        e.detail.handled = true;
+      }
+    };
+    window.addEventListener('hardwareBack', handleHardwareBack);
+
+    // Browser / PWA popstate back event
+    const handlePopState = () => {
+      handleSettingsBackPress();
+    };
+    window.addEventListener('popstate', handlePopState);
+
+    return () => {
+      window.removeEventListener('hardwareBack', handleHardwareBack);
+      window.removeEventListener('popstate', handlePopState);
+      if (capListenerHandle && typeof capListenerHandle.remove === 'function') {
+        capListenerHandle.remove();
+      }
+    };
+  }, [
+    uploadDialogOpen,
+    themeDialogOpen,
+    patternDialogOpen,
+    opacityDialogOpen,
+    deleteDialogOpen,
+    confirmPrivacyDialogOpen,
+    showTutorialGuide,
+    showHelp,
+    showEditProfile
+  ]);
+
+  if (showHelp) {
+    return (
+      <Box data-settings-subview="true" sx={{ 
+        height: '100dvh', 
+        width: '100%',
+        bgcolor: 'var(--background-color, #fff6f8)',
+        overflow: 'hidden'
+      }}>
+        <Help onBack={() => setShowHelp(false)} />
+      </Box>
+    );
+  }
+
   // FIXED: If showing edit profile, render it with proper layout (no extra gap)
   if (showEditProfile) {
     return (
-      <Box sx={{ 
+      <Box data-settings-subview="true" sx={{ 
         height: '100dvh', 
         width: '100%',
         bgcolor: 'var(--background-color, #fff6f8)',
@@ -1050,6 +1192,8 @@ const Settings = ({ onBack }) => {
                   if (item.label === 'Edit Profile') return () => setShowEditProfile(true);
                   if (item.label === 'Blocked Users') return () => navigate('/blocked-users');
                   if (item.label === 'Contact Gestures') return () => navigate('/finder');
+                  if (item.label === 'Help & Support') return () => setShowHelp(true);
+                  if (item.label === 'App Tutorial & User Guide') return () => setShowTutorialGuide(true);
                   return null;
                 };
 
@@ -1161,68 +1305,77 @@ const Settings = ({ onBack }) => {
               })}
 
 
-              {/* Place buttons at the bottom of Account section */}
-              {section.title === 'Account' && (
-                <Box
-                  sx={{
-                    mt: 3,
-                    display: 'flex',
-                    flexDirection: isMobile ? 'column-reverse' : 'row',
-                    gap: 2,
-                    justifyContent: isMobile ? 'stretch' : 'flex-end',
-                    alignItems: isMobile ? 'stretch' : 'center',
-                  }}
-                >
-                  <Button
-                    variant="outlined"
-                    color="error"
-                    fullWidth={isMobile}
-                    sx={{
-                      borderColor: '#ec407a',
-                      color: '#ec407a',
-                      fontWeight: 600,
-                      borderRadius: 2,
-                      textTransform: 'none',
-                      '&:hover': {
-                        backgroundColor: 'rgba(236, 64, 122, 0.08)',
-                        borderColor: '#d81b60',
-                        color: '#d81b60'
-                      }
-                    }}
-                    onClick={() => setDeleteDialogOpen(true)}
-                  >
-                    Delete Account
-                  </Button>
-                  <Button
-                    variant="contained"
-                    sx={{
-                      bgcolor: 'var(--primary-color, #ec407a)',
-                      color: '#fff',
-                      fontWeight: 600,
-                      borderRadius: 2,
-                      textTransform: 'none',
-                      '&:hover': {
-                        bgcolor: 'var(--primary-color, #d81b60)',
-                        filter: 'brightness(0.9)'
-                      }
-                    }}
-                    fullWidth={isMobile}
-                    onClick={() => {
-                      localStorage.removeItem('userId');
-                      localStorage.removeItem('token');
-                      navigate('/signin');
-                    }}
-                  >
-                    Sign Out
-                  </Button>
-                </Box>
-              )}
             </Box>
           </Box>
         ))}
 
         {/* Spacer to push buttons to bottom if content is short */}
         <Box sx={{ flexGrow: 1 }} />
+
+        {/* Place buttons at the bottom of the Settings list */}
+        <Box
+          sx={{
+            mt: 3,
+            display: 'flex',
+            flexDirection: isMobile ? 'column-reverse' : 'row',
+            gap: 2,
+            justifyContent: isMobile ? 'stretch' : 'flex-end',
+            alignItems: isMobile ? 'stretch' : 'center',
+          }}
+        >
+          <Button
+            variant="outlined"
+            color="error"
+            fullWidth={isMobile}
+            sx={{
+              borderColor: '#ec407a',
+              color: '#ec407a',
+              fontWeight: 600,
+              borderRadius: 2,
+              textTransform: 'none',
+              '&:hover': {
+                backgroundColor: 'rgba(236, 64, 122, 0.08)',
+                borderColor: '#d81b60',
+                color: '#d81b60'
+              }
+            }}
+            onClick={() => setDeleteDialogOpen(true)}
+          >
+            Delete Account
+          </Button>
+          <Button
+            variant="contained"
+            sx={{
+              bgcolor: 'var(--primary-color, #ec407a)',
+              color: '#fff',
+              fontWeight: 600,
+              borderRadius: 2,
+              textTransform: 'none',
+              '&:hover': {
+                bgcolor: 'var(--primary-color, #d81b60)',
+                filter: 'brightness(0.9)'
+              }
+            }}
+            fullWidth={isMobile}
+            onClick={async () => {
+              localStorage.removeItem('userId');
+              localStorage.removeItem('token');
+              localStorage.removeItem('username');
+              localStorage.removeItem('profileImage');
+              if (typeof window !== 'undefined' && window.Capacitor) {
+                const { AudioRoute } = window.Capacitor.Plugins || {};
+                if (AudioRoute && typeof AudioRoute.clearSession === 'function') {
+                  try {
+                    await AudioRoute.clearSession();
+                  } catch (e) {}
+                }
+              }
+              navigate('/signin');
+            }}
+          >
+            Sign Out
+          </Button>
+        </Box>
       </Box>
 
       {/* Theme Selection Dialog */}
@@ -1250,6 +1403,9 @@ const Settings = ({ onBack }) => {
         <Tabs
           value={themeTab}
           onChange={(e, newValue) => setThemeTab(newValue)}
+          variant="scrollable"
+          scrollButtons="auto"
+          allowScrollButtonsMobile
           sx={{
             px: 2,
             borderBottom: 1,
@@ -1257,9 +1413,18 @@ const Settings = ({ onBack }) => {
             '& .MuiTab-root': {
               color: 'var(--text-color)',
               opacity: 0.7,
+              minWidth: 'auto',
+              fontSize: { xs: '0.75rem', sm: '0.875rem' },
+              px: { xs: 1.5, sm: 2 },
               '&.Mui-selected': {
                 color: 'var(--primary-color)',
                 opacity: 1
+              }
+            },
+            '& .MuiTabs-scrollButtons': {
+              color: 'var(--primary-color)',
+              '&.Mui-disabled': {
+                opacity: 0.3
               }
             }
           }}
@@ -1755,8 +1920,22 @@ const Settings = ({ onBack }) => {
                   method: 'DELETE',
                 });
                 if (res.ok) {
+                  if (userId) {
+                    localStorage.removeItem(`juicy_has_seen_user_guide_${userId}`);
+                  }
+                  localStorage.removeItem('juicy_has_seen_user_guide');
                   localStorage.removeItem('userId');
                   localStorage.removeItem('token');
+                  localStorage.removeItem('username');
+                  localStorage.removeItem('profileImage');
+                  if (typeof window !== 'undefined' && window.Capacitor) {
+                    const { AudioRoute } = window.Capacitor.Plugins || {};
+                    if (AudioRoute && typeof AudioRoute.clearSession === 'function') {
+                      try {
+                        await AudioRoute.clearSession();
+                      } catch (e) {}
+                    }
+                  }
                   navigate('/signin');
                 } else {
                   setSnackbar({ open: true, message: 'Failed to delete account', severity: 'error' });
@@ -1800,6 +1979,15 @@ const Settings = ({ onBack }) => {
           {snackbar.message}
         </MuiAlert>
       </Snackbar>
+
+      {/* App Tutorial & User Guide Modal */}
+      <UserGuideModal
+        open={showTutorialGuide}
+        onClose={() => setShowTutorialGuide(false)}
+        initialStep={0}
+        isDarkTheme={false}
+        hideSkipButton={true}
+      />
     </Box>
   );
 };

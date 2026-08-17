@@ -46,7 +46,7 @@ const BlockedUsersPage = () => {
       minHeight: '100dvh'
     }}>
       <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-        <IconButton onClick={() => navigate(-1)} sx={{
+        <IconButton onClick={() => navigate('/chat?tab=settings')} sx={{
           color: 'var(--primary-color, #f06292)',
           mr: 1
         }}>

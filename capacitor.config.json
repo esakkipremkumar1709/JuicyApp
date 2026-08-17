@@ -2,6 +2,12 @@
   "appId": "com.juicychat.app",
   "appName": "Juicy",
   "webDir": "build",
+  "server": {
+    "allowNavigation": [
+      "juicyapp.in",
+      "*.juicyapp.in"
+    ]
+  },
   "plugins": {
     "Camera": {
       "permissions": [

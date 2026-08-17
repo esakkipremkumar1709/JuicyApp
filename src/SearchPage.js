@@ -21,26 +21,25 @@ import {
   Snackbar,
   Menu,
   MenuItem,
-  Paper
+  Paper,
+  Tooltip,
+  CircularProgress
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import CloseIcon from '@mui/icons-material/Close';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import PersonRemoveIcon from '@mui/icons-material/PersonRemove';
+import SyncIcon from '@mui/icons-material/Sync';
+import PermContactCalendarIcon from '@mui/icons-material/PermContactCalendar';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
+import GroupIcon from '@mui/icons-material/Group';
+import HistoryIcon from '@mui/icons-material/History';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { useTheme } from '@mui/material/styles';
 import { io } from 'socket.io-client';
 import * as XLSX from 'xlsx';
 import { Capacitor } from '@capacitor/core';
 import API_BASE_URL from './config/apiConfig';
-
-// WhatsApp Theme Colors
-const WHATSAPP_GREEN = '#25D366';
-const WHATSAPP_GREEN_DARK = '#128C7E';
-const WHATSAPP_GREEN_LIGHT = '#DCF8C6';
-const WHATSAPP_WHITE = '#FFFFFF';
-const WHATSAPP_GRAY = '#F0F2F5';
-const WHATSAPP_TEXT = '#111B21';
-const WHATSAPP_TEXT_SECONDARY = '#667781';
 
 const SearchPage = () => {
   const [search, setSearch] = useState('');
@@ -248,7 +247,6 @@ const SearchPage = () => {
   const extractFromVCF = (content) => {
     const phones = [];
     const lines = content.split('\n');
-    let currentPhone = '';
     
     for (const line of lines) {
       if (line.startsWith('TEL;') || line.startsWith('TEL:')) {
@@ -282,11 +280,9 @@ const SearchPage = () => {
         // Parse CSV - simple line-by-line parser
         const lines = content.split('\n');
         lines.forEach(line => {
-          // Split by comma but handle quoted fields
           const cells = line.split(',').map(cell => cell.trim());
           cells.forEach(cell => {
             if (typeof cell === 'string' && cell.length > 0) {
-              // Remove quotes if present
               const cleanedCell = cell.replace(/^["']|["']$/g, '');
               const numbers = cleanedCell.match(/[+\d\s-()]{6,}/g);
               if (numbers) {
@@ -359,9 +355,6 @@ const SearchPage = () => {
     try {
       const currentUserId = localStorage.getItem('userId');
       
-      console.log('Searching users by phones. API_URL:', API_BASE_URL);
-      console.log('Phone numbers count:', phoneNumbers.length);
-      
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
       
@@ -383,14 +376,12 @@ const SearchPage = () => {
           const errorData = await response.json();
           errorMessage = errorData.error || errorData.details || errorMessage;
         } catch (e) {
-          // If response is not JSON, use status text
           errorMessage = `Server error: ${response.status} ${response.statusText}`;
         }
         throw new Error(errorMessage);
       }
 
       let matchedUsers = await response.json();
-      console.log('Matched users count:', matchedUsers.length);
 
       // Filter out blocked users and ensure profile visibility
       if (Array.isArray(matchedUsers)) {
@@ -415,7 +406,6 @@ const SearchPage = () => {
       console.error('Error searching users:', err);
       let errorMsg = err?.message || 'Unknown error occurred';
       
-      // Provide specific messaging for common mobile issues
       if (err.name === 'AbortError') {
         errorMsg = 'Request timed out. Check your internet connection.';
       } else if (errorMsg.includes('Failed to fetch')) {
@@ -462,10 +452,7 @@ const SearchPage = () => {
         return;
       }
 
-      // Remove duplicates
       const uniquePhones = [...new Set(phoneNumbers)];
-      
-      // Search users by phone numbers
       await searchUsersByPhones(uniquePhones);
 
     } catch (error) {
@@ -482,7 +469,7 @@ const SearchPage = () => {
     }
   };
 
-  // Try to use browser's built-in contact input (for some browsers)
+  // Try to use browser's built-in contact input
   const handleContactInput = async (event) => {
     const file = event.target.files[0];
     if (!file) return;
@@ -490,14 +477,12 @@ const SearchPage = () => {
     setIsSyncingContacts(true);
     
     try {
-      // Try to parse as vCard first
       const content = await file.text();
       const phoneNumbers = extractFromVCF(content);
       
       if (phoneNumbers.length > 0) {
         await searchUsersByPhones([...new Set(phoneNumbers)]);
       } else {
-        // If no vCard format, try as CSV/Excel
         await handleFileUpload(event);
       }
     } catch (error) {
@@ -511,41 +496,23 @@ const SearchPage = () => {
   // Fetch contacts from Android/iOS via Capacitor
   const fetchAndroidContacts = async () => {
     try {
-      console.log('📱 Starting Android/iOS contact fetch...');
-      
-      // Check if running on native platform
       const isNative = typeof window !== 'undefined' && Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() !== 'web';
-      if (!isNative) {
-        console.log('ℹ️ Not a native platform, skipping Android contacts');
-        return [];
-      }
+      if (!isNative) return [];
 
-      // Dynamic import to avoid web build errors
       const ContactsModule = await import('@capacitor-community/contacts');
       const Contacts = ContactsModule.Contacts;
 
-      // Request permissions
-      console.log('🔐 Requesting contact permissions...');
       const perm = await Contacts.requestPermissions();
-      console.log('📋 Permission result:', perm);
-      
       const granted = 
         (perm === 'granted') || 
         (perm === 'limited') || 
         (perm && perm.contacts && (perm.contacts === 'granted' || perm.contacts === 'limited'));
       
-      if (!granted) {
-        console.warn('⛔ Contact permissions not granted:', perm);
-        return [];
-      }
+      if (!granted) return [];
 
-      // Fetch all contacts
-      console.log('📞 Fetching contacts...');
       const result = await Contacts.getContacts();
       const list = result?.contacts || result || [];
-      console.log(`✅ Retrieved ${list.length} contacts`);
 
-      // Extract phone numbers
       const phoneNumbers = [];
       for (const contact of list) {
         const phones = contact.phones || contact.phoneNumbers || contact.tel || [];
@@ -558,10 +525,9 @@ const SearchPage = () => {
         }
       }
 
-      console.log(`📊 Extracted ${phoneNumbers.length} phone numbers`);
-      return [...new Set(phoneNumbers)]; // Remove duplicates
+      return [...new Set(phoneNumbers)];
     } catch (err) {
-      console.error('❌ Android contact fetch failed:', err);
+      console.error('Android contact fetch failed:', err);
       return [];
     }
   };
@@ -575,19 +541,16 @@ const SearchPage = () => {
 
     try {
       let phoneNumbers = [];
-
-      // First: if running on a native Capacitor platform, try the native Contacts plugin
       const isNative = typeof window !== 'undefined' && Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() !== 'web';
+      
       if (isNative && method !== 'file') {
         phoneNumbers = await fetchAndroidContacts();
-        
         if (phoneNumbers.length > 0) {
           await searchUsersByPhones(phoneNumbers);
           return;
         }
       }
 
-      // Try Web Contact Picker API next (if supported and on web)
       if (!isNative && supportsContactPicker && method !== 'file') {
         try {
           const props = ['name', 'tel'];
@@ -613,18 +576,16 @@ const SearchPage = () => {
           }
         } catch (pickerError) {
           console.warn('Contact picker failed:', pickerError);
-          // Fall through to next method
         }
       }
 
-      // If no contacts from picker/native plugin, and method isn't forced to 'file', open file input
       if (phoneNumbers.length === 0 && method !== 'file') {
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = '.vcf,.vcard,.csv,.xlsx,.xls';
         input.onchange = handleContactInput;
         input.click();
-        return; // onchange will handle further processing
+        return;
       }
 
       if (phoneNumbers.length === 0 && method === 'auto') {
@@ -678,7 +639,6 @@ const SearchPage = () => {
         let data = await res.json();
         if (Array.isArray(data) && currentUserId) {
           data = data.filter(u => String(u._id) !== String(currentUserId));
-          // Filter out users with private profiles
           data = data.filter(u => u.profileVisible !== false);
         }
         setFilteredUsers(data);
@@ -698,17 +658,25 @@ const SearchPage = () => {
         const limit = isMobile ? 15 : 20;
         const currentUserId = localStorage.getItem('userId');
         const API_URL = API_BASE_URL;
+
+        // Instant load from local cache if available
+        const cached = localStorage.getItem('cached_last_logins');
+        if (cached) {
+          try {
+            setLastLoginUsers(JSON.parse(cached));
+          } catch (e) {}
+        }
+
         const res = await fetch(`${API_URL}/api/last-logins?limit=${limit}`);
         let data = await res.json();
         if (Array.isArray(data) && currentUserId) {
           data = data.filter(u => String(u._id) !== String(currentUserId));
-          // Filter out users with private profiles
           data = data.filter(u => u.profileVisible !== false);
         }
         setLastLoginUsers(data);
+        try { localStorage.setItem('cached_last_logins', JSON.stringify(data)); } catch (e) {}
       } catch (error) {
         console.error('Error fetching last logins:', error);
-        setLastLoginUsers([]);
       }
     };
     fetchLastLogins();
@@ -725,7 +693,6 @@ const SearchPage = () => {
         const res = await fetch(`${API_URL}/api/user/${currentUserId}/friends`);
         const data = await res.json();
         
-        // Filter out blocked users
         let friends = Array.isArray(data) ? data : [];
         friends = friends.filter(u => 
           !blockedUsers.includes(u._id) && 
@@ -753,7 +720,7 @@ const SearchPage = () => {
     }
   }, [recentSearches]);
 
-  // Validate recent searches on mount
+  // Validate recent searches on mount (parallelized for speed)
   useEffect(() => {
     const validateRecent = async () => {
       try {
@@ -766,29 +733,26 @@ const SearchPage = () => {
         try { parsed = JSON.parse(raw); } catch { parsed = []; }
         if (!Array.isArray(parsed) || parsed.length === 0) return;
 
-        const validated = [];
         const API_URL = API_BASE_URL;
-        
-        for (const item of parsed) {
-          if (!item || !item._id) continue;
-          try {
-            const res = await fetch(`${API_URL}/api/user/${item._id}`);
-            if (res.ok) {
-              const data = await res.json();
-              validated.push(data);
-            } else if (res.status === 404) {
-              // user deleted, skip
-            } else {
-              // on other errors, keep existing item
-              validated.push(item);
+        const validatedResults = await Promise.all(
+          parsed.map(async (item) => {
+            if (!item || !item._id) return null;
+            try {
+              const res = await fetch(`${API_URL}/api/user/${item._id}`);
+              if (res.ok) {
+                return await res.json();
+              } else if (res.status === 404) {
+                return null;
+              } else {
+                return item;
+              }
+            } catch (err) {
+              return item;
             }
-          } catch (err) {
-            // network error: keep item
-            validated.push(item);
-          }
-        }
+          })
+        );
+        const validated = validatedResults.filter(Boolean);
 
-        // Only update if changed
         const same = validated.length === parsed.length && validated.every((v, i) => v._id === (parsed[i] && parsed[i]._id));
         if (!same) {
           setRecentSearches(validated);
@@ -855,17 +819,36 @@ const SearchPage = () => {
   const filteredSuggestions = lastLoginUsers.filter(
     user => !blockedUsers.includes(user._id) && 
             !blockedBy.includes(user._id) &&
-            !userFriends.some(f => String(f._id) === String(user._id)) // Exclude friends
+            !userFriends.some(f => String(f._id) === String(user._id))
   );
 
-  // Helper to render avatar
-  const renderAvatar = (user, size = 40) => {
+  // Helper to render avatar with default theme colors
+  const renderAvatar = (user, size = 44) => {
     if (user && user.profileImage) {
-      return <Avatar src={user.profileImage} sx={{ width: size, height: size }} />;
+      return (
+        <Avatar 
+          src={user.profileImage} 
+          sx={{ 
+            width: size, 
+            height: size, 
+            boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+            border: '2px solid var(--surface-color, #ffffff)' 
+          }} 
+        />
+      );
     }
-    // Return a placeholder avatar with first letter of username
     return (
-      <Avatar sx={{ width: size, height: size, bgcolor: WHATSAPP_GREEN_DARK }}>
+      <Avatar 
+        sx={{ 
+          width: size, 
+          height: size, 
+          bgcolor: 'var(--primary-color, #f06292)', 
+          color: '#ffffff',
+          fontWeight: 700,
+          boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+          border: '2px solid var(--surface-color, #ffffff)'
+        }}
+      >
         {user?.username?.charAt(0)?.toUpperCase() || '?'}
       </Avatar>
     );
@@ -883,416 +866,638 @@ const SearchPage = () => {
         overflow: 'hidden',
         p: 0,
         m: 0,
-        bgcolor: 'var(--surface-color, rgba(255, 255, 255, 0.85))',
-        color: WHATSAPP_TEXT,
+        bgcolor: 'var(--background-color, #fff6f8)',
+        color: 'var(--text-color, #000000)',
+        fontFamily: 'var(--app-font, "Poppins", sans-serif)',
       }}
     >
       <Box
         sx={{
           width: '100%',
-          maxWidth: isMobile ? '100%' : 1000,
+          maxWidth: isMobile ? '100%' : 1050,
           mx: 'auto',
-          bgcolor: 'transparent',
-          borderRadius: 0,
-          boxShadow: 'none',
           p: isMobile ? 2 : 3,
-          minHeight: isMobile ? 'auto' : 500,
-          transition: 'all 0.2s',
-          overflow: 'hidden',
-          mt: { xs: 0, md: 1 },
           flex: 1,
           display: 'flex',
           flexDirection: 'column',
+          overflow: 'hidden',
         }}
       >
-        {/* Scrollable content */}
+        {/* Header Bar */}
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            mb: 2.5,
+            px: 0.5
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <Box
+              sx={{
+                width: 42,
+                height: 42,
+                borderRadius: '12px',
+                bgcolor: 'var(--primary-color, #f06292)',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 4px 14px rgba(0,0,0,0.12)',
+              }}
+            >
+              <SearchIcon fontSize="medium" />
+            </Box>
+            <Box>
+              <Typography variant="h6" sx={{ fontWeight: 700, color: 'var(--text-color, #000)', lineHeight: 1.2 }}>
+                Search & Connect
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'var(--text-color, #000)', opacity: 0.6 }}>
+                Find people, sync contacts & manage friends
+              </Typography>
+            </Box>
+          </Box>
+        </Box>
+
+        {/* Scrollable Content */}
         <Box
           sx={{
             flex: 1,
             overflowY: 'auto',
             overflowX: 'hidden',
-            width: '100%',
+            scrollbarWidth: 'none',
+            msOverflowStyle: 'none',
             '&::-webkit-scrollbar': {
-              width: '6px',
-            },
-            '&::-webkit-scrollbar-track': {
-              background: WHATSAPP_GRAY,
-            },
-            '&::-webkit-scrollbar-thumb': {
-              background: WHATSAPP_GREEN,
-              borderRadius: '3px',
+              display: 'none',
+              width: 0,
+              height: 0,
             },
           }}
         >
-          {/* Search field */}
-          <TextField
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search users by username or phone number"
-            variant="outlined"
-            size="small"
-            fullWidth
-            sx={{ mb: 2, mt: 0 }}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon sx={{ color: WHATSAPP_GREEN }} />
-                </InputAdornment>
-              ),
-              endAdornment: search && (
-                <InputAdornment position="end">
-                  <IconButton
-                    aria-label="clear search"
-                    onClick={() => setSearch('')}
-                    edge="end"
-                    size="small"
-                    sx={{ color: WHATSAPP_TEXT_SECONDARY }}
-                  >
-                    <CloseIcon />
-                  </IconButton>
-                </InputAdornment>
-              ),
-              sx: {
-                borderRadius: 8,
-                bgcolor: WHATSAPP_GRAY,
-                color: WHATSAPP_TEXT,
-                '& .MuiOutlinedInput-notchedOutline': {
-                  borderColor: 'transparent',
-                },
-                '&:hover .MuiOutlinedInput-notchedOutline': {
-                  borderColor: WHATSAPP_GREEN,
-                },
-                '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-                  borderColor: WHATSAPP_GREEN,
-                },
-              }
+          {/* Search Input Field */}
+          <Paper
+            elevation={0}
+            sx={{
+              p: '4px 8px',
+              display: 'flex',
+              alignItems: 'center',
+              borderRadius: '16px',
+              bgcolor: 'var(--surface-color, #ffffff)',
+              border: '1px solid rgba(128,128,128,0.18)',
+              boxShadow: '0 4px 15px rgba(0,0,0,0.04)',
+              transition: 'all 0.2s ease',
+              '&:focus-within': {
+                borderColor: 'var(--primary-color, #f06292)',
+                boxShadow: '0 4px 20px rgba(240, 98, 146, 0.18)',
+              },
+              mb: 3
             }}
-          />
+          >
+            <InputAdornment position="start" sx={{ pl: 1.5 }}>
+              <SearchIcon sx={{ color: 'var(--primary-color, #f06292)' }} />
+            </InputAdornment>
+            <TextField
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search users by username or phone number..."
+              variant="standard"
+              fullWidth
+              InputProps={{
+                disableUnderline: true,
+                sx: {
+                  color: 'var(--text-color, #000000)',
+                  px: 1,
+                  py: 0.8,
+                  fontSize: '0.95rem',
+                }
+              }}
+            />
+            {search && (
+              <IconButton onClick={() => setSearch('')} size="small" sx={{ mr: 1, color: 'var(--text-color, #000)', opacity: 0.6 }}>
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            )}
+          </Paper>
 
-          {/* Your Friends Section */}
-          {userFriends.length > 0 && search.trim() === '' && (
-            <Box sx={{ width: '100%', mb: 3 }}>
-              <Typography variant="subtitle2" sx={{ mb: 1, color: WHATSAPP_TEXT_SECONDARY, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 1 }}>
-                <PersonAddIcon fontSize="small" />
-                Your Friends ({userFriends.length})
-              </Typography>
-              <List sx={{ bgcolor: WHATSAPP_WHITE, borderRadius: 2, p: 1, border: `1px solid ${WHATSAPP_GRAY}` }}>
-                {userFriends.map((user) => (
-                  <ListItem 
-                    key={user._id} 
-                    sx={{ 
-                      px: 2, 
-                      py: 1.5,
-                      mb: 0.5,
-                      cursor: 'pointer',
-                      borderRadius: 1,
-                      bgcolor: WHATSAPP_WHITE,
-                      '&:hover': { bgcolor: WHATSAPP_GRAY }
-                    }}
-                    onClick={() => handleOpenProfile(user)}
-                    secondaryAction={
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        color="inherit"
-                        sx={{ 
-                          textTransform: 'none', 
-                          borderRadius: 3,
-                          borderColor: WHATSAPP_GREEN,
-                          color: WHATSAPP_GREEN
-                        }}
-                        disabled
-                      >
-                        Friends
-                      </Button>
-                    }
-                  >
-                    <ListItemAvatar>
-                      {renderAvatar(user, 48)}
-                    </ListItemAvatar>
-                    <ListItemText
-                      primary={<Typography fontWeight={600} color={WHATSAPP_TEXT}>{user.name || user.username}</Typography>}
-                      secondary={
-                        <>
-                          <Typography component="span" variant="body2" color={WHATSAPP_TEXT_SECONDARY}>
-                            @{user.username}
-                          </Typography>
-                          {user.phone && (
-                            <Typography component="span" variant="caption" display="block" color={WHATSAPP_TEXT_SECONDARY}>
-                              {user.phone}
-                            </Typography>
-                          )}
-                        </>
-                      }
-                    />
-                  </ListItem>
-                ))}
-              </List>
-              <Divider sx={{ my: 2, borderColor: WHATSAPP_GRAY }} />
-            </Box>
+          {/* Sync Error Alert */}
+          {syncError && (
+            <Alert severity="error" onClose={() => setSyncError('')} sx={{ mb: 2.5, borderRadius: 3 }}>
+              {syncError}
+            </Alert>
           )}
 
-          {/* Search Results */}
+          {/* SEARCH RESULTS MODE */}
           {search.trim() !== '' && (
-            <Box sx={{ width: '100%', mt: 3 }}>
-              <Typography variant="subtitle2" sx={{ mb: 1, color: WHATSAPP_TEXT_SECONDARY, fontWeight: 500 }}>
-                Search Results
+            <Box sx={{ width: '100%', mb: 3 }}>
+              <Typography variant="subtitle2" sx={{ mb: 1.5, color: 'var(--text-color, #000)', opacity: 0.7, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <SearchIcon fontSize="small" sx={{ color: 'var(--primary-color, #f06292)' }} />
+                Search Results ({filteredUsers.length})
               </Typography>
               {filteredUsers.length > 0 ? (
-                <List sx={{ bgcolor: WHATSAPP_WHITE, borderRadius: 2, p: 1, border: `1px solid ${WHATSAPP_GRAY}` }}>
-                  {filteredUsers.map((user) => (
-                    <ListItem 
-                      key={user._id} 
-                      sx={{ 
-                        px: 2, 
-                        py: 1.5,
-                        mb: 0.5,
-                        cursor: 'pointer',
-                        borderRadius: 1,
-                        bgcolor: WHATSAPP_WHITE,
-                        '&:hover': { bgcolor: WHATSAPP_GRAY }
-                      }}
-                      onClick={() => handleOpenProfile(user)}
-                      secondaryAction={
-                        <Box>
-                          {userFriends.some(f => String(f._id) === String(user._id)) ? (
-                            // User is already a friend - show Remove Friend button
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              color="error"
-                              startIcon={<PersonRemoveIcon />}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleRemoveFriend(user._id);
-                              }}
-                              sx={{ textTransform: 'none', borderRadius: 3 }}
-                            >
-                              Remove
-                            </Button>
-                          ) : !friendRequests[user._id] ? (
-                            // Not a friend and no pending request - show Add Friend button
-                            <Button
-                              size="small"
-                              variant="contained"
-                              startIcon={<PersonAddIcon />}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleAddFriend(user._id);
-                              }}
-                              sx={{
-                                bgcolor: WHATSAPP_GREEN,
-                                '&:hover': { bgcolor: WHATSAPP_GREEN_DARK },
-                                textTransform: 'none',
-                                borderRadius: 3,
-                                boxShadow: 'none'
-                              }}
-                            >
-                              Add
-                            </Button>
-                          ) : (
-                            // Pending friend request - show Cancel Request button
-                            <Box sx={{ display: 'flex', gap: 1 }}>
-                              <Chip
-                                label="Requested"
-                                size="small"
-                                variant="outlined"
-                                sx={{ borderColor: WHATSAPP_GREEN, color: WHATSAPP_GREEN }}
-                              />
-                              <Button
-                                size="small"
-                                variant="outlined"
-                                color="error"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleCancelRequest(user._id);
-                                }}
-                                sx={{ textTransform: 'none', borderRadius: 3 }}
-                              >
-                                Cancel
-                              </Button>
+                <Paper
+                  elevation={0}
+                  sx={{
+                    bgcolor: 'var(--surface-color, #ffffff)',
+                    borderRadius: 3,
+                    p: 1,
+                    border: '1px solid rgba(128,128,128,0.12)',
+                    boxShadow: '0 4px 16px rgba(0,0,0,0.03)'
+                  }}
+                >
+                  <List disablePadding>
+                    {filteredUsers.map((user, index) => (
+                      <React.Fragment key={user._id}>
+                        <ListItem 
+                          sx={{ 
+                            px: 2, 
+                            py: 1.5,
+                            borderRadius: 2,
+                            bgcolor: 'transparent',
+                            transition: 'all 0.2s ease',
+                            cursor: 'pointer',
+                            '&:hover': { bgcolor: 'rgba(240, 98, 146, 0.06)' }
+                          }}
+                          onClick={() => handleOpenProfile(user)}
+                          secondaryAction={
+                            <Box>
+                              {userFriends.some(f => String(f._id) === String(user._id)) ? (
+                                <Button
+                                  size="small"
+                                  variant="outlined"
+                                  color="error"
+                                  startIcon={<PersonRemoveIcon />}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleRemoveFriend(user._id);
+                                  }}
+                                  sx={{ textTransform: 'none', borderRadius: 5, px: 2 }}
+                                >
+                                  Remove
+                                </Button>
+                              ) : !friendRequests[user._id] ? (
+                                <Button
+                                  size="small"
+                                  variant="contained"
+                                  startIcon={<PersonAddIcon />}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleAddFriend(user._id);
+                                  }}
+                                  sx={{
+                                    bgcolor: 'var(--primary-color, #f06292)',
+                                    color: '#ffffff',
+                                    '&:hover': {
+                                      bgcolor: 'var(--primary-color, #f06292)',
+                                      filter: 'brightness(0.9)'
+                                    },
+                                    textTransform: 'none',
+                                    borderRadius: 5,
+                                    boxShadow: 'none',
+                                    px: 2
+                                  }}
+                                >
+                                  Add
+                                </Button>
+                              ) : (
+                                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                                  <Chip
+                                    label="Requested"
+                                    size="small"
+                                    variant="outlined"
+                                    sx={{ 
+                                      borderColor: 'var(--primary-color, #f06292)', 
+                                      color: 'var(--primary-color, #f06292)',
+                                      fontWeight: 600
+                                    }}
+                                  />
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    color="error"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleCancelRequest(user._id);
+                                    }}
+                                    sx={{ textTransform: 'none', borderRadius: 5 }}
+                                  >
+                                    Cancel
+                                  </Button>
+                                </Box>
+                              )}
                             </Box>
-                          )}
-                        </Box>
-                      }
-                    >
-                      <ListItemAvatar>
-                        {renderAvatar(user, 48)}
-                      </ListItemAvatar>
-                      <ListItemText
-                        primary={<Typography fontWeight={600} color={WHATSAPP_TEXT}>{user.name || user.username}</Typography>}
-                        secondary={<Typography fontSize={13} color={WHATSAPP_TEXT_SECONDARY}>@{user.username}</Typography>}
-                      />
-                    </ListItem>
-                  ))}
-                </List>
+                          }
+                        >
+                          <ListItemAvatar>
+                            {renderAvatar(user, 48)}
+                          </ListItemAvatar>
+                          <ListItemText
+                            primary={
+                              <Typography fontWeight={600} color="var(--text-color, #000000)">
+                                {user.name || user.username}
+                              </Typography>
+                            }
+                            secondary={
+                              <Typography fontSize={13} color="var(--text-color, #000000)" sx={{ opacity: 0.6 }}>
+                                @{user.username}
+                              </Typography>
+                            }
+                          />
+                        </ListItem>
+                        {index < filteredUsers.length - 1 && (
+                          <Divider sx={{ my: 0.5, opacity: 0.4 }} />
+                        )}
+                      </React.Fragment>
+                    ))}
+                  </List>
+                </Paper>
               ) : (
-                <Typography variant="body2" color={WHATSAPP_TEXT_SECONDARY} sx={{ mt: 2, textAlign: 'center' }}>
-                  No users found for "{search.trim()}"
-                </Typography>
+                <Paper
+                  elevation={0}
+                  sx={{
+                    bgcolor: 'var(--surface-color, #ffffff)',
+                    borderRadius: 3,
+                    p: 4,
+                    textAlign: 'center',
+                    border: '1px solid rgba(128,128,128,0.12)'
+                  }}
+                >
+                  <Typography variant="body1" color="var(--text-color, #000000)" sx={{ opacity: 0.7 }}>
+                    No users found matching "{search.trim()}"
+                  </Typography>
+                </Paper>
               )}
             </Box>
           )}
 
-          {/* Recent Searches */}
-          {recentSearches.length > 0 && search.trim() === '' && (
-            <Box sx={{ mt: 3 }}>
-              <Typography variant="subtitle2" sx={{ mb: 1, color: WHATSAPP_TEXT_SECONDARY, fontWeight: 500 }}>
-                Recent Searches
-              </Typography>
-              <List sx={{ bgcolor: WHATSAPP_WHITE, borderRadius: 2, p: 1, border: `1px solid ${WHATSAPP_GRAY}` }}>
-                {recentSearches.map((user) => (
-                  <ListItem
-                    key={user._id}
-                    sx={{ 
-                      px: 2, 
-                      py: 1.5,
-                      mb: 0.5,
-                      cursor: 'pointer',
-                      borderRadius: 1,
-                      bgcolor: WHATSAPP_WHITE,
-                      '&:hover': { bgcolor: WHATSAPP_GRAY }
-                    }}
-                    onClick={() => handleOpenProfile(user)}
-                    secondaryAction={
-                      <IconButton 
-                        edge="end" 
-                        onClick={(e) => handleRemoveRecent(user._id, e)}
-                        sx={{ color: WHATSAPP_TEXT_SECONDARY }}
-                      >
-                        <CloseIcon fontSize="small" />
-                      </IconButton>
-                    }
-                  >
-                    <ListItemAvatar>
-                      {renderAvatar(user, 48)}
-                    </ListItemAvatar>
-                    <ListItemText
-                      primary={<Typography fontWeight={600} color={WHATSAPP_TEXT}>{user.name || user.username}</Typography>}
-                      secondary={
-                        <>
-                          <Typography component="span" variant="body2" color={WHATSAPP_TEXT_SECONDARY}>
-                            @{user.username}
-                          </Typography>
-                          {user.phone && (
-                            <Typography component="span" variant="caption" display="block" color={WHATSAPP_TEXT_SECONDARY}>
-                              {user.phone}
-                            </Typography>
-                          )}
-                        </>
-                      }
-                    />
-                  </ListItem>
-                ))}
-              </List>
-            </Box>
-          )}
-
-          {/* Suggestions */}
-          {filteredSuggestions.length > 0 && search.trim() === '' && (
-            <Box sx={{ mt: 3 }}>
-              <Typography variant="subtitle2" sx={{ mb: 2, color: WHATSAPP_TEXT_SECONDARY, fontWeight: 500 }}>
-                Suggested Users
-              </Typography>
-              <Box
-                sx={{
-                  display: 'grid',
-                  gridTemplateColumns: isMobile ? 'repeat(3, 1fr)' : 'repeat(5, 1fr)',
-                  gap: 2
-                }}
-              >
-                {filteredSuggestions.slice(0, 5).map((user) => (
-                  <Box
-                    key={user._id}
+          {/* NORMAL DEFAULT MODE */}
+          {search.trim() === '' && (
+            <>
+              {/* Your Friends Section */}
+              {userFriends.length > 0 && (
+                <Box sx={{ width: '100%', mb: 3.5 }}>
+                  <Typography variant="subtitle2" sx={{ mb: 1.5, color: 'var(--text-color, #000)', opacity: 0.7, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <GroupIcon fontSize="small" sx={{ color: 'var(--primary-color, #f06292)' }} />
+                    Your Friends ({userFriends.length})
+                  </Typography>
+                  <Paper
+                    elevation={0}
                     sx={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      bgcolor: WHATSAPP_WHITE,
-                      borderRadius: 2,
-                      boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
-                      p: 1.5,
-                      cursor: 'pointer',
-                      border: `1px solid ${WHATSAPP_GRAY}`,
-                      '&:hover': {
-                        transform: 'translateY(-2px)',
-                        transition: 'transform 0.2s',
-                        boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
-                      }
+                      bgcolor: 'var(--surface-color, #ffffff)',
+                      borderRadius: 3,
+                      p: 1,
+                      border: '1px solid rgba(128,128,128,0.12)',
+                      boxShadow: '0 4px 16px rgba(0,0,0,0.03)'
                     }}
-                    onClick={() => handleOpenProfile(user)}
                   >
-                    {renderAvatar(user, 56)}
-                    <Typography
-                      fontWeight={600}
-                      fontSize={13}
-                      sx={{
-                        mt: 1,
-                        textAlign: 'center',
-                        maxWidth: '100%',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        color: WHATSAPP_TEXT
-                      }}
-                    >
-                      {user.name || user.username}
-                    </Typography>
-                    <Typography
-                      fontSize={11}
-                      color={WHATSAPP_TEXT_SECONDARY}
-                      sx={{
-                        textAlign: 'center',
-                        mb: 1,
-                        maxWidth: '100%',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap'
-                      }}
-                    >
-                      @{user.username}
-                    </Typography>
-                    {!friendRequests[user._id] ? (
-                      <Button
-                        size="small"
-                        variant="contained"
-                        startIcon={<PersonAddIcon />}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleAddFriend(user._id);
-                        }}
+                    <List disablePadding>
+                      {userFriends.map((user, index) => (
+                        <React.Fragment key={user._id}>
+                          <ListItem 
+                            sx={{ 
+                              px: 2, 
+                              py: 1.5,
+                              borderRadius: 2,
+                              cursor: 'pointer',
+                              bgcolor: 'transparent',
+                              transition: 'all 0.2s ease',
+                              '&:hover': { bgcolor: 'rgba(240, 98, 146, 0.06)' }
+                            }}
+                            onClick={() => handleOpenProfile(user)}
+                            secondaryAction={
+                              <Chip
+                                label="Friend"
+                                size="small"
+                                variant="outlined"
+                                sx={{
+                                  borderColor: 'var(--primary-color, #f06292)',
+                                  color: 'var(--primary-color, #f06292)',
+                                  fontWeight: 600,
+                                  borderRadius: 5
+                                }}
+                              />
+                            }
+                          >
+                            <ListItemAvatar>
+                              {renderAvatar(user, 48)}
+                            </ListItemAvatar>
+                            <ListItemText
+                              primary={
+                                <Typography fontWeight={600} color="var(--text-color, #000000)">
+                                  {user.name || user.username}
+                                </Typography>
+                              }
+                              secondary={
+                                <>
+                                  <Typography component="span" variant="body2" color="var(--text-color, #000000)" sx={{ opacity: 0.6 }}>
+                                    @{user.username}
+                                  </Typography>
+                                  {user.phone && (
+                                    <Typography component="span" variant="caption" display="block" color="var(--text-color, #000000)" sx={{ opacity: 0.5 }}>
+                                      {user.phone}
+                                    </Typography>
+                                  )}
+                                </>
+                              }
+                            />
+                          </ListItem>
+                          {index < userFriends.length - 1 && (
+                            <Divider sx={{ my: 0.5, opacity: 0.4 }} />
+                          )}
+                        </React.Fragment>
+                      ))}
+                    </List>
+                  </Paper>
+                </Box>
+              )}
+
+              {/* Synced Contacts Section */}
+              {syncedUsers.length > 0 && (
+                <Box sx={{ width: '100%', mb: 3.5 }}>
+                  <Typography variant="subtitle2" sx={{ mb: 1.5, color: 'var(--text-color, #000)', opacity: 0.7, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <PermContactCalendarIcon fontSize="small" sx={{ color: 'var(--primary-color, #f06292)' }} />
+                    Synced Contacts ({syncedUsers.length})
+                  </Typography>
+                  <Paper
+                    elevation={0}
+                    sx={{
+                      bgcolor: 'var(--surface-color, #ffffff)',
+                      borderRadius: 3,
+                      p: 1,
+                      border: '1px solid rgba(128,128,128,0.12)',
+                      boxShadow: '0 4px 16px rgba(0,0,0,0.03)'
+                    }}
+                  >
+                    <List disablePadding>
+                      {syncedUsers.map((user, index) => (
+                        <React.Fragment key={user._id}>
+                          <ListItem
+                            sx={{
+                              px: 2,
+                              py: 1.5,
+                              borderRadius: 2,
+                              cursor: 'pointer',
+                              bgcolor: 'transparent',
+                              transition: 'all 0.2s ease',
+                              '&:hover': { bgcolor: 'rgba(240, 98, 146, 0.06)' }
+                            }}
+                            onClick={() => handleOpenProfile(user)}
+                            secondaryAction={
+                              !friendRequests[user._id] && !userFriends.some(f => String(f._id) === String(user._id)) ? (
+                                <Button
+                                  size="small"
+                                  variant="contained"
+                                  startIcon={<PersonAddIcon />}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleAddFriend(user._id);
+                                  }}
+                                  sx={{
+                                    bgcolor: 'var(--primary-color, #f06292)',
+                                    color: '#ffffff',
+                                    textTransform: 'none',
+                                    borderRadius: 5,
+                                    boxShadow: 'none',
+                                    px: 2
+                                  }}
+                                >
+                                  Add
+                                </Button>
+                              ) : (
+                                <Chip
+                                  label={userFriends.some(f => String(f._id) === String(user._id)) ? "Friend" : "Requested"}
+                                  size="small"
+                                  variant="outlined"
+                                  sx={{
+                                    borderColor: 'var(--primary-color, #f06292)',
+                                    color: 'var(--primary-color, #f06292)',
+                                    fontWeight: 600
+                                  }}
+                                />
+                              )
+                            }
+                          >
+                            <ListItemAvatar>
+                              {renderAvatar(user, 48)}
+                            </ListItemAvatar>
+                            <ListItemText
+                              primary={
+                                <Typography fontWeight={600} color="var(--text-color, #000000)">
+                                  {user.name || user.username}
+                                </Typography>
+                              }
+                              secondary={
+                                <Typography fontSize={13} color="var(--text-color, #000000)" sx={{ opacity: 0.6 }}>
+                                  @{user.username}
+                                </Typography>
+                              }
+                            />
+                          </ListItem>
+                          {index < syncedUsers.length - 1 && (
+                            <Divider sx={{ my: 0.5, opacity: 0.4 }} />
+                          )}
+                        </React.Fragment>
+                      ))}
+                    </List>
+                  </Paper>
+                </Box>
+              )}
+
+              {/* Recent Searches Section */}
+              {recentSearches.length > 0 && (
+                <Box sx={{ width: '100%', mb: 3.5 }}>
+                  <Typography variant="subtitle2" sx={{ mb: 1.5, color: 'var(--text-color, #000)', opacity: 0.7, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <HistoryIcon fontSize="small" sx={{ color: 'var(--primary-color, #f06292)' }} />
+                    Recent Searches
+                  </Typography>
+                  <Paper
+                    elevation={0}
+                    sx={{
+                      bgcolor: 'var(--surface-color, #ffffff)',
+                      borderRadius: 3,
+                      p: 1,
+                      border: '1px solid rgba(128,128,128,0.12)',
+                      boxShadow: '0 4px 16px rgba(0,0,0,0.03)'
+                    }}
+                  >
+                    <List disablePadding>
+                      {recentSearches.map((user, index) => (
+                        <React.Fragment key={user._id}>
+                          <ListItem
+                            sx={{ 
+                              px: 2, 
+                              py: 1.5,
+                              borderRadius: 2,
+                              cursor: 'pointer',
+                              bgcolor: 'transparent',
+                              transition: 'all 0.2s ease',
+                              '&:hover': { bgcolor: 'rgba(240, 98, 146, 0.06)' }
+                            }}
+                            onClick={() => handleOpenProfile(user)}
+                            secondaryAction={
+                              <IconButton 
+                                edge="end" 
+                                onClick={(e) => handleRemoveRecent(user._id, e)}
+                                sx={{ color: 'var(--text-color, #000000)', opacity: 0.5 }}
+                              >
+                                <CloseIcon fontSize="small" />
+                              </IconButton>
+                            }
+                          >
+                            <ListItemAvatar>
+                              {renderAvatar(user, 48)}
+                            </ListItemAvatar>
+                            <ListItemText
+                              primary={
+                                <Typography fontWeight={600} color="var(--text-color, #000000)">
+                                  {user.name || user.username}
+                                </Typography>
+                              }
+                              secondary={
+                                <>
+                                  <Typography component="span" variant="body2" color="var(--text-color, #000000)" sx={{ opacity: 0.6 }}>
+                                    @{user.username}
+                                  </Typography>
+                                  {user.phone && (
+                                    <Typography component="span" variant="caption" display="block" color="var(--text-color, #000000)" sx={{ opacity: 0.5 }}>
+                                      {user.phone}
+                                    </Typography>
+                                  )}
+                                </>
+                              }
+                            />
+                          </ListItem>
+                          {index < recentSearches.length - 1 && (
+                            <Divider sx={{ my: 0.5, opacity: 0.4 }} />
+                          )}
+                        </React.Fragment>
+                      ))}
+                    </List>
+                  </Paper>
+                </Box>
+              )}
+
+              {/* Suggested Users Section */}
+              {filteredSuggestions.length > 0 && (
+                <Box sx={{ width: '100%', mb: 3.5 }}>
+                  <Typography variant="subtitle2" sx={{ mb: 2, color: 'var(--text-color, #000)', opacity: 0.7, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <AutoAwesomeIcon fontSize="small" sx={{ color: 'var(--primary-color, #f06292)' }} />
+                    Suggested Users
+                  </Typography>
+                  <Box
+                    sx={{
+                      display: 'grid',
+                      gridTemplateColumns: {
+                        xs: 'repeat(2, 1fr)',
+                        sm: 'repeat(3, 1fr)',
+                        md: 'repeat(5, 1fr)'
+                      },
+                      gap: 2
+                    }}
+                  >
+                    {filteredSuggestions.slice(0, 10).map((user) => (
+                      <Paper
+                        key={user._id}
+                        elevation={0}
                         sx={{
-                          bgcolor: WHATSAPP_GREEN,
-                          '&:hover': { bgcolor: WHATSAPP_GREEN_DARK },
-                          textTransform: 'none',
-                          fontSize: '0.7rem',
-                          py: 0.5,
-                          boxShadow: 'none',
-                          borderRadius: 3
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          bgcolor: 'var(--surface-color, #ffffff)',
+                          borderRadius: 3,
+                          p: 2,
+                          cursor: 'pointer',
+                          border: '1px solid rgba(128,128,128,0.12)',
+                          boxShadow: '0 4px 12px rgba(0,0,0,0.02)',
+                          transition: 'all 0.25s ease',
+                          '&:hover': {
+                            transform: 'translateY(-4px)',
+                            boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
+                            borderColor: 'var(--primary-color, #f06292)'
+                          }
                         }}
-                        fullWidth
+                        onClick={() => handleOpenProfile(user)}
                       >
-                        Add
-                      </Button>
-                    ) : (
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        color="error"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleCancelRequest(user._id);
-                        }}
-                        sx={{ textTransform: 'none', fontSize: '0.7rem', py: 0.5, borderRadius: 3 }}
-                        fullWidth
-                      >
-                        Cancel
-                      </Button>
-                    )}
+                        {renderAvatar(user, 56)}
+                        <Typography
+                          fontWeight={600}
+                          fontSize={14}
+                          sx={{
+                            mt: 1.5,
+                            textAlign: 'center',
+                            maxWidth: '100%',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            color: 'var(--text-color, #000000)'
+                          }}
+                        >
+                          {user.name || user.username}
+                        </Typography>
+                        <Typography
+                          fontSize={12}
+                          color="var(--text-color, #000000)"
+                          sx={{
+                            opacity: 0.6,
+                            textAlign: 'center',
+                            mb: 2,
+                            maxWidth: '100%',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          @{user.username}
+                        </Typography>
+
+                        {!friendRequests[user._id] ? (
+                          <Button
+                            size="small"
+                            variant="contained"
+                            startIcon={<PersonAddIcon />}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleAddFriend(user._id);
+                            }}
+                            sx={{
+                              bgcolor: 'var(--primary-color, #f06292)',
+                              color: '#ffffff',
+                              '&:hover': { 
+                                bgcolor: 'var(--primary-color, #f06292)',
+                                filter: 'brightness(0.9)'
+                              },
+                              textTransform: 'none',
+                              fontSize: '0.75rem',
+                              fontWeight: 600,
+                              py: 0.6,
+                              boxShadow: 'none',
+                              borderRadius: 5
+                            }}
+                            fullWidth
+                          >
+                            Add
+                          </Button>
+                        ) : (
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            color="error"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCancelRequest(user._id);
+                            }}
+                            sx={{ textTransform: 'none', fontSize: '0.75rem', py: 0.6, borderRadius: 5 }}
+                            fullWidth
+                          >
+                            Cancel
+                          </Button>
+                        )}
+                      </Paper>
+                    ))}
                   </Box>
-                ))}
-              </Box>
-            </Box>
+                </Box>
+              )}
+            </>
           )}
         </Box>
       </Box>
@@ -1301,12 +1506,15 @@ const SearchPage = () => {
       <Dialog
         open={dialogOpen}
         onClose={handleCloseProfile}
-        maxWidth="sm"
+        maxWidth="xs"
         fullWidth
         PaperProps={{
           sx: {
-            borderRadius: 2,
-            bgcolor: WHATSAPP_WHITE
+            borderRadius: 4,
+            bgcolor: 'var(--surface-color, #ffffff)',
+            color: 'var(--text-color, #000000)',
+            boxShadow: '0 12px 40px rgba(0,0,0,0.18)',
+            p: 1
           }
         }}
       >
@@ -1317,35 +1525,39 @@ const SearchPage = () => {
               display: 'flex', 
               justifyContent: 'space-between',
               alignItems: 'center',
-              borderBottom: `1px solid ${WHATSAPP_GRAY}`
+              borderBottom: '1px solid rgba(128,128,128,0.12)'
             }}>
-              <Typography variant="h6" fontWeight={600} color={WHATSAPP_TEXT}>
-                Profile
+              <Typography variant="h6" fontWeight={700} color="var(--text-color, #000000)">
+                User Profile
               </Typography>
-              <IconButton onClick={handleCloseProfile} size="small" sx={{ color: WHATSAPP_TEXT_SECONDARY }}>
+              <IconButton onClick={handleCloseProfile} size="small" sx={{ color: 'var(--text-color, #000000)', opacity: 0.6 }}>
                 <CloseIcon />
               </IconButton>
             </DialogTitle>
             <DialogContent>
               <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', py: 2 }}>
                 {/* Profile Image */}
-                <Box sx={{ display: 'flex', justifyContent: 'center', mb: 3 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2.5 }}>
                   {selectedUser.profileImage ? (
                     <Avatar
                       src={selectedUser.profileImage}
                       sx={{
-                        width: 120,
-                        height: 120,
-                        border: `4px solid ${WHATSAPP_GREEN}`
+                        width: 110,
+                        height: 110,
+                        border: '4px solid var(--primary-color, #f06292)',
+                        boxShadow: '0 6px 20px rgba(0,0,0,0.12)'
                       }}
                     />
                   ) : (
                     <Avatar
                       sx={{
-                        width: 120,
-                        height: 120,
-                        bgcolor: WHATSAPP_GREEN,
-                        fontSize: 40
+                        width: 110,
+                        height: 110,
+                        bgcolor: 'var(--primary-color, #f06292)',
+                        color: '#ffffff',
+                        fontSize: 42,
+                        fontWeight: 700,
+                        boxShadow: '0 6px 20px rgba(0,0,0,0.12)'
                       }}
                     >
                       {selectedUser.username?.charAt(0)?.toUpperCase()}
@@ -1354,69 +1566,82 @@ const SearchPage = () => {
                 </Box>
                 
                 {/* User Info */}
-                <Typography variant="h5" fontWeight={700} sx={{ mb: 1 }} color={WHATSAPP_TEXT}>
+                <Typography variant="h6" fontWeight={700} sx={{ mb: 0.5 }} color="var(--text-color, #000000)">
                   {selectedUser.name || selectedUser.username}
                 </Typography>
                 
-                <Typography variant="body1" color={WHATSAPP_TEXT_SECONDARY} sx={{ mb: 3 }}>
+                <Typography variant="body2" color="var(--text-color, #000000)" sx={{ opacity: 0.6, mb: 2 }}>
                   @{selectedUser.username}
                 </Typography>
                 
-                {/* Bio if available */}
+                {/* Bio */}
                 {selectedUser.bio && (
-                  <Typography 
-                    variant="body2" 
-                    sx={{ 
-                      mb: 3, 
+                  <Paper
+                    elevation={0}
+                    sx={{
+                      p: 1.5,
+                      mb: 3,
+                      bgcolor: 'rgba(240, 98, 146, 0.05)',
+                      borderRadius: 3,
+                      width: '100%',
                       textAlign: 'center',
-                      maxWidth: 400,
-                      color: WHATSAPP_TEXT
+                      border: '1px solid rgba(240, 98, 146, 0.15)'
                     }}
                   >
-                    {selectedUser.bio}
-                  </Typography>
+                    <Typography 
+                      variant="body2" 
+                      sx={{ 
+                        color: 'var(--text-color, #000000)',
+                        fontStyle: 'italic'
+                      }}
+                    >
+                      "{selectedUser.bio}"
+                    </Typography>
+                  </Paper>
                 )}
                 
                 {/* Action Buttons */}
-                <Box sx={{ display: 'flex', gap: 2, width: '100%', maxWidth: 300 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, width: '100%' }}>
                   {userFriends.some(f => String(f._id) === String(selectedUser._id)) ? (
-                    // User is already a friend - show Remove Friend button
                     <Button
                       fullWidth
                       variant="outlined"
                       color="error"
                       startIcon={<PersonRemoveIcon />}
                       onClick={() => handleRemoveFriend(selectedUser._id)}
-                      sx={{ borderRadius: 3 }}
+                      sx={{ borderRadius: 5, py: 1, textTransform: 'none', fontWeight: 600 }}
                     >
                       Remove Friend
                     </Button>
                   ) : friendRequests[selectedUser._id] ? (
-                    // Pending friend request - show Cancel Request button
                     <Button
                       fullWidth
                       variant="outlined"
                       color="error"
                       startIcon={<PersonRemoveIcon />}
                       onClick={() => handleCancelRequest(selectedUser._id)}
-                      sx={{ borderRadius: 3 }}
+                      sx={{ borderRadius: 5, py: 1, textTransform: 'none', fontWeight: 600 }}
                     >
                       Cancel Request
                     </Button>
                   ) : (
-                    // Not a friend and no pending request - show Add Friend button
                     <Button
                       fullWidth
                       variant="contained"
                       startIcon={<PersonAddIcon />}
                       onClick={() => handleAddFriend(selectedUser._id)}
                       sx={{
-                        bgcolor: WHATSAPP_GREEN,
+                        bgcolor: 'var(--primary-color, #f06292)',
+                        color: '#ffffff',
                         '&:hover': {
-                          bgcolor: WHATSAPP_GREEN_DARK
+                          bgcolor: 'var(--primary-color, #f06292)',
+                          filter: 'brightness(0.9)'
                         },
-                        borderRadius: 3,
-                        boxShadow: 'none'
+                        borderRadius: 5,
+                        py: 1,
+                        boxShadow: 'none',
+                        textTransform: 'none',
+                        fontWeight: 600
                       }}
                     >
                       Add Friend
@@ -1425,12 +1650,13 @@ const SearchPage = () => {
                   
                   <Button
                     fullWidth
-                    variant="outlined"
+                    variant="text"
                     onClick={handleCloseProfile}
                     sx={{ 
-                      borderColor: WHATSAPP_GRAY, 
-                      color: WHATSAPP_TEXT,
-                      borderRadius: 3
+                      color: 'var(--text-color, #000000)',
+                      opacity: 0.7,
+                      borderRadius: 5,
+                      textTransform: 'none'
                     }}
                   >
                     Close
@@ -1445,11 +1671,22 @@ const SearchPage = () => {
       {/* Success Snackbar */}
       <Snackbar
         open={snackbarOpen}
-        autoHideDuration={6000}
+        autoHideDuration={5000}
         onClose={() => setSnackbarOpen(false)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       >
-        <Alert onClose={() => setSnackbarOpen(false)} severity="success" sx={{ width: '100%', borderRadius: 2, bgcolor: WHATSAPP_GREEN_LIGHT, color: WHATSAPP_GREEN_DARK }}>
+        <Alert 
+          onClose={() => setSnackbarOpen(false)} 
+          severity="success" 
+          sx={{ 
+            width: '100%', 
+            borderRadius: 3, 
+            bgcolor: 'var(--surface-color, #ffffff)', 
+            color: 'var(--text-color, #000000)',
+            border: '1px solid var(--primary-color, #f06292)',
+            boxShadow: '0 8px 25px rgba(0,0,0,0.15)'
+          }}
+        >
           {syncSuccess}
         </Alert>
       </Snackbar>

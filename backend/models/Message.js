@@ -4,7 +4,7 @@ const messageSchema = new mongoose.Schema({
   senderId: String,
   receiverId: String,
   text: String,
-  timestamp: { type: Date, default: Date.now, index: true },
+  timestamp: { type: Date, default: Date.now },
   roomId: String,
   delivered: { type: Boolean, default: false },
   read: { type: Boolean, default: false },
@@ -26,8 +26,7 @@ const messageSchema = new mongoose.Schema({
   }],
   expiresAt: { 
     type: Date, 
-    default: () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days from creation
-    index: true 
+    default: () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 days from creation
   }
 });
 

@@ -10,8 +10,8 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import StartPage from './start';
 import { SocketProvider } from './context/socketContext';
 import BlockedUsersPage from './BlockedUserPage';
-import AnimatedTitle from './AnimatedTitle';
 import FinderPage from './finder';
+import Help from './Help';
 import { AppBar, Toolbar, Box } from '@mui/material';
 
 const AppContent = () => {
@@ -43,7 +43,7 @@ const AppContent = () => {
           // Sync locked contacts from localStorage to native SharedPreferences on boot
           if (AudioRoute && typeof AudioRoute.setLockedContacts === 'function') {
             try {
-              const savedGesturesStr = localStorage.getItem('juicee_contact_gestures');
+              const savedGesturesStr = localStorage.getItem('juicy_contact_gestures');
               if (savedGesturesStr) {
                 const savedGestures = JSON.parse(savedGesturesStr);
                 const contacts = Object.keys(savedGestures);
@@ -111,6 +111,8 @@ const AppContent = () => {
           }).catch(err => {
             navigate(-1);
           });
+        } else if (path === '/blocked-users' || path === '/finder') {
+          navigate('/chat?tab=settings');
         } else {
           navigate(-1);
         }
@@ -183,31 +185,17 @@ const AppContent = () => {
           backgroundColor: '#000', // optional (avoid white flash)
         }}
       >
-        {/* ✅ APP BAR WITH ANIMATED TITLE */}
-        {showAppBar && (
-          <AppBar
-            position="static"
-            sx={{
-              background: 'linear-gradient(135deg, #1e1e2e 0%, #2d1b4e 100%)',
-              boxShadow: '0 4px 20px rgba(255, 0, 102, 0.3)',
-              borderBottom: '2px solid rgba(255, 102, 178, 0.3)',
-            }}
-          >
-            <Toolbar sx={{ justifyContent: 'center', py: 1 }}>
-              <AnimatedTitle />
-            </Toolbar>
-          </AppBar>
-        )}
-
+  
         {/* ✅ ROUTES */}
         <Routes>
           <Route path="/" element={<StartPage />} />
           <Route path="/signin" element={isMobile ? <SignInPage /> : <WebScanner />} />
           <Route path="/chat" element={<ChatPage />} />
-          <Route path="/signup" element={isMobile ? <SignUpPage /> : <WebScanner />} />
+          <Route path="/signup" element={<SignUpPage />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/blocked-users" element={<BlockedUsersPage />} />
           <Route path="/finder" element={<FinderPage />} />
+          <Route path="/help" element={<Help />} />
         </Routes>
       </div>
     </SocketProvider>

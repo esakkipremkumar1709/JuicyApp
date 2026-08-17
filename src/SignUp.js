@@ -4,10 +4,6 @@ import {
   TextField,
   Button,
   Typography,
-  Select,
-  MenuItem,
-  InputLabel,
-  FormControl,
   useMediaQuery,
   IconButton,
   InputAdornment,
@@ -20,7 +16,7 @@ import {
   Checkbox,
   FormControlLabel,
   Link,
-  Tooltip,
+  Divider,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useNavigate } from 'react-router-dom';
@@ -29,10 +25,10 @@ import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import { keyframes } from '@emotion/react';
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import CancelRoundedIcon from "@mui/icons-material/CancelRounded";
+import LocalPhoneIcon from "@mui/icons-material/LocalPhone";
 import Slide from "@mui/material/Slide";
 import useSwipeBack from './hooks/useSwipeBack';
 import juiceeLogo from './logo/juicee2.png';
-import EditIcon from "@mui/icons-material/Edit";
 import API_BASE_URL from './config/apiConfig';
 
 const Transition = React.forwardRef(function Transition(props, ref) {
@@ -118,6 +114,21 @@ export default function SignUpPage() {
     }
   }, [activeTheme]);
 
+  useEffect(() => {
+    const handleStorageChange = () => {
+      try {
+        const savedTheme = localStorage.getItem('appTheme');
+        if (savedTheme) setActiveTheme(JSON.parse(savedTheme));
+      } catch (e) { }
+    };
+    window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('themeChanged', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('themeChanged', handleStorageChange);
+    };
+  }, []);
+
   const getSolidPrimary = (primary) => {
     if (primary && primary.startsWith('linear-gradient')) {
       const match = primary.match(/#(?:[0-9a-fA-F]{3}){1,2}/);
@@ -143,6 +154,7 @@ export default function SignUpPage() {
   const WHATSAPP_TEAL = solidPrimary;
   const WHITE = activeTheme.colors.surface;
   const LIGHT_GRAY = activeTheme.colors.background;
+  const INPUT_TEXT_COLOR = activeTheme.colors.text || '#000000';
   const TEXT_GRAY = `rgba(${rgbText}, 0.65)`;
   const BORDER_GRAY = `rgba(${rgbText}, 0.12)`;
 
@@ -208,10 +220,193 @@ export default function SignUpPage() {
   const [termsAgreed, setTermsAgreed] = useState(false);
   const [termsScrolled, setTermsScrolled] = useState(false);
 
+  // --- GOOGLE SIGN-IN STATES & HANDLERS ---
+  const [googleClientId, setGoogleClientId] = useState(() => {
+    return process.env.REACT_APP_GOOGLE_CLIENT_ID || localStorage.getItem('google_client_id') || '111876729169551705044.apps.googleusercontent.com';
+  });
+  const [googleTokenInput, setGoogleTokenInput] = useState('');
+  const [googleModalOpen, setGoogleModalOpen] = useState(false);
+  const [isGsiLoaded, setIsGsiLoaded] = useState(false);
+  const googleBtnRef = React.useRef(null);
+
+  // Google Sign-In Phone Number Prompt State
+  const [phoneModalOpen, setPhoneModalOpen] = useState(false);
+  const [googlePhoneInput, setGooglePhoneInput] = useState('');
+  const [phoneSaving, setPhoneSaving] = useState(false);
+  const [phoneError, setPhoneError] = useState('');
+  const [pendingGoogleUser, setPendingGoogleUser] = useState(null);
+
+  const handleGoogleResponse = async (response) => {
+    if (!response || !response.credential) {
+      showPopup(false, "Google Sign-In was cancelled.");
+      return;
+    }
+
+    try {
+      showPopup(true, "Signing in with Google...");
+      const res = await fetch(`${API_BASE_URL}/api/google-login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: response.credential }),
+      });
+
+      const result = await res.json();
+      if (res.ok && result.token && result.user) {
+        localStorage.setItem('userId', result.user._id);
+        localStorage.setItem('token', result.token);
+        if (result.user.username) {
+          localStorage.setItem('username', result.user.username);
+        }
+        if (result.user.profileImage) {
+          localStorage.setItem('profileImage', result.user.profileImage);
+        }
+
+        if (typeof window !== 'undefined' && window.Capacitor) {
+          const { AudioRoute } = window.Capacitor.Plugins || {};
+          if (AudioRoute && typeof AudioRoute.saveSession === 'function') {
+            AudioRoute.saveSession({
+              userId: result.user._id,
+              token: result.token,
+              username: result.user.username || '',
+              profileImage: result.user.profileImage || ''
+            }).catch(err => console.warn('Native saveSession error:', err));
+          }
+        }
+
+        if (result.requirePhone) {
+          setPendingGoogleUser({ token: result.token, user: result.user });
+          setPhoneModalOpen(true);
+        } else {
+          showPopup(true, result.message || "Google Sign-In successful!");
+          setTimeout(() => navigate("/chat"), 1200);
+        }
+      } else {
+        showPopup(false, result.message || "Google Sign-In failed.");
+      }
+    } catch (err) {
+      console.error("Google login error:", err);
+      showPopup(false, "Network error during Google Sign-In.");
+    }
+  };
+
+  const handleSaveGooglePhone = async () => {
+    if (!googlePhoneInput.trim()) {
+      setPhoneError("Please enter a valid mobile number.");
+      return;
+    }
+    setPhoneSaving(true);
+    setPhoneError("");
+    try {
+      const uId = pendingGoogleUser?.user?._id || localStorage.getItem('userId');
+      const res = await fetch(`${API_BASE_URL}/api/save-google-phone`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: uId,
+          phone: googlePhoneInput.trim()
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        if (data.user && data.user.phone) {
+          localStorage.setItem('phone', data.user.phone);
+        }
+        setPhoneModalOpen(false);
+        showPopup(true, "Mobile number saved successfully!");
+        setTimeout(() => navigate("/chat"), 1200);
+      } else {
+        setPhoneError(data.message || "Failed to save mobile number.");
+      }
+    } catch (err) {
+      setPhoneError("Server error. Please try again.");
+    } finally {
+      setPhoneSaving(false);
+    }
+  };
+
+  useEffect(() => {
+    const initializeGoogleGsi = () => {
+      if (window.google && window.google.accounts && window.google.accounts.id) {
+        if (googleClientId) {
+          try {
+            window.google.accounts.id.initialize({
+              client_id: googleClientId,
+              callback: handleGoogleResponse,
+              auto_select: false,
+              ux_mode: 'popup',
+              context: 'signup',
+            });
+            setIsGsiLoaded(true);
+            if (googleBtnRef.current) {
+              googleBtnRef.current.innerHTML = '';
+              window.google.accounts.id.renderButton(googleBtnRef.current, {
+                theme: 'outline',
+                size: 'large',
+                width: '100%',
+                text: 'continue_with',
+                shape: 'rectangular',
+              });
+            }
+          } catch (e) {
+            console.warn("GSI init error:", e);
+          }
+        }
+      }
+    };
+
+    if (window.google && window.google.accounts) {
+      initializeGoogleGsi();
+    } else {
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      script.onload = () => {
+        setIsGsiLoaded(true);
+        initializeGoogleGsi();
+      };
+      document.body.appendChild(script);
+    }
+  }, [googleClientId]);
+
+  const handleGoogleSignInClick = () => {
+    if (!googleClientId) {
+      setGoogleModalOpen(true);
+    } else if (window.google && window.google.accounts && window.google.accounts.id) {
+      try {
+        window.google.accounts.id.prompt((notification) => {
+          if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+            const btn = googleBtnRef.current ? googleBtnRef.current.querySelector('div[role="button"]') : null;
+            if (btn) btn.click();
+          }
+        });
+      } catch (e) {
+        setGoogleModalOpen(true);
+      }
+    } else {
+      setGoogleModalOpen(true);
+    }
+  };
+
+  const handleManualGoogleSubmit = async () => {
+    if (!googleTokenInput.trim()) return;
+    setGoogleModalOpen(false);
+    let val = googleTokenInput.trim();
+    if (val.includes('.apps.googleusercontent.com') || /^\d+$/.test(val)) {
+      if (/^\d+$/.test(val)) val = `${val}.apps.googleusercontent.com`;
+      localStorage.setItem('google_client_id', val);
+      setGoogleClientId(val);
+      showPopup(true, "Google Client ID saved! Click Sign in with Google again.");
+    } else {
+      await handleGoogleResponse({ credential: val });
+    }
+    setGoogleTokenInput('');
+  };
+
   const termsContent = `📘 Juicy Terms of Service
 
 1. Welcome to Juicy
-Welcome to Juicy, a platform that helps you connect with people through messages, audio calls, and video calls. By using Juicee, you agree to these Terms.
+Welcome to Juicy, a platform that helps you connect with people through messages, audio calls, and video calls. By using Juicy, you agree to these Terms.
 
 2. Using Juicy
 You can use Juicy to:
@@ -300,14 +495,7 @@ For support or questions:
     setTermsDialogOpen(false);
   };
 
-  // OTP Verification State
-  const [phoneVerifying, setPhoneVerifying] = useState(false);
-  const [phoneVerified, setPhoneVerified] = useState(false);
-  const [phoneAlreadyRegistered, setPhoneAlreadyRegistered] = useState(false);
-  const [otpSent, setOtpSent] = useState(false);
-  const [otp, setOtp] = useState('');
-  const [otpLoading, setOtpLoading] = useState(false);
-  const [otpTimeLeft, setOtpTimeLeft] = useState(0);
+
 
   // Country Code State
   const [selectedCountry, setSelectedCountry] = useState({
@@ -388,21 +576,12 @@ For support or questions:
     setLogoLoaded(true);
   };
 
-  const handleEditPhone = () => {
-    setPhoneAlreadyRegistered(false);
-    setPhoneVerified(false);
-    setForm(prev => ({ ...prev, phone: '' }));
-    setFieldErrors(prev => ({ ...prev, phone: '' }));
-  };
-
   const handleChange = (e) => {
     const { name, value } = e.target;
     if (name === "phone") {
       // Only allow digits for phone input
       const digitsOnly = value.replace(/\D/g, '').slice(0, selectedCountry.dialLength);
       setForm({ ...form, [name]: digitsOnly });
-      setPhoneVerified(false); // Reset verification if phone number changes
-      setPhoneAlreadyRegistered(false); // Reset conflict state if phone number changes
       setFieldErrors(prev => ({ ...prev, phone: '' }));
     } else if (name === "name") {
       setForm({ ...form, name: value });
@@ -511,9 +690,6 @@ For support or questions:
             console.log(`⚠️ Conflict on field: ${field}`);
             setFieldErrors({ [field]: message });
             showPopup(false, message); // Always show popup for better feedback
-            if (field === 'phone') {
-              setPhoneAlreadyRegistered(true);
-            }
           } else {
             console.log('⚠️ Conflict but no field specified:', message);
             showPopup(false, message);
@@ -532,96 +708,7 @@ For support or questions:
   const handleClickShowPassword = () => setShowPassword((show) => !show);
   const handleClickShowConfirmPassword = () => setShowConfirmPassword((show) => !show);
 
-  // OTP Timer Effect
-  useEffect(() => {
-    if (otpTimeLeft <= 0) return;
-    const timer = setInterval(() => {
-      setOtpTimeLeft(prev => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [otpTimeLeft]);
 
-  // Send OTP to phone
-  const handleSendOtp = async () => {
-    if (!form.phone || form.phone.length < selectedCountry.dialLength) {
-      showPopup(false, `Please enter a valid ${selectedCountry.dialLength}-digit phone number`);
-      return;
-    }
-
-    const fullPhoneNumber = `${selectedCountry.code} ${form.phone}`;
-
-    setOtpLoading(true);
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/send-signup-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: fullPhoneNumber })
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        showPopup(true, 'OTP sent to your phone!');
-        setOtpSent(true);
-        setOtpTimeLeft(300);
-        setOtp('');
-        setPhoneAlreadyRegistered(false);
-      } else {
-        showPopup(false, data.message || 'Failed to send OTP');
-        if (response.status === 409 || (data.message && data.message.toLowerCase().includes('already registered'))) {
-          setPhoneAlreadyRegistered(true);
-          setFieldErrors(prev => ({ ...prev, phone: data.message || 'Phone number already registered' }));
-        }
-      }
-    } catch (error) {
-      console.error('Error sending OTP:', error);
-      showPopup(false, 'Error sending OTP');
-    } finally {
-      setOtpLoading(false);
-    }
-  };
-
-  // Verify OTP
-  const handleVerifyOtp = async () => {
-    if (!otp || otp.length !== 6) {
-      showPopup(false, 'Please enter a valid 6-digit OTP');
-      return;
-    }
-
-    const fullPhoneNumber = `${selectedCountry.code} ${form.phone}`;
-
-    setOtpLoading(true);
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/verify-signup-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: fullPhoneNumber, otp })
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        showPopup(true, 'Phone verified successfully!');
-        setPhoneVerified(true);
-        setOtpSent(false);
-        setOtp('');
-        setOtpTimeLeft(0);
-      } else {
-        showPopup(false, data.message || 'Invalid OTP');
-      }
-    } catch (error) {
-      console.error('Error verifying OTP:', error);
-      showPopup(false, 'Error verifying OTP');
-    } finally {
-      setOtpLoading(false);
-    }
-  };
 
   const showPopup = (success, message) => {
     setPopup({ open: true, success, message });
@@ -658,9 +745,10 @@ For support or questions:
     return (
       form.email.trim() !== '' &&
       emailRegex.test(form.email) &&
-      phoneVerified
+      form.phone.trim() !== '' &&
+      form.phone.length === selectedCountry.dialLength
     );
-  }, [form.email, phoneVerified]);
+  }, [form.email, form.phone, selectedCountry.dialLength]);
 
   const isStep3Valid = useMemo(() => {
     return (
@@ -701,6 +789,7 @@ For support or questions:
             p: { xs: 2, sm: 4, md: 6 },
             borderRadius: 4,
             bgcolor: WHITE,
+            color: INPUT_TEXT_COLOR,
             boxShadow: isMobile ? 'none' : '0 10px 40px rgba(0,0,0,0.05)',
             position: 'relative',
             overflow: 'hidden',
@@ -812,7 +901,6 @@ For support or questions:
                     {profilePreview ? 'Change Profile Photo' : 'Add Profile Photo'}
                   </Button>
                 </Box>
-
                 <TextField
                   fullWidth
                   label="Full Name"
@@ -822,8 +910,18 @@ For support or questions:
                   sx={{
                     backgroundColor: LIGHT_GRAY,
                     borderRadius: 2,
+                    '& .MuiInputBase-input': {
+                      color: INPUT_TEXT_COLOR,
+                    },
+                    '& .MuiInputLabel-root': {
+                      color: TEXT_GRAY,
+                      '&.Mui-focused': {
+                        color: WHATSAPP_GREEN,
+                      },
+                    },
                     '& .MuiOutlinedInput-root': {
                       borderRadius: 2,
+                      color: INPUT_TEXT_COLOR,
                       height: { xs: 48, sm: 56 },
                       '& fieldset': {
                         borderColor: 'transparent',
@@ -847,8 +945,18 @@ For support or questions:
                   sx={{
                     backgroundColor: LIGHT_GRAY,
                     borderRadius: 2,
+                    '& .MuiInputBase-input': {
+                      color: INPUT_TEXT_COLOR,
+                    },
+                    '& .MuiInputLabel-root': {
+                      color: TEXT_GRAY,
+                      '&.Mui-focused': {
+                        color: WHATSAPP_GREEN,
+                      },
+                    },
                     '& .MuiOutlinedInput-root': {
                       borderRadius: 2,
+                      color: INPUT_TEXT_COLOR,
                       height: { xs: 48, sm: 56 },
                       '& fieldset': {
                         borderColor: 'transparent',
@@ -925,9 +1033,8 @@ For support or questions:
                             backgroundColor: isSelected
                               ? `${solidPrimary}14`
                               : LIGHT_GRAY,
-                            border: `2px solid ${
-                              isSelected ? WHATSAPP_GREEN : 'transparent'
-                            }`,
+                            border: `2px solid ${isSelected ? WHATSAPP_GREEN : 'transparent'
+                              }`,
                             boxShadow: isSelected
                               ? `0 2px 12px ${WHATSAPP_GREEN}30`
                               : 'none',
@@ -970,9 +1077,8 @@ For support or questions:
                               width: { xs: 14, sm: 16 },
                               height: { xs: 14, sm: 16 },
                               borderRadius: '50%',
-                              border: `2px solid ${
-                                isSelected ? WHATSAPP_GREEN : `rgba(${rgbText}, 0.25)`
-                              }`,
+                              border: `2px solid ${isSelected ? WHATSAPP_GREEN : `rgba(${rgbText}, 0.25)`
+                                }`,
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -1043,7 +1149,7 @@ For support or questions:
               </Box>
             )}
 
-            {/* Step 2: Email & Phone OTP */}
+            {/* Step 2: Email & Phone */}
             {currentStep === 2 && (
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 1.5, sm: 2 } }}>
                 <TextField
@@ -1056,8 +1162,18 @@ For support or questions:
                   sx={{
                     backgroundColor: LIGHT_GRAY,
                     borderRadius: 2,
+                    '& .MuiInputBase-input': {
+                      color: INPUT_TEXT_COLOR,
+                    },
+                    '& .MuiInputLabel-root': {
+                      color: TEXT_GRAY,
+                      '&.Mui-focused': {
+                        color: WHATSAPP_GREEN,
+                      },
+                    },
                     '& .MuiOutlinedInput-root': {
                       borderRadius: 2,
+                      color: INPUT_TEXT_COLOR,
                       height: { xs: 48, sm: 56 },
                       '& fieldset': {
                         borderColor: 'transparent',
@@ -1075,123 +1191,72 @@ For support or questions:
                 />
 
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                  <Box sx={{ display: 'flex', gap: 1, flexDirection: isMobile ? 'column' : 'row', alignItems: 'stretch' }}>
-                    {/* Phone Number Input with Built-in Country Code */}
-                    <TextField
-                      fullWidth
-                      label="Phone Number"
-                      name="phone"
-                      value={form.phone}
-                      onChange={handleChange}
-                      disabled={phoneVerified && !phoneAlreadyRegistered}
-                      sx={{
-                        backgroundColor: LIGHT_GRAY,
-                        borderRadius: 2,
-                        flex: 1,
-                        '& .MuiOutlinedInput-root': {
-                          borderRadius: 2,
-                          height: { xs: 48, sm: 56 },
-                          '& fieldset': {
-                            borderColor: 'transparent',
-                          },
-                          '&:hover fieldset': {
-                            borderColor: WHATSAPP_GREEN,
-                          },
-                          '&.Mui-focused fieldset': {
-                            borderColor: WHATSAPP_GREEN,
-                          },
+                  {/* Phone Number Input with Built-in Country Code */}
+                  <TextField
+                    fullWidth
+                    label="Phone Number"
+                    name="phone"
+                    value={form.phone}
+                    onChange={handleChange}
+                    sx={{
+                      backgroundColor: LIGHT_GRAY,
+                      borderRadius: 2,
+                      '& .MuiInputBase-input': {
+                        color: INPUT_TEXT_COLOR,
+                      },
+                      '& .MuiInputLabel-root': {
+                        color: TEXT_GRAY,
+                        '&.Mui-focused': {
+                          color: WHATSAPP_GREEN,
                         },
-                      }}
-                      inputProps={{ maxLength: selectedCountry.dialLength, inputMode: 'numeric', pattern: '[0-9]*' }}
-                      placeholder={`${selectedCountry.dialLength} digits`}
-                      error={!!fieldErrors.phone}
-                      helperText={fieldErrors.phone || `${selectedCountry.dialLength} digits`}
-                      InputProps={{
-                        startAdornment: (
-                          <InputAdornment position="start">
-                            <Box
-                              onClick={() => setCountrySelectOpen(true)}
-                              sx={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 0.5,
-                                cursor: 'pointer',
-                                px: 1,
-                                borderRight: `2px solid ${BORDER_GRAY}`,
-                                fontWeight: 'bold',
-                                fontSize: '0.9rem',
-                                color: TEXT_GRAY,
-                                transition: 'all 0.2s ease',
-                                '&:hover': {
-                                  color: WHATSAPP_GREEN,
-                                },
-                              }}
-                            >
-                              <span>{selectedCountry.flag}</span>
-                              <span>{selectedCountry.code}</span>
-                            </Box>
-                          </InputAdornment>
-                        ),
-                        endAdornment: phoneAlreadyRegistered ? (
-                          <InputAdornment position="end">
-                            <Tooltip title="Edit Phone Number">
-                              <IconButton
-                                onClick={handleEditPhone}
-                                edge="end"
-                                sx={{
-                                  color: WHATSAPP_TEAL,
-                                  '&:hover': {
-                                    color: WHATSAPP_GREEN,
-                                    backgroundColor: 'rgba(37, 211, 102, 0.08)'
-                                  }
-                                }}
-                              >
-                                <EditIcon />
-                              </IconButton>
-                            </Tooltip>
-                          </InputAdornment>
-                        ) : null
-                      }}
-                    />
-
-                    {!phoneVerified && (
-                      <Button
-                        variant="contained"
-                        onClick={handleSendOtp}
-                        disabled={!form.phone || form.phone.length < selectedCountry.dialLength || otpLoading || phoneAlreadyRegistered}
-                        sx={{
-                          backgroundColor: WHATSAPP_GREEN,
-                          color: '#fff',
-                          borderRadius: 2,
-                          textTransform: 'none',
-                          fontWeight: 'bold',
-                          px: 3,
-                          height: { xs: 48, sm: 56 },
-                          minWidth: { xs: '100%', sm: 120 },
-                          '&:hover': { backgroundColor: WHATSAPP_DARK_GREEN },
-                          '&:disabled': { backgroundColor: '#cccccc', color: '#666666' }
-                        }}
-                      >
-                        {otpLoading ? 'Sending...' : 'Get OTP'}
-                      </Button>
-                    )}
-                    {phoneVerified && (
-                      <Box sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        backgroundColor: '#e8f5e9',
+                      },
+                      '& .MuiOutlinedInput-root': {
                         borderRadius: 2,
-                        px: 2,
-                        color: WHATSAPP_GREEN,
-                        fontWeight: 'bold',
+                        color: INPUT_TEXT_COLOR,
                         height: { xs: 48, sm: 56 },
-                        minWidth: { xs: '100%', sm: 120 },
-                      }}>
-                        ✓ Verified
-                      </Box>
-                    )}
-                  </Box>
+                        '& fieldset': {
+                          borderColor: 'transparent',
+                        },
+                        '&:hover fieldset': {
+                          borderColor: WHATSAPP_GREEN,
+                        },
+                        '&.Mui-focused fieldset': {
+                          borderColor: WHATSAPP_GREEN,
+                        },
+                      },
+                    }}
+                    inputProps={{ maxLength: selectedCountry.dialLength, inputMode: 'numeric', pattern: '[0-9]*' }}
+                    placeholder={`${selectedCountry.dialLength} digits`}
+                    error={!!fieldErrors.phone}
+                    helperText={fieldErrors.phone || `${selectedCountry.dialLength} digits`}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <Box
+                            onClick={() => setCountrySelectOpen(true)}
+                            sx={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 0.5,
+                              cursor: 'pointer',
+                              px: 1,
+                              borderRight: `2px solid ${BORDER_GRAY}`,
+                              fontWeight: 'bold',
+                              fontSize: '0.9rem',
+                              color: TEXT_GRAY,
+                              transition: 'all 0.2s ease',
+                              '&:hover': {
+                                color: WHATSAPP_GREEN,
+                              },
+                            }}
+                          >
+                            <span>{selectedCountry.flag}</span>
+                            <span>{selectedCountry.code}</span>
+                          </Box>
+                        </InputAdornment>
+                      )
+                    }}
+                  />
 
                   {/* Country Code Selection Modal */}
                   <Dialog
@@ -1199,6 +1264,13 @@ For support or questions:
                     onClose={() => setCountrySelectOpen(false)}
                     maxWidth="xs"
                     fullWidth
+                    PaperProps={{
+                      sx: {
+                        bgcolor: WHITE,
+                        color: INPUT_TEXT_COLOR,
+                        borderRadius: 3,
+                      }
+                    }}
                   >
                     <DialogTitle sx={{ color: WHATSAPP_TEAL, fontWeight: 700, textAlign: 'center' }}>
                       Select Country
@@ -1212,7 +1284,6 @@ For support or questions:
                               setSelectedCountry(country);
                               setCountrySelectOpen(false);
                               setForm({ ...form, phone: '' });
-                              setPhoneVerified(false);
                             }}
                             sx={{
                               display: 'flex',
@@ -1232,7 +1303,7 @@ For support or questions:
                           >
                             <Typography sx={{ fontSize: '1.5rem' }}>{country.flag}</Typography>
                             <Box sx={{ flex: 1 }}>
-                              <Typography sx={{ fontWeight: 'bold', color: WHATSAPP_TEAL }}>
+                              <Typography sx={{ fontWeight: 'bold', color: INPUT_TEXT_COLOR }}>
                                 {country.name}
                               </Typography>
                               <Typography sx={{ fontSize: '0.875rem', color: TEXT_GRAY }}>
@@ -1247,73 +1318,6 @@ For support or questions:
                       </Box>
                     </DialogContent>
                   </Dialog>
-
-                  {/* OTP Input */}
-                  {otpSent && !phoneVerified && (
-                    <Box sx={{ display: 'flex', gap: 1, flexDirection: isMobile ? 'column' : 'row' }}>
-                      <TextField
-                        fullWidth
-                        label="Enter 6-digit OTP"
-                        value={otp}
-                        onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                        inputProps={{ maxLength: 6, inputMode: 'numeric' }}
-                        sx={{
-                          backgroundColor: '#fff3e0',
-                          borderRadius: 2,
-                          '& .MuiOutlinedInput-root': {
-                            borderRadius: 2,
-                            height: { xs: 48, sm: 56 },
-                          },
-                        }}
-                        placeholder="000000"
-                      />
-                      <Button
-                        variant="contained"
-                        onClick={handleVerifyOtp}
-                        disabled={!otp || otp.length !== 6 || otpLoading}
-                        sx={{
-                          backgroundColor: WHATSAPP_GREEN,
-                          color: '#fff',
-                          borderRadius: 2,
-                          textTransform: 'none',
-                          fontWeight: 'bold',
-                          px: 3,
-                          height: { xs: 48, sm: 56 },
-                          minWidth: { xs: '100%', sm: 120 },
-                          '&:hover': { backgroundColor: WHATSAPP_DARK_GREEN },
-                          '&:disabled': { backgroundColor: '#cccccc', color: '#666666' }
-                        }}
-                      >
-                        {otpLoading ? 'Verifying...' : 'Verify OTP'}
-                      </Button>
-                    </Box>
-                  )}
-
-                  {/* OTP Timer */}
-                  {otpSent && !phoneVerified && otpTimeLeft > 0 && (
-                    <Typography variant="caption" sx={{ color: '#ff9800', fontWeight: 'bold', fontSize: '0.875rem' }}>
-                      OTP expires in {Math.floor(otpTimeLeft / 60)}:{(otpTimeLeft % 60).toString().padStart(2, '0')}
-                    </Typography>
-                  )}
-
-                  {/* Resend OTP */}
-                  {otpSent && !phoneVerified && otpTimeLeft === 0 && (
-                    <Button
-                      variant="text"
-                      onClick={handleSendOtp}
-                      disabled={otpLoading}
-                      sx={{
-                        color: WHATSAPP_GREEN,
-                        textTransform: 'none',
-                        fontWeight: 'bold',
-                        fontSize: '0.875rem',
-                        justifyContent: 'flex-start',
-                        p: 0,
-                      }}
-                    >
-                      Resend OTP
-                    </Button>
-                  )}
                 </Box>
 
                 {/* Step 2 Actions */}
@@ -1372,8 +1376,18 @@ For support or questions:
                   sx={{
                     backgroundColor: LIGHT_GRAY,
                     borderRadius: 2,
+                    '& .MuiInputBase-input': {
+                      color: INPUT_TEXT_COLOR,
+                    },
+                    '& .MuiInputLabel-root': {
+                      color: TEXT_GRAY,
+                      '&.Mui-focused': {
+                        color: WHATSAPP_GREEN,
+                      },
+                    },
                     '& .MuiOutlinedInput-root': {
                       borderRadius: 2,
+                      color: INPUT_TEXT_COLOR,
                       height: { xs: 48, sm: 56 },
                       '& fieldset': {
                         borderColor: 'transparent',
@@ -1407,8 +1421,18 @@ For support or questions:
                   sx={{
                     backgroundColor: LIGHT_GRAY,
                     borderRadius: 2,
+                    '& .MuiInputBase-input': {
+                      color: INPUT_TEXT_COLOR,
+                    },
+                    '& .MuiInputLabel-root': {
+                      color: TEXT_GRAY,
+                      '&.Mui-focused': {
+                        color: WHATSAPP_GREEN,
+                      },
+                    },
                     '& .MuiOutlinedInput-root': {
                       borderRadius: 2,
+                      color: INPUT_TEXT_COLOR,
                       height: { xs: 48, sm: 56 },
                       '& fieldset': {
                         borderColor: 'transparent',
@@ -1553,6 +1577,83 @@ For support or questions:
             )}
           </form>
 
+          {/* --- OR DIVIDER & GOOGLE SIGN-IN BUTTON --- */}
+          <Box sx={{ width: '100%', mt: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', my: 2 }}>
+              <Divider sx={{ flexGrow: 1, borderColor: BORDER_GRAY }} />
+              <Typography variant="body2" sx={{ px: 1.5, color: TEXT_GRAY, fontSize: '0.8rem', fontWeight: 500 }}>
+                OR
+              </Typography>
+              <Divider sx={{ flexGrow: 1, borderColor: BORDER_GRAY }} />
+            </Box>
+
+            <Box
+              sx={{
+                position: 'relative',
+                width: '100%',
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                minHeight: 48,
+              }}
+            >
+              <Button
+                fullWidth
+                variant="outlined"
+                onClick={handleGoogleSignInClick}
+                startIcon={
+                  <svg width="20" height="20" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+                  </svg>
+                }
+                sx={{
+                  height: 48,
+                  borderRadius: 3,
+                  textTransform: "none",
+                  fontWeight: 600,
+                  fontSize: "0.95rem",
+                  color: INPUT_TEXT_COLOR,
+                  borderColor: BORDER_GRAY,
+                  backgroundColor: LIGHT_GRAY,
+                  "&:hover": {
+                    backgroundColor: "#f8f9fa",
+                    borderColor: WHATSAPP_GREEN,
+                  },
+                  boxShadow: "0 2px 6px rgba(0,0,0,0.05)",
+                  transition: "all 0.3s ease",
+                }}
+              >
+                Sign in with Google
+              </Button>
+
+              {/* Overlaid / Native GIS Google button element */}
+              <Box
+                ref={googleBtnRef}
+                sx={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  height: '100%',
+                  opacity: 0.01,
+                  zIndex: 2,
+                  overflow: 'hidden',
+                  display: googleClientId ? 'block' : 'none',
+                  '& iframe': {
+                    width: '100% !important',
+                    height: '100% !important',
+                    transform: 'scale(1.2)',
+                    transformOrigin: 'top left',
+                    cursor: 'pointer',
+                  }
+                }}
+              />
+            </Box>
+          </Box>
+
           {/* Sign In Link */}
           <Box sx={{ textAlign: 'center', mt: { xs: 3, sm: 4 }, pb: { xs: 6, sm: 2 } }}>
             <Typography sx={{ fontSize: { xs: '0.875rem', sm: '1rem' }, color: TEXT_GRAY }}>
@@ -1587,6 +1688,8 @@ For support or questions:
           sx: {
             borderRadius: 3,
             mx: { xs: 2, sm: 'auto' },
+            bgcolor: WHITE,
+            color: INPUT_TEXT_COLOR,
           }
         }}
       >
@@ -1654,7 +1757,8 @@ For support or questions:
             bottom: { xs: 16, sm: 32 },
             left: "50%",
             transform: "translateX(-50%)",
-            bgcolor: "#fff",
+            bgcolor: WHITE,
+            color: INPUT_TEXT_COLOR,
             borderRadius: 3,
             minWidth: { xs: 280, sm: 320 },
             maxWidth: '90vw',
@@ -1704,6 +1808,7 @@ For support or questions:
           sx: {
             borderRadius: 3,
             bgcolor: WHITE,
+            color: INPUT_TEXT_COLOR,
             maxHeight: '90vh',
             display: 'flex',
             flexDirection: 'column',
@@ -1821,6 +1926,163 @@ For support or questions:
             onClick={handleAgreeTerms}
           >
             I Agree
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Google Sign In Settings / Credential Input Dialog */}
+      <Dialog
+        open={googleModalOpen}
+        onClose={() => setGoogleModalOpen(false)}
+        maxWidth="xs"
+        fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: 3,
+            p: 1,
+            bgcolor: WHITE,
+            color: INPUT_TEXT_COLOR,
+          }
+        }}
+      >
+        <DialogTitle sx={{ color: WHATSAPP_TEAL, fontWeight: 700, textAlign: 'center' }}>
+          Google Sign-In Configuration
+        </DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ color: TEXT_GRAY, mb: 2, textAlign: 'center' }}>
+            {googleClientId 
+              ? "Paste a Google ID Token or enter a new Google Client ID below:"
+              : "Enter your Google OAuth Client ID (.apps.googleusercontent.com) or Google ID Token to enable Google Sign-In:"}
+          </Typography>
+          <TextField
+            fullWidth
+            multiline
+            rows={3}
+            label={googleClientId ? "Google ID Token / Client ID" : "Google Client ID or ID Token"}
+            placeholder={googleClientId ? "Paste Google ID Token..." : "your-client-id.apps.googleusercontent.com"}
+            value={googleTokenInput}
+            onChange={(e) => setGoogleTokenInput(e.target.value)}
+            sx={{
+              backgroundColor: LIGHT_GRAY,
+              borderRadius: 2,
+              '& .MuiOutlinedInput-root': {
+                borderRadius: 2,
+              }
+            }}
+          />
+        </DialogContent>
+        <DialogActions sx={{ justifyContent: 'center', pb: 2, gap: 1 }}>
+          <Button
+            onClick={() => setGoogleModalOpen(false)}
+            sx={{ color: TEXT_GRAY, fontWeight: 600, textTransform: 'none' }}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={handleManualGoogleSubmit}
+            sx={{
+              backgroundColor: WHATSAPP_GREEN,
+              color: '#fff',
+              fontWeight: 600,
+              textTransform: 'none',
+              borderRadius: 2,
+              '&:hover': { backgroundColor: WHATSAPP_DARK_GREEN }
+            }}
+          >
+            Submit
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Google Sign-In Phone Number Prompt Dialog */}
+      <Dialog
+        open={phoneModalOpen}
+        TransitionComponent={Transition}
+        keepMounted
+        onClose={() => {
+          setPhoneModalOpen(false);
+          showPopup(true, "Signed in successfully!");
+          setTimeout(() => navigate("/chat"), 1000);
+        }}
+        PaperProps={{
+          sx: {
+            borderRadius: 3,
+            minWidth: 340,
+            px: 3,
+            py: 2,
+            bgcolor: WHITE,
+            color: INPUT_TEXT_COLOR,
+          },
+        }}
+      >
+        <DialogTitle sx={{ fontFamily: "Pacifico, cursive", fontWeight: "bold", textAlign: "center", color: WHATSAPP_TEAL }}>
+          Enter Mobile Number
+        </DialogTitle>
+        <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
+          <Typography variant="body2" sx={{ color: TEXT_GRAY }}>
+            Please enter your mobile number to complete your registration:
+          </Typography>
+          <TextField
+            label="Mobile Number"
+            placeholder="e.g. +1 234 567 8900"
+            type="tel"
+            value={googlePhoneInput}
+            onChange={e => {
+              setGooglePhoneInput(e.target.value);
+              setPhoneError("");
+            }}
+            fullWidth
+            autoFocus
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <LocalPhoneIcon sx={{ color: WHATSAPP_GREEN }} />
+                </InputAdornment>
+              ),
+            }}
+            sx={{
+              backgroundColor: LIGHT_GRAY,
+              borderRadius: 1,
+              '& .MuiInputBase-input': {
+                color: INPUT_TEXT_COLOR,
+                fontSize: '0.95rem'
+              },
+              '& .MuiInputLabel-root': {
+                color: TEXT_GRAY,
+              },
+              '& .MuiOutlinedInput-root': {
+                borderRadius: 2,
+                color: INPUT_TEXT_COLOR,
+              }
+            }}
+          />
+          {phoneError && (
+            <Typography variant="caption" sx={{ color: "#ef1c1c", fontWeight: "bold" }}>
+              {phoneError}
+            </Typography>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button
+            variant="outlined"
+            sx={{ borderRadius: 5, textTransform: 'none', color: TEXT_GRAY, borderColor: BORDER_GRAY }}
+            onClick={() => {
+              setPhoneModalOpen(false);
+              showPopup(true, "Signed in successfully!");
+              setTimeout(() => navigate("/chat"), 1000);
+            }}
+            disabled={phoneSaving}
+          >
+            Skip for now
+          </Button>
+          <Button
+            variant="contained"
+            sx={{ bgcolor: WHATSAPP_GREEN, "&:hover": { bgcolor: WHATSAPP_DARK_GREEN }, borderRadius: 5, textTransform: 'none' }}
+            onClick={handleSaveGooglePhone}
+            disabled={phoneSaving}
+          >
+            {phoneSaving ? "Saving..." : "Save & Continue"}
           </Button>
         </DialogActions>
       </Dialog>

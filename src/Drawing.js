@@ -4,7 +4,9 @@ import {
 } from '@mui/material';
 import {
   Close as CloseIcon,
-  Delete as DeleteIcon
+  Delete as DeleteIcon,
+  ChevronLeft as ChevronLeftIcon,
+  ChevronRight as ChevronRightIcon
 } from '@mui/icons-material';
 import BrushIcon from '@mui/icons-material/Brush';
 import { generateUniqueId } from './utils/uniqueIdGenerator';
@@ -37,6 +39,18 @@ const Drawing = ({ open, onClose, user, selectedUser, socket, setMessages }) => 
   const doodleContainerRef = useRef(null);
   const doodleSavedRef = useRef(null);
   const lastPointRef = useRef(null);
+  const colorsContainerRef = useRef(null);
+
+  const handleColorsScroll = (direction) => {
+    if (colorsContainerRef.current) {
+      const nudgeAmount = 80;
+      const newScrollLeft = colorsContainerRef.current.scrollLeft + (direction === 'left' ? -nudgeAmount : nudgeAmount);
+      colorsContainerRef.current.scrollTo({
+        left: newScrollLeft,
+        behavior: 'smooth'
+      });
+    }
+  };
 
   const [doodleTool, setDoodleTool] = useState('pen'); // 'pen' | 'eraser'
   const [doodleColor, setDoodleColor] = useState('#ff2d55');
@@ -225,6 +239,10 @@ const Drawing = ({ open, onClose, user, selectedUser, socket, setMessages }) => 
       onClose();
       return;
     }
+    // Prevent sending if nothing has been drawn
+    if (doodleHistory.length === 0) {
+      return;
+    }
 
     const dataUrl = canvas.toDataURL('image/png');
     const msgId = generateUniqueId();
@@ -271,23 +289,34 @@ const Drawing = ({ open, onClose, user, selectedUser, socket, setMessages }) => 
       open={open}
       onClose={onClose}
       fullWidth
-      maxWidth="sm"
-      TransitionComponent={Slide}
-      TransitionProps={{ direction: "up" }}
+      maxWidth={isMobile ? "sm" : "xs"}
+      TransitionComponent={isMobile ? Slide : undefined}
+      TransitionProps={isMobile ? { direction: "up" } : undefined}
       PaperProps={{
-        sx: {
+        sx: isMobile ? {
           position: 'fixed',
           bottom: 0,
           left: 0,
           right: 0,
           m: 0,
-          borderRadius: '16px 16px 0 0',
+          borderRadius: '20px 20px 0 0',
           width: '100%',
           height: { xs: '85vh', sm: '80vh', md: '75vh' },
           overflow: 'hidden',
           bgcolor: 'var(--surface-color, background.paper)',
           display: 'flex',
-          flexDirection: 'column'
+          flexDirection: 'column',
+          paddingBottom: 'env(safe-area-inset-bottom)'
+        } : {
+          borderRadius: '24px',
+          width: '520px',
+          height: '680px',
+          maxHeight: '90vh',
+          overflow: 'hidden',
+          bgcolor: 'var(--surface-color, background.paper)',
+          display: 'flex',
+          flexDirection: 'column',
+          boxShadow: '0 12px 40px rgba(0,0,0,0.15)'
         }
       }}
       BackdropProps={{ sx: { backgroundColor: 'rgba(0,0,0,0.35)' } }}
@@ -304,9 +333,9 @@ const Drawing = ({ open, onClose, user, selectedUser, socket, setMessages }) => 
       >
         {/* Header - Gradient & layout style matching Yourmood */}
         <Box sx={{
-          px: 2,
-          pt: 1,
-          pb: 1,
+          px: 3,
+          pt: isMobile ? 1 : 2,
+          pb: isMobile ? 1 : 2,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -316,13 +345,15 @@ const Drawing = ({ open, onClose, user, selectedUser, socket, setMessages }) => 
           flexShrink: 0
         }}>
           {/* Top pull indicator pill bar */}
-          <Box sx={{
-            width: 42,
-            height: 6,
-            borderRadius: 3,
-            bgcolor: 'rgba(255,255,255,0.6)',
-            mb: 1
-          }} />
+          {isMobile && (
+            <Box sx={{
+              width: 42,
+              height: 6,
+              borderRadius: 3,
+              bgcolor: 'rgba(255,255,255,0.6)',
+              mb: 1
+            }} />
+          )}
           <Box sx={{
             width: '100%',
             display: 'flex',
@@ -335,6 +366,7 @@ const Drawing = ({ open, onClose, user, selectedUser, socket, setMessages }) => 
             <Typography sx={{ fontWeight: 700, color: '#fff', fontSize: isMobile ? 16 : 18 }}>Drawing</Typography>
             <Button
               onClick={sendDoodle}
+              disabled={doodleHistory.length === 0}
               size={isMobile ? 'small' : 'medium'}
               sx={{
                 color: '#fff',
@@ -344,6 +376,9 @@ const Drawing = ({ open, onClose, user, selectedUser, socket, setMessages }) => 
                 px: isMobile ? 1 : 2,
                 '&:hover': {
                   bgcolor: 'rgba(255,255,255,0.1)'
+                },
+                '&.Mui-disabled': {
+                  color: 'rgba(255,255,255,0.4)'
                 }
               }}
             >
@@ -476,57 +511,113 @@ const Drawing = ({ open, onClose, user, selectedUser, socket, setMessages }) => 
           <Box sx={{
             display: 'flex',
             alignItems: 'center',
-            gap: 0.5,
-            overflowX: 'auto',
-            px: isMobile ? 1.5 : 1,
-            py: isMobile ? 0.75 : 0.5,
+            position: 'relative',
             flex: isMobile ? 'none' : 1,
             borderBottom: isMobile ? '1px solid rgba(0,0,0,0.04)' : 'none',
-            '&::-webkit-scrollbar': { height: 0, display: 'none' },
-            msOverflowStyle: 'none',
-            scrollbarWidth: 'none',
-            justifyContent: isMobile ? 'center' : 'flex-start'
+            overflow: 'hidden'
           }}>
-            {['#000000', '#ffffff', '#ff4d4d', '#ffd500', '#4dff4d', '#4d79ff', '#b366ff', '#ff66b3'].map((c) => (
-              <Box
-                key={c}
-                onClick={() => setDoodleColor(c)}
+            {/* Left Scroll Arrow (Desktop only) */}
+            {!isMobile && (
+              <IconButton
+                onClick={() => handleColorsScroll('left')}
+                size="small"
                 sx={{
-                  minWidth: isMobile ? 26 : 28,
-                  minHeight: isMobile ? 26 : 28,
-                  width: isMobile ? 26 : 28,
-                  height: isMobile ? 26 : 28,
-                  borderRadius: '50%',
-                  bgcolor: c,
-                  border: doodleColor === c
-                    ? '2.5px solid var(--primary-color, #0095f6)'
-                    : c === '#ffffff'
-                      ? '1.5px solid #ddd'
-                      : '2px solid transparent',
+                  position: 'absolute',
+                  left: 2,
+                  zIndex: 2,
+                  bgcolor: 'rgba(255,255,255,0.9)',
+                  border: '1px solid rgba(0,0,0,0.08)',
+                  boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+                  '&:hover': { bgcolor: '#f5f5f5' },
+                  width: 24,
+                  height: 24,
+                  p: 0
+                }}
+              >
+                <ChevronLeftIcon sx={{ fontSize: 16 }} />
+              </IconButton>
+            )}
+
+            <Box
+              ref={colorsContainerRef}
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.5,
+                overflowX: 'auto',
+                px: isMobile ? 1.5 : 4,
+                py: isMobile ? 0.75 : 0.5,
+                flex: 1,
+                '&::-webkit-scrollbar': { height: 0, display: 'none' },
+                msOverflowStyle: 'none',
+                scrollbarWidth: 'none',
+                justifyContent: isMobile ? 'center' : 'flex-start',
+                scrollBehavior: 'smooth'
+              }}
+            >
+              {['#000000', '#ffffff', '#ff4d4d', '#ffd500', '#4dff4d', '#4d79ff', '#b366ff', '#ff66b3', '#ff9f43', '#00d2d3', '#0a3d62', '#ff9ff3', '#10ac84', '#5f27cd', '#8d6e63', '#00cbff', '#ff6b6b', '#808000'].map((c) => (
+                <Box
+                  key={c}
+                  onClick={() => setDoodleColor(c)}
+                  sx={{
+                    minWidth: isMobile ? 26 : 28,
+                    minHeight: isMobile ? 26 : 28,
+                    width: isMobile ? 26 : 28,
+                    height: isMobile ? 26 : 28,
+                    borderRadius: '50%',
+                    bgcolor: c,
+                    border: doodleColor === c
+                      ? '2.5px solid var(--primary-color, #0095f6)'
+                      : c === '#ffffff'
+                        ? '1.5px solid #ddd'
+                        : '2px solid transparent',
+                    cursor: 'pointer',
+                    flex: '0 0 auto',
+                    boxShadow: doodleColor === c ? '0 0 0 2px rgba(0,149,246,0.2)' : '0 1px 2px rgba(0,0,0,0.06)',
+                    transition: 'border 0.15s, box-shadow 0.15s'
+                  }}
+                />
+              ))}
+
+              {/* Native color picker */}
+              <input
+                type="color"
+                value={doodleColor}
+                onChange={(e) => setDoodleColor(e.target.value)}
+                style={{
+                  width: isMobile ? 22 : 24,
+                  height: isMobile ? 22 : 24,
+                  border: 'none',
+                  padding: 0,
+                  background: 'transparent',
                   cursor: 'pointer',
-                  flex: '0 0 auto',
-                  boxShadow: doodleColor === c ? '0 0 0 2px rgba(0,149,246,0.2)' : '0 1px 2px rgba(0,0,0,0.06)',
-                  transition: 'border 0.15s, box-shadow 0.15s'
+                  borderRadius: '50%',
+                  flexShrink: 0
                 }}
               />
-            ))}
+            </Box>
 
-            {/* Native color picker */}
-            <input
-              type="color"
-              value={doodleColor}
-              onChange={(e) => setDoodleColor(e.target.value)}
-              style={{
-                width: isMobile ? 22 : 24,
-                height: isMobile ? 22 : 24,
-                border: 'none',
-                padding: 0,
-                background: 'transparent',
-                cursor: 'pointer',
-                borderRadius: '50%',
-                flexShrink: 0
-              }}
-            />
+            {/* Right Scroll Arrow (Desktop only) */}
+            {!isMobile && (
+              <IconButton
+                onClick={() => handleColorsScroll('right')}
+                size="small"
+                sx={{
+                  position: 'absolute',
+                  right: 2,
+                  zIndex: 2,
+                  bgcolor: 'rgba(255,255,255,0.9)',
+                  border: '1px solid rgba(0,0,0,0.08)',
+                  boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+                  '&:hover': { bgcolor: '#f5f5f5' },
+                  width: 24,
+                  height: 24,
+                  p: 0
+                }}
+              >
+                <ChevronRightIcon sx={{ fontSize: 16 }} />
+              </IconButton>
+            )}
           </Box>
 
           {/* Row 2 (mobile) / continued inline (desktop): Tools + action buttons */}

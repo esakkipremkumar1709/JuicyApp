@@ -1,22 +1,10 @@
+import './polyfill';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
 
-// Polyfill for process and global objects (required by socket.io and simple-peer)
-if (typeof window !== 'undefined') {
-  if (!window.process) {
-    window.process = {
-      env: {
-        NODE_ENV: 'development'
-      }
-    };
-  }
-  if (!window.global) {
-    window.global = window;
-  }
-}
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(

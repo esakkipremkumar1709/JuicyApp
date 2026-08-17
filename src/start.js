@@ -74,76 +74,72 @@ const StartPage = () => {
       return;
     }
 
-    // Trigger entrance animation
-    const timer = setTimeout(() => setIsLoaded(true), 100);
+    const checkStartupSession = async () => {
+      let token = localStorage.getItem('token');
+      let userId = localStorage.getItem('userId');
 
-    let targetRoute = '/signin';
-    let isChecking = true;
-
-    const token = localStorage.getItem('token');
-    const userId = localStorage.getItem('userId');
-
-    if (token && userId) {
-      fetch(`${API_BASE_URL}/api/verify-token`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      })
-      .then(res => {
-        if (!res.ok) throw new Error('Token verification failed');
-        return res.json();
-      })
-      .then(data => {
-        if (data.valid) {
-          targetRoute = '/chat';
-        } else {
-          localStorage.removeItem('userId');
-          localStorage.removeItem('token');
-        }
-      })
-      .catch(err => {
-        console.warn('Startup token check failed/offline:', err);
-        // If it's a network error (offline), allow redirecting for cached experience
-        targetRoute = '/chat';
-      })
-      .finally(() => {
-        isChecking = false;
-      });
-    } else {
-      isChecking = false;
-      localStorage.removeItem('userId');
-      localStorage.removeItem('token');
-    }
-
-    // Auto-navigate after 3.5 seconds (splash screen duration)
-    const navigateTimer = setTimeout(() => {
-      const proceed = () => {
-        navigate(targetRoute);
-      };
-
-      if (isChecking) {
-        // Wait for check to complete, check every 100ms
-        const checkInterval = setInterval(() => {
-          if (!isChecking) {
-            clearInterval(checkInterval);
-            proceed();
+      // Native fallback if localStorage was cleared by WebView
+      if ((!token || !userId) && typeof window !== 'undefined' && window.Capacitor) {
+        const { AudioRoute } = window.Capacitor.Plugins || {};
+        if (AudioRoute && typeof AudioRoute.getSession === 'function') {
+          try {
+            const sess = await AudioRoute.getSession();
+            if (sess && sess.token && sess.userId) {
+              userId = sess.userId;
+              token = sess.token;
+              localStorage.setItem('userId', sess.userId);
+              localStorage.setItem('token', sess.token);
+              if (sess.username) localStorage.setItem('username', sess.username);
+              if (sess.profileImage) localStorage.setItem('profileImage', sess.profileImage);
+            }
+          } catch (err) {
+            console.warn('Native getSession error on startup:', err);
           }
-        }, 100);
-
-        // Fallback to avoid getting stuck if request hangs
-        setTimeout(() => {
-          clearInterval(checkInterval);
-          proceed();
-        }, 1500);
-      } else {
-        proceed();
+        }
       }
-    }, 3500);
 
-    return () => {
-      clearTimeout(timer);
-      clearTimeout(navigateTimer);
+      if (token && userId) {
+        console.log('⚡ StartPage: Active session found, navigating to /chat immediately (WhatsApp style)');
+        // Direct WhatsApp-style instant navigation to chat
+        navigate('/chat', { replace: true });
+
+        // Background silent token verification
+        fetch(`${API_BASE_URL}/api/verify-token`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+        .then(res => res.ok ? res.json() : { valid: false })
+        .then(data => {
+          if (data && data.valid === false) {
+            localStorage.removeItem('userId');
+            localStorage.removeItem('token');
+            if (typeof window !== 'undefined' && window.Capacitor) {
+              const { AudioRoute } = window.Capacitor.Plugins || {};
+              if (AudioRoute && typeof AudioRoute.clearSession === 'function') {
+                AudioRoute.clearSession().catch(() => {});
+              }
+            }
+            navigate('/signin', { replace: true });
+          }
+        })
+        .catch(err => {
+          console.warn('Background token verification offline:', err);
+        });
+        return;
+      }
+
+      // No active session: show entrance animation and navigate to signin
+      const timer = setTimeout(() => setIsLoaded(true), 100);
+      const navigateTimer = setTimeout(() => {
+        navigate('/signin', { replace: true });
+      }, 1500);
+
+      return () => {
+        clearTimeout(timer);
+        clearTimeout(navigateTimer);
+      };
     };
+
+    checkStartupSession();
   }, [navigate]);
 
   const isGradient = activeTheme.colors.primary.startsWith('linear-gradient');

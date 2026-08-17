@@ -113,7 +113,7 @@ useEffect(() => {
         // Save token to backend
         try {
           const response = await fetch(
-            `https://juicy-6e2y.onrender.com/api/user/${user._id}/fcm-token`,
+            `https://juicyapp.in/api/user/${user._id}/fcm-token`,
             {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },

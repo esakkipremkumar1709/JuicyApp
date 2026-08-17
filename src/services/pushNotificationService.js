@@ -27,7 +27,7 @@ const NOTIFICATION_CONFIG = {
       icon: 'ic_notification',
       color: '#FF6B35',
       importance: 5,
-      sound: 'default',
+      sound: 'receiver.mp3',
       vibration: true,
       lights: true,
     },
@@ -47,6 +47,12 @@ const NOTIFICATION_CONFIG = {
 
 // Store the FCM token in memory so it can be retrieved anytime
 let _cachedFCMToken = null;
+
+export const setCachedFCMToken = (token) => {
+  if (token) {
+    _cachedFCMToken = token;
+  }
+};
 
 // Initialize push notifications
 export const initPushNotifications = async (onNotificationReceived) => {
@@ -113,16 +119,31 @@ export const getFCMToken = async () => {
 
     // Wait for the registration event to fire with the token
     return new Promise((resolve) => {
+      let listenerHandler = null;
       const timeout = setTimeout(() => {
-        console.warn('⚠️ FCM token registration timed out after 10s');
-        resolve(null);
+        if (_cachedFCMToken) {
+          resolve(_cachedFCMToken);
+        } else {
+          console.warn('⚠️ FCM token registration timed out after 10s');
+          resolve(null);
+        }
       }, 10000);
 
       PushNotifications.addListener('registration', (token) => {
         clearTimeout(timeout);
-        _cachedFCMToken = token.value;
-        console.log('📱 FCM Token received via registration event');
-        resolve(token.value);
+        if (token && token.value) {
+          _cachedFCMToken = token.value;
+          console.log('📱 FCM Token received via registration event');
+          resolve(token.value);
+        }
+      }).then(handler => {
+        listenerHandler = handler;
+        if (_cachedFCMToken) {
+          clearTimeout(timeout);
+          resolve(_cachedFCMToken);
+        }
+      }).catch(err => {
+        console.warn('Error setting registration listener:', err);
       });
     });
   } catch (err) {
@@ -163,18 +184,10 @@ export const setupNotificationListeners = (handleNotification, handleNotificatio
       'pushNotificationReceived',
       async (notification) => {
         console.log('🔔 Foreground notification received:', notification);
-
-        // Handle the notification (show badge, navigate, etc.)
+        // NOTE: MyFirebaseMessagingService handles displaying system notifications for
+        // background/terminated state. In foreground, we just update in-app UI state.
+        // Do NOT show a duplicate system notification here — the native service handles that.
         handleNotification(notification);
-
-        // You can show a local notification even in foreground
-        PushNotifications.createChannel({
-          id: 'default',
-          name: 'Default',
-          importance: 5, // High importance = shows on top
-          sound: 'default',
-          vibration: true,
-        });
       }
     );
 
@@ -298,7 +311,7 @@ export const updateNotificationIcon = (newColor, newIconName) => {
 
     if (newColor) NOTIFICATION_CONFIG.color = newColor;
     if (newIconName) NOTIFICATION_CONFIG.smallIcon = newIconName;
-    
+
     // Recreate channels with new settings
     createNotificationChannels();
     console.log('✅ Notification icon/color updated');

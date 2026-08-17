@@ -12,6 +12,7 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers) => {
   const callerAudioRef = useRef(null);
   const receiverAudioRef = useRef(null);
   const peerRef = useRef(null);
+  const pendingCandidatesRef = useRef([]);
 
   const [callAccepted, setCallAccepted] = useState(false);
   const [callEnded, setCallEnded] = useState(false);
@@ -162,37 +163,60 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers) => {
   }, []);
 
   /**
+   * Get or create a global HTML5 audio element for playing remote audio
+   */
+  const getOrCreateRemoteAudio = useCallback(() => {
+    if (!remoteAudioRef.current && typeof document !== 'undefined') {
+      let el = document.getElementById('juicy-remote-audio-element');
+      if (!el) {
+        el = document.createElement('audio');
+        el.id = 'juicy-remote-audio-element';
+        el.autoplay = true;
+        el.playsInline = true;
+        el.style.display = 'none';
+        document.body.appendChild(el);
+      }
+      remoteAudioRef.current = el;
+    }
+    return remoteAudioRef.current;
+  }, []);
+
+  /**
    * ✅ ENHANCED: Play remote stream directly through HTML5 audio element
    */
-  const playRemoteAudio = useCallback(async (remoteStream) => {
-    if (!remoteStream) {
+  const playRemoteAudio = useCallback(async (remoteStreamToPlay) => {
+    const targetStream = remoteStreamToPlay || remoteStream;
+    if (!targetStream) {
       console.warn('⚠️ No remote stream to play');
       return;
     }
 
     try {
       // Verify stream has audio tracks
-      const audioTracks = remoteStream.getAudioTracks();
+      const audioTracks = targetStream.getAudioTracks();
       if (audioTracks.length === 0) {
         console.warn('⚠️ Remote stream has no audio tracks');
         return;
       }
 
-      // CRITICAL: Enable ALL audio tracks explicitly (long-distance fix)
+      // CRITICAL: Enable ALL audio tracks explicitly
       audioTracks.forEach((track, idx) => {
         track.enabled = true;
         console.log(`✅ Audio track ${idx} enabled (id: ${track.id}, state: ${track.readyState})`);
       });
 
-      // Play through HTML audio element directly (ensures native volume key mapping and earpiece routing)
-      if (remoteAudioRef.current) {
+      // Play through HTML audio element directly
+      const audioEl = getOrCreateRemoteAudio();
+      if (audioEl) {
         console.log('🔊 Playing remote audio stream via HTML element');
-        remoteAudioRef.current.srcObject = remoteStream;
-        remoteAudioRef.current.muted = remoteAudioMuted;
-        remoteAudioRef.current.volume = 1.0;
-        remoteAudioRef.current.autoplay = true;
+        if (audioEl.srcObject !== targetStream) {
+          audioEl.srcObject = targetStream;
+        }
+        audioEl.muted = remoteAudioMuted;
+        audioEl.volume = 1.0;
+        audioEl.autoplay = true;
 
-        const playPromise = remoteAudioRef.current.play();
+        const playPromise = audioEl.play();
         if (playPromise !== undefined) {
           playPromise
             .then(() => console.log('✅ Remote audio playing successfully'))
@@ -202,7 +226,144 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers) => {
     } catch (err) {
       console.error('❌ Error playing remote audio:', err);
     }
-  }, [remoteAudioMuted]);
+  }, [remoteStream, remoteAudioMuted, getOrCreateRemoteAudio]);
+
+  /**
+   * Handle incoming trickle ICE candidates from remote peer
+   */
+  const handleIceCandidate = useCallback(({ from, candidate }) => {
+    if (!candidate) return;
+    console.log('📡 Received trickle ICE candidate from:', from);
+
+    // Format signal to ensure RTCIceCandidateInit object is passed to simple-peer
+    let signalData = candidate;
+    if (typeof candidate === 'string') {
+      try {
+        signalData = JSON.parse(candidate);
+      } catch (e) {
+        signalData = { type: 'candidate', candidate: { candidate: candidate } };
+      }
+    }
+
+    if (signalData && typeof signalData.candidate === 'string') {
+      // unwrapped object like { candidate: "candidate:...", sdpMid: "0", sdpMLineIndex: 0 }
+      signalData = { type: 'candidate', candidate: signalData };
+    } else if (signalData && !signalData.type && signalData.candidate && typeof signalData.candidate === 'object') {
+      signalData = { type: 'candidate', candidate: signalData.candidate };
+    }
+
+    if (peerRef.current && !peerRef.current.destroyed) {
+      try {
+        peerRef.current.signal(signalData);
+        console.log('✅ Applied trickle ICE candidate directly');
+      } catch (err) {
+        console.warn('⚠️ Error signaling trickle ICE candidate:', err.message);
+      }
+    } else {
+      console.log('⏳ Peer connection not ready yet - queuing trickle candidate');
+      pendingCandidatesRef.current.push(signalData);
+    }
+  }, []);
+
+  /**
+   * Process any buffered trickle ICE candidates queued prior to peer initialization
+   */
+  const processPendingCandidates = useCallback(() => {
+    if (peerRef.current && !peerRef.current.destroyed && pendingCandidatesRef.current.length > 0) {
+      console.log(`🧹 Processing ${pendingCandidatesRef.current.length} queued ICE candidate(s)`);
+      while (pendingCandidatesRef.current.length > 0) {
+        const cand = pendingCandidatesRef.current.shift();
+        try {
+          peerRef.current.signal(cand);
+          console.log('✅ Applied queued trickle ICE candidate');
+        } catch (err) {
+          console.warn('⚠️ Error applying queued candidate:', err.message);
+        }
+      }
+    }
+  }, []);
+
+  /**
+   * Deterministically attach stream, start audio playback, and enforce Android audio routing
+   */
+  const ensureAudioPlayingAndRouted = useCallback((remoteStreamToAttach, wantVideo) => {
+    if (!remoteStreamToAttach) return;
+    console.log(`🎙️ ensureAudioPlayingAndRouted triggered (wantVideo=${wantVideo})`);
+    setRemoteStream(remoteStreamToAttach);
+
+    // 1. Explicitly enable all audio & video tracks
+    remoteStreamToAttach.getAudioTracks().forEach((track, idx) => {
+      track.enabled = true;
+      console.log(`   ✅ Audio track ${idx} enabled: ${track.id} (${track.readyState})`);
+    });
+
+    remoteStreamToAttach.getVideoTracks().forEach((track, idx) => {
+      track.enabled = true;
+      console.log(`   ✅ Video track ${idx} enabled: ${track.id} (${track.readyState})`);
+    });
+
+    // 2. Initialize/resume audio context
+    initAudioContext();
+
+    const mode = wantVideo ? 'speaker' : 'earpiece';
+
+    // 3. Play audio stream via HTML5 audio element
+    playRemoteAudio(remoteStreamToAttach);
+
+    // 4. Attach stream to userVideo element if ready
+    if (wantVideo && userVideo.current) {
+      try {
+        userVideo.current.srcObject = remoteStreamToAttach;
+        userVideo.current.autoplay = true;
+        userVideo.current.playsinline = true;
+        userVideo.current.muted = false;
+        userVideo.current.volume = 1.0;
+        userVideo.current.controls = false;
+        const p = userVideo.current.play();
+        if (p !== undefined) {
+          p.then(() => console.log('✅ Remote video/audio playback started')).catch(e => console.warn('⚠️ Remote video autoplay failed:', e));
+        }
+      } catch (e) {
+        console.error('❌ Error attaching video stream:', e);
+      }
+    }
+
+    // 5. Trigger audio routing
+    applyAudioRouting(mode, wantVideo ? 'video' : 'audio');
+    setTimeout(() => applyAudioRouting(mode, wantVideo ? 'video' : 'audio'), 300);
+    setTimeout(() => applyAudioRouting(mode, wantVideo ? 'video' : 'audio'), 800);
+    setTimeout(() => applyAudioRouting(mode, wantVideo ? 'video' : 'audio'), 1200);
+  }, [initAudioContext, playRemoteAudio, applyAudioRouting]);
+
+  // 🎙️ Reactive remote stream attachment & playback lifecycle effect
+  useEffect(() => {
+    if (remoteStream) {
+      console.log('🎙️ [Effect] Remote stream active - ensuring track states and playback');
+
+      // 1. Enable tracks
+      remoteStream.getAudioTracks().forEach(t => { t.enabled = true; });
+      remoteStream.getVideoTracks().forEach(t => { t.enabled = true; });
+
+      // 2. Play audio via hidden audio element
+      const audioEl = getOrCreateRemoteAudio();
+      if (audioEl) {
+        if (audioEl.srcObject !== remoteStream) {
+          audioEl.srcObject = remoteStream;
+        }
+        audioEl.muted = remoteAudioMuted;
+        audioEl.volume = 1.0;
+        audioEl.play().catch(e => console.warn('⚠️ Audio element play failed in effect:', e));
+      }
+
+      // 3. Attach userVideo element if mounted
+      if (callType === 'video' && userVideo.current) {
+        if (userVideo.current.srcObject !== remoteStream) {
+          userVideo.current.srcObject = remoteStream;
+        }
+        userVideo.current.play().catch(e => console.warn('⚠️ Video element play failed in effect:', e));
+      }
+    }
+  }, [remoteStream, callType, remoteAudioMuted, getOrCreateRemoteAudio]);
 
   /**
    * Initiate a call (audio or video)
@@ -245,10 +406,12 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers) => {
                 sampleRate: { ideal: 48000, min: 16000 },
               },
               video: type === 'video' ? {
-                width: { ideal: 640, max: 1280 },
-                height: { ideal: 480, max: 720 },
+                width: { ideal: 1280, min: 640, max: 1920 },
+                height: { ideal: 720, min: 480, max: 1080 },
                 facingMode: cameraFacing,
-                frameRate: { ideal: 30, max: 60 } // Android optimized
+                frameRate: { ideal: 30, min: 15, max: 60 },
+                // ✅ HD quality hints — reduces blur
+                resizeMode: 'none', // prevent camera from downscaling internally
               } : false,
             };
             console.log('🎤 Requesting media for', type, 'call with constraints:', constraints);
@@ -283,25 +446,42 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers) => {
           callerAudioRef.current.play().catch(err => console.warn('Ringtone play failed:', err));
         }
 
-        // Create peer connection as initiator
+        // Create peer connection as initiator with trickle: true
         const peer = new Peer({
           initiator: true,
-          trickle: false,
+          trickle: true,
           stream: currentStream,
-          config: { iceServers }
+          config: { iceServers },
         });
         peerRef.current = peer;
 
-        // Handle signal generation (send offer to peer)
+        // Handle signal generation (send offer or trickle candidate to peer)
         peer.on('signal', data => {
-          console.log('📤 Sending call signal to:', friendId, 'from:', String(user._id));
-          socket.emit('callUser', {
-            to: String(friendId), // ✅ CRITICAL: Ensure friendId is String
-            from: String(user._id), // ✅ CRITICAL: Ensure userId is String
-            callerName: user.username,
-            signal: data,
-            callType: type
-          });
+          if (data.type === 'offer') {
+            console.log('📤 Sending SDP offer signal to:', friendId, 'from:', String(user._id));
+            socket.emit('callUser', {
+              to: String(friendId),
+              from: String(user._id),
+              callerName: user.username,
+              signal: data,
+              callType: type
+            });
+          } else if (data.candidate) {
+            console.log('📤 Sending trickle ICE candidate to:', friendId);
+            socket.emit('iceCandidate', {
+              to: String(friendId),
+              candidate: data
+            });
+          } else {
+            console.log('📤 Sending call signal to:', friendId);
+            socket.emit('callUser', {
+              to: String(friendId),
+              from: String(user._id),
+              callerName: user.username,
+              signal: data,
+              callType: type
+            });
+          }
         });
 
         // Handle peer connection established
@@ -317,93 +497,10 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers) => {
         // Handle remote stream reception
         peer.on('stream', remoteStream => {
           console.log('🎙️ Received remote stream in initiateCall');
-          setRemoteStream(remoteStream); // ✅ Set remote stream state
-          console.log('   Video tracks:', remoteStream.getVideoTracks().length);
-          console.log('   Audio tracks:', remoteStream.getAudioTracks().length);
-
-          // CRITICAL: Ensure all remote audio tracks are enabled
-          remoteStream.getAudioTracks().forEach(track => {
-            console.log('   ✅ Enabling audio track:', track.label);
-            track.enabled = true;
-          });
-
-          // Initialize audio context early
-          initAudioContext();
-
-          if (type === 'video') {
-            // VIDEO CALL - Audio plays through <video> element (loudspeaker, mobile volume buttons = media volume)
-            console.log('📹 Video call: attaching remote video stream (speaker mode)');
-            if (userVideo.current) {
-              try {
-                console.log('Setting video stream to userVideo ref');
-                userVideo.current.srcObject = remoteStream;
-                userVideo.current.autoplay = true;
-                userVideo.current.playsinline = true;
-                userVideo.current.muted = false; // CRITICAL: unmuted so audio plays through speaker
-                userVideo.current.volume = 1.0;
-                userVideo.current.controls = false;
-
-                // Force play
-                const playPromise = userVideo.current.play();
-                if (playPromise !== undefined) {
-                  playPromise
-                    .then(() => console.log('✅ Video playback started (audio via speaker)'))
-                    .catch(err => console.warn('⚠️ Video autoplay failed:', err));
-                }
-              } catch (err) {
-                console.error('❌ Error attaching video stream:', err);
-              }
-            } else {
-              console.warn('⚠️ userVideo.current ref not available!');
-            }
-
-            // Also set to remoteAudioRef as backup (muted to avoid double audio)
-            if (remoteAudioRef.current) {
-              remoteAudioRef.current.srcObject = remoteStream;
-              remoteAudioRef.current.muted = true; // muted because video element handles audio
-            }
-
-            // Force speaker routing for video calls
-            applyAudioRouting('speaker', 'video');
-          } else {
-            // AUDIO CALL - Audio plays through <audio> element (earpiece default, mobile volume buttons = call volume)
-            console.log('📱 Audio call: routing to earpiece via HTML audio element');
-
-            // Primary: HTML audio element (ensures native volume key mapping)
-            playRemoteAudio(remoteStream);
-
-            // Set up HTML audio element for earpiece routing
-            if (remoteAudioRef.current) {
-              try {
-                console.log('Setting audio stream to remoteAudioRef (earpiece mode)');
-                remoteAudioRef.current.srcObject = remoteStream;
-                remoteAudioRef.current.muted = false;
-                remoteAudioRef.current.volume = 1.0;
-                remoteAudioRef.current.autoplay = true;
-                remoteAudioRef.current.controls = false;
-
-                // Delay to ensure element is ready
-                setTimeout(() => {
-                  if (remoteAudioRef.current) {
-                    const playPromise = remoteAudioRef.current.play();
-                    if (playPromise !== undefined) {
-                      playPromise
-                        .then(() => console.log('✅ Audio playback started via HTML element (earpiece)'))
-                        .catch(err => console.warn('⚠️ HTML audio playback failed:', err));
-                    }
-                  }
-                }, 150);
-              } catch (err) {
-                console.error('❌ Error attaching audio stream:', err);
-              }
-            }
-
-            // Force earpiece routing for audio calls
-            applyAudioRouting('earpiece', 'audio');
-          }
+          ensureAudioPlayingAndRouted(remoteStream, type === 'video');
         });
 
-        // Handle call acceptance (receive answer) - listen once to avoid duplicate handlers
+        // Handle call acceptance (receive answer)
         socket.once('callAccepted', signal => {
           console.log('✅ Call accepted!');
 
@@ -418,6 +515,7 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers) => {
           setCallStartTime(Date.now());
           setCallingTimeout(false);
           peer.signal(signal);
+          processPendingCandidates();
           setCalling(false);
           if (callerAudioRef.current) callerAudioRef.current.pause();
         });
@@ -582,10 +680,12 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers) => {
               sampleRate: { ideal: 48000, min: 16000 },
             },
             video: wantVideo ? {
-              width: { ideal: 640, max: 1280 },
-              height: { ideal: 480, max: 720 },
+              width: { ideal: 1280, min: 640, max: 1920 },
+              height: { ideal: 720, min: 480, max: 1080 },
               facingMode: cameraFacing,
-              frameRate: { ideal: 30, max: 60 }
+              frameRate: { ideal: 30, min: 15, max: 60 },
+              // ✅ HD quality hints — reduces blur
+              resizeMode: 'none',
             } : false,
           };
           console.log('📹 Requesting media with constraints:', constraints);
@@ -606,22 +706,36 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers) => {
 
       setStream(currentStream);
 
-      // Create peer connection as non-initiator
+      // Create peer connection as non-initiator with trickle: true
       const peer = new Peer({
         initiator: false,
-        trickle: false,
+        trickle: true,
         stream: currentStream,
-        config: { iceServers }
+        config: { iceServers },
       });
       peerRef.current = peer;
 
-      // Send answer signal back to caller
-      peer.on('signal', signal => {
-        console.log('📤 Sending answer signal to caller:', String(callerId));
-        socket.emit('answerCall', {
-          to: String(callerId), // ✅ CRITICAL: Ensure callerId is String
-          signal
-        });
+      // Send answer signal or trickle candidate back to caller
+      peer.on('signal', data => {
+        if (data.type === 'answer') {
+          console.log('📤 Sending answer SDP signal to caller:', String(callerId));
+          socket.emit('answerCall', {
+            to: String(callerId), // ✅ CRITICAL: Ensure callerId is String
+            signal: data
+          });
+        } else if (data.candidate) {
+          console.log('📤 Sending trickle ICE candidate to caller:', String(callerId));
+          socket.emit('iceCandidate', {
+            to: String(callerId),
+            candidate: data
+          });
+        } else {
+          console.log('📤 Sending answer signal to caller:', String(callerId));
+          socket.emit('answerCall', {
+            to: String(callerId),
+            signal: data
+          });
+        }
       });
 
       // Handle peer connection established
@@ -637,94 +751,12 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers) => {
       // Receive remote stream
       peer.on('stream', remoteStream => {
         console.log('🎙️ Received remote stream in answerCall');
-        setRemoteStream(remoteStream); // ✅ Set remote stream state
-        console.log('   Video tracks:', remoteStream.getVideoTracks().length);
-        console.log('   Audio tracks:', remoteStream.getAudioTracks().length);
-
-        // CRITICAL: Ensure all remote audio tracks are enabled
-        remoteStream.getAudioTracks().forEach(track => {
-          console.log('   ✅ Enabling audio track:', track.label);
-          track.enabled = true;
-        });
-
-        // Initialize audio context early
-        initAudioContext();
-
-        if (wantVideo) {
-          // VIDEO CALL - Audio plays through <video> element (loudspeaker, mobile volume buttons = media volume)
-          console.log('📹 Video call: attaching remote video stream (speaker mode)');
-          if (userVideo.current) {
-            try {
-              console.log('Setting video stream to userVideo ref');
-              userVideo.current.srcObject = remoteStream;
-              userVideo.current.autoplay = true;
-              userVideo.current.playsinline = true;
-              userVideo.current.muted = false; // CRITICAL: unmuted so audio plays through speaker
-              userVideo.current.volume = 1.0;
-              userVideo.current.controls = false;
-
-              // Force play
-              const playPromise = userVideo.current.play();
-              if (playPromise !== undefined) {
-                playPromise
-                  .then(() => console.log('✅ Video playback started (audio via speaker)'))
-                  .catch(err => console.warn('⚠️ Video autoplay failed:', err));
-              }
-            } catch (err) {
-              console.error('❌ Error attaching video stream:', err);
-            }
-          } else {
-            console.warn('⚠️ userVideo.current ref not available!');
-          }
-
-          // Also set to remoteAudioRef as backup (muted to avoid double audio)
-          if (remoteAudioRef.current) {
-            remoteAudioRef.current.srcObject = remoteStream;
-            remoteAudioRef.current.muted = true; // muted because video element handles audio
-          }
-
-          // Force speaker routing for video calls
-          applyAudioRouting('speaker', 'video');
-        } else {
-          // AUDIO CALL - Audio plays through <audio> element (earpiece default, mobile volume buttons = call volume)
-          console.log('📱 Audio call: routing to earpiece via HTML audio element');
-
-          // Primary: HTML audio element
-          playRemoteAudio(remoteStream);
-
-          // Set up HTML audio element for earpiece routing
-          if (remoteAudioRef.current) {
-            try {
-              console.log('Setting audio stream to remoteAudioRef (earpiece mode)');
-              remoteAudioRef.current.srcObject = remoteStream;
-              remoteAudioRef.current.muted = false;
-              remoteAudioRef.current.volume = 1.0;
-              remoteAudioRef.current.autoplay = true;
-              remoteAudioRef.current.controls = false;
-
-              // Delay to ensure element is ready
-              setTimeout(() => {
-                if (remoteAudioRef.current) {
-                  const playPromise = remoteAudioRef.current.play();
-                  if (playPromise !== undefined) {
-                    playPromise
-                      .then(() => console.log('✅ Audio playback started via HTML element (earpiece)'))
-                      .catch(err => console.warn('⚠️ HTML audio playback failed:', err));
-                  }
-                }
-              }, 150);
-            } catch (err) {
-              console.error('❌ Error attaching audio stream:', err);
-            }
-          }
-
-          // Force earpiece routing for audio calls
-          applyAudioRouting('earpiece', 'audio');
-        }
+        ensureAudioPlayingAndRouted(remoteStream, wantVideo);
       });
 
-      // Connect to caller's signal
+      // Connect to caller's offer signal
       peer.signal(callerSignal);
+      processPendingCandidates();
 
       // Update states
       setCallAccepted(true);
@@ -754,7 +786,7 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers) => {
         alert('Error accessing media: ' + err.message);
       }
     }
-  }, [socket, callerSignal, callerId, callType, call, iceServers, cameraFacing]);
+  }, [socket, callerSignal, callerId, callType, call, iceServers, cameraFacing, ensureAudioPlayingAndRouted, processPendingCandidates, dismissCallNotification, initAudioContext, applyAudioRouting]);
 
   /**
    * Reject an incoming call
@@ -776,7 +808,7 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers) => {
    * End the current call
    */
   const endCall = useCallback(() => {
-    console.log('🛑 endCall triggered - stopping all tracks and notifying peer');
+    console.log('🛑 endCall triggered - stopping all tracks and resetting audio state');
 
     // Clear call notification immediately when ending call
     dismissCallNotification();
@@ -787,6 +819,17 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers) => {
     setReceivingCall(false);
     setIsFrontCamera(true); // Reset to front camera by default for the next call!
     ringtoneShouldPlayRef.current = false;
+    pendingCandidatesRef.current = [];
+
+    // Destroy peer connection cleanly
+    if (peerRef.current) {
+      try {
+        peerRef.current.destroy();
+      } catch (e) {
+        console.warn('Error destroying peer connection:', e);
+      }
+      peerRef.current = null;
+    }
 
     if (stream) {
       stream.getTracks().forEach(track => {
@@ -797,7 +840,10 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers) => {
     }
     if (callerAudioRef.current) callerAudioRef.current.pause();
     if (receiverAudioRef.current) receiverAudioRef.current.pause();
-    if (remoteAudioRef.current) remoteAudioRef.current.pause();
+    if (remoteAudioRef.current) {
+      remoteAudioRef.current.pause();
+      remoteAudioRef.current.srcObject = null;
+    }
 
     // Close audio context
     if (audioContext && audioContext.state !== 'closed') {
@@ -806,6 +852,18 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers) => {
         setAudioContext(null);
         setRemoteGainNode(null);
       }).catch(err => console.warn('Error closing audio context:', err));
+    }
+
+    // Reset native Android audio mode back to MODE_NORMAL
+    try {
+      if (typeof window !== 'undefined' && window.Capacitor) {
+        const { AudioRoute } = window.Capacitor.Plugins || {};
+        if (AudioRoute && typeof AudioRoute.resetAudioMode === 'function') {
+          AudioRoute.resetAudioMode().catch(err => console.warn('Error resetting native audio mode:', err));
+        }
+      }
+    } catch (e) {
+      console.warn('Capacitor resetAudioMode error:', e);
     }
 
     // Determine who to notify based on call state
@@ -844,7 +902,7 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers) => {
     setCallDuration('00:00');
     setIsMicrophoneMuted(false);
     setIsCameraOff(false);
-  }, [socket, stream, selectedUser, call, dismissCallNotification]);
+  }, [socket, stream, selectedUser, call, dismissCallNotification, audioContext]);
 
   /**
    * Handle incoming call notification
@@ -1056,8 +1114,11 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers) => {
         const constraints = {
           video: {
             facingMode: targetFacingMode,
-            width: { ideal: 640 },
-            height: { ideal: 480 }
+            width: { ideal: 1280, min: 640, max: 1920 },
+            height: { ideal: 720, min: 480, max: 1080 },
+            frameRate: { ideal: 30, min: 15, max: 60 },
+            // ✅ HD quality — prevent blur on camera switch
+            resizeMode: 'none',
           }
         };
         console.log('🔄 [SwitchCamera] Attempting main constraints:', constraints);
@@ -1217,6 +1278,7 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers) => {
     rejectCall,
     endCall,
     handleIncomingCall,
+    handleIceCandidate, // ✅ Trickle ICE candidate handler
     handleBusyCall, // ✅ NEW: Busy signal handler
     toggleMicrophone,
     toggleCamera,
