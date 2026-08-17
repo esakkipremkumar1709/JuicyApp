@@ -100,7 +100,7 @@ export const getLoveBotResponse = async (userMessage, history = []) => {
   };
 
   try {
-    let response = await makeApiCall(apiKey);
+    const response = await makeApiCall(apiKey);
 
     if (response.ok) {
       const data = await response.json();
