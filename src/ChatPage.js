@@ -52,11 +52,11 @@ import { usePushNotifications } from './notify';
 import { useMessageAnimations, HeartKeyframes, FloatingHearts, CelebrationCanvas } from './MessgeFormat';
 import ShareFriendsDialog from './ShareFriends';
 import ChatList from './ChatList';
-import { UserGuideModal, USER_GUIDE_STORAGE_KEY } from './UserGuideModal';
+import { UserGuideModal, FeatureCatalogModal, USER_GUIDE_STORAGE_KEY } from './UserGuideModal';
 import { Keyboard } from '@capacitor/keyboard';
 import { App as CapacitorApp } from '@capacitor/app';
 import './ChatPage.css';
-import Call from './call';
+import Call, { prefetchCallLogs } from './call';
 import { useInitializeCalls } from './initializeCalls';
 import useNetworkStatus from './hooks/useNetworkStatus';
 import { useTheme } from '@mui/material/styles';
@@ -74,6 +74,7 @@ import InsertEmoticonIcon from '@mui/icons-material/InsertEmoticon';
 import UserProfile from './UserProfile';
 import callerAudioFile from './assets/caller.mp3';
 import receiverAudioFile from './assets/reciver.mp3';
+import { resolvePlayableRingtoneSrc } from './utils/ringtoneManager';
 import { createGlobalStyle } from 'styled-components';
 import { SketchPicker } from 'react-color';
 import EmojiEmotionsIcon from '@mui/icons-material/EmojiEmotions';
@@ -89,15 +90,45 @@ import DownloadIcon from '@mui/icons-material/Download';
 import AttachFileIcon from '@mui/icons-material/AttachFile';
 import { VoiceMessageRecorder, VoiceMessagePlayer } from './VoiceMessage';
 import { getLoveBotResponse } from './LoveBot';
-import loveBotImg from './bot/love.png';
+import jerryBotGif from './bot/jerry.gif';
+import juicyGameImg from './Tuto/GameLogo.png';
 import { GameBubble, GameSelectorDialog } from './Game';
+import { GameArena3D } from './GameArena3D';
+import { carRaceInitialData } from './Games/CarRace';
+import { battleShipInitialData } from './Games/Battle_ship';
+import { waterSortInitialData } from './Games/WaterSort';
+import { snakeLadderInitialData } from './Games/SnakeLadder';
+import { wordGameInitialData } from './Games/WordGame';
+import { spaceBattleInitialData } from './Games/SpaceBattle';
+import { jumpChickenInitialData } from './Games/jumpChicken';
+import { whackAMoleInitialData } from './Games/whack_a_mole';
+import { drawAndGuessInitialData } from './Games/Draw & Guess';
+import { challengeDrawInitialData } from './Games/ChallengeDraw';
+import { templeRunInitialData } from './Games/Temple_run';
+import { tinyFishingInitialData } from './Games/tinyFishing';
+import { tetriesInitialData } from './Games/Tetries';
+import { whoKnowsWhomInitialData } from './Games/Who_Knows_Whom';
+import { redLightGreenLightInitialData } from './Games/redlight_Greenlight';
+import { mathsQuizInitialData } from './Games/MathsQuiz';
+import { findTheMatchInitialData } from './Games/FindTheMatch';
 import SportsEsportsIcon from '@mui/icons-material/SportsEsports';
+import {
+  saveMessagesLocally,
+  saveSingleMessageLocally,
+  getAllMessagesLocally,
+  saveFriendsLocally,
+  getFriendsLocally,
+  saveUserProfileLocally,
+  getUserProfileLocally,
+  saveContactGesturesLocally
+} from './db/offlineDb';
+import { getProfileImageSrc } from './utils/imageUtils';
 
 const loveBotUser = {
   _id: 'lovebot',
   username: 'jerry Bot ✨',
   name: 'jerry Bot',
-  profilePic: loveBotImg,
+  profilePic: jerryBotGif,
   isBot: true,
   online: true
 };
@@ -112,6 +143,15 @@ const SidebarChatIcon = (props) => (
 const SidebarPhoneIcon = (props) => (
   <SvgIcon {...props} viewBox="0 0 24 24" sx={{ fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round', ...props.sx }}>
     <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+  </SvgIcon>
+);
+
+const SidebarMoodIcon = (props) => (
+  <SvgIcon {...props} viewBox="0 0 24 24" sx={{ fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round', ...props.sx }}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+    <line x1="9" y1="9" x2="9.01" y2="9" />
+    <line x1="15" y1="9" x2="15.01" y2="9" />
   </SvgIcon>
 );
 
@@ -132,7 +172,9 @@ const SidebarSettingsIcon = (props) => (
 // Utility functions for localStorage persistence
 const loadMessagesFromStorage = () => {
   try {
-    const stored = localStorage.getItem('chatMessages');
+    const currentUserId = localStorage.getItem('userId');
+    const userKey = currentUserId ? `chatMessages_${currentUserId}` : null;
+    const stored = (userKey && localStorage.getItem(userKey)) || localStorage.getItem('chatMessages');
     return stored ? JSON.parse(stored) : {};
   } catch (e) {
     console.warn('Failed to load messages from localStorage:', e);
@@ -141,10 +183,26 @@ const loadMessagesFromStorage = () => {
 };
 
 const saveMessagesToStorage = (messagesObj) => {
+  if (!messagesObj || (typeof messagesObj === 'object' && Object.keys(messagesObj).length === 0)) {
+    // Guard against wiping valid messages with empty object
+    return;
+  }
   try {
+    const currentUserId = localStorage.getItem('userId');
+    if (currentUserId) {
+      localStorage.setItem(`chatMessages_${currentUserId}`, JSON.stringify(messagesObj));
+    }
     localStorage.setItem('chatMessages', JSON.stringify(messagesObj));
   } catch (e) {
     console.warn('Failed to save messages to localStorage:', e);
+  }
+  try {
+    const currentUserId = localStorage.getItem('userId');
+    if (currentUserId) {
+      saveMessagesLocally(currentUserId, messagesObj);
+    }
+  } catch (e) {
+    console.warn('Failed to save messages to local SQLite:', e);
   }
 };
 
@@ -153,69 +211,70 @@ const SlideToAnswer = ({ onAnswer, onReject }) => {
     <Box
       sx={{
         width: '100%',
-        maxWidth: 280,
+        maxWidth: 320,
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
-        px: 2,
-        userSelect: 'none'
+        px: { xs: 2, sm: 3 },
+        userSelect: 'none',
+        zIndex: 10
       }}
     >
       {/* Accept Call Button (Left Side) */}
-      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
-        <IconButton
-          onClick={onAnswer}
-          sx={{
-            width: 64,
-            height: 64,
-            borderRadius: '50%',
-            bgcolor: '#34c759',
-            backgroundImage: 'linear-gradient(135deg, #34c759 0%, #28a745 100%)',
-            color: '#fff',
-            boxShadow: '0 8px 24px rgba(52, 199, 89, 0.4)',
-            transition: 'all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)',
-            position: 'relative',
-            '&:hover': {
-              bgcolor: '#28a745',
-              transform: 'scale(1.12)',
-              boxShadow: '0 12px 30px rgba(52, 199, 89, 0.6)'
-            },
-            '&:active': {
-              transform: 'scale(0.95)'
-            },
-            '@keyframes accept-pulse': {
-              '0%': { boxShadow: '0 0 0 0 rgba(52, 199, 89, 0.6)' },
-              '70%': { boxShadow: '0 0 0 15px rgba(52, 199, 89, 0)' },
-              '100%': { boxShadow: '0 0 0 0 rgba(52, 199, 89, 0)' }
-            },
-            animation: 'accept-pulse 2s infinite',
-            zIndex: 2
-          }}
-        >
-          <PhoneIcon
+      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.2 }}>
+        <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Box
             sx={{
-              fontSize: 28,
-              '@keyframes wiggle': {
-                '0%, 100%': { transform: 'rotate(0deg)' },
-                '15%': { transform: 'rotate(-15deg)' },
-                '30%': { transform: 'rotate(12deg)' },
-                '45%': { transform: 'rotate(-10deg)' },
-                '60%': { transform: 'rotate(8deg)' },
-                '75%': { transform: 'rotate(0deg)' }
-              },
-              animation: 'wiggle 2.5s infinite ease-in-out'
+              position: 'absolute',
+              inset: -8,
+              borderRadius: '50%',
+              bgcolor: 'rgba(52, 211, 153, 0.25)',
+              filter: 'blur(10px)',
+              pointerEvents: 'none',
+              animation: 'juicyRipple1 2.2s infinite ease-in-out'
             }}
           />
-        </IconButton>
+          <IconButton
+            onClick={onAnswer}
+            sx={{
+              width: { xs: 72, sm: 78 },
+              height: { xs: 72, sm: 78 },
+              borderRadius: '50%',
+              bgcolor: '#10b981',
+              backgroundImage: 'linear-gradient(145deg, #34d399 0%, #10b981 50%, #059669 100%)',
+              color: '#fff',
+              border: '2.5px solid rgba(255, 255, 255, 0.75)',
+              boxShadow: '0 14px 34px rgba(16, 185, 129, 0.6), 0 0 35px rgba(52, 211, 153, 0.45), inset 0 2.5px 4px rgba(255, 255, 255, 0.75), inset 0 -3px 6px rgba(0, 0, 0, 0.35)',
+              transition: 'all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)',
+              position: 'relative',
+              zIndex: 2,
+              animation: 'acceptGlowPulse 2.2s infinite ease-in-out',
+              '&:hover': {
+                transform: 'scale(1.12) translateY(-2px)',
+                boxShadow: '0 18px 44px rgba(16, 185, 129, 0.8), 0 0 50px rgba(52, 211, 153, 0.65)'
+              },
+              '&:active': {
+                transform: 'scale(0.94)'
+              }
+            }}
+          >
+            <PhoneIcon
+              sx={{
+                fontSize: { xs: 32, sm: 36 },
+                animation: 'phoneWiggle 2.5s infinite ease-in-out'
+              }}
+            />
+          </IconButton>
+        </Box>
         <Typography
           variant="caption"
           sx={{
             color: '#fff',
             opacity: 0.95,
-            fontWeight: 600,
-            fontSize: '0.85rem',
+            fontWeight: 700,
+            fontSize: '0.92rem',
             letterSpacing: 0.5,
-            textShadow: '0 2px 4px rgba(0,0,0,0.3)'
+            textShadow: '0 2px 6px rgba(0,0,0,0.6)'
           }}
         >
           Accept
@@ -223,39 +282,55 @@ const SlideToAnswer = ({ onAnswer, onReject }) => {
       </Box>
 
       {/* Decline Call Button (Right Side) */}
-      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
-        <IconButton
-          onClick={onReject || (() => { })}
-          sx={{
-            width: 64,
-            height: 64,
-            borderRadius: '50%',
-            bgcolor: '#ff3b30',
-            backgroundImage: 'linear-gradient(135deg, #ff3b30 0%, #d32f2f 100%)',
-            color: '#fff',
-            boxShadow: '0 8px 24px rgba(255, 59, 48, 0.4)',
-            transition: 'all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)',
-            '&:hover': {
-              bgcolor: '#d32f2f',
-              transform: 'scale(1.12)',
-              boxShadow: '0 12px 30px rgba(255, 59, 48, 0.6)'
-            },
-            '&:active': {
-              transform: 'scale(0.95)'
-            }
-          }}
-        >
-          <PhoneIcon sx={{ fontSize: 28, transform: 'rotate(135deg)' }} />
-        </IconButton>
+      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.2 }}>
+        <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Box
+            sx={{
+              position: 'absolute',
+              inset: -8,
+              borderRadius: '50%',
+              bgcolor: 'rgba(248, 113, 113, 0.25)',
+              filter: 'blur(10px)',
+              pointerEvents: 'none',
+              animation: 'juicyRipple1 2.2s infinite ease-in-out'
+            }}
+          />
+          <IconButton
+            onClick={onReject || (() => { })}
+            sx={{
+              width: { xs: 72, sm: 78 },
+              height: { xs: 72, sm: 78 },
+              borderRadius: '50%',
+              bgcolor: '#ef4444',
+              backgroundImage: 'linear-gradient(145deg, #f87171 0%, #ef4444 50%, #b91c1c 100%)',
+              color: '#fff',
+              border: '2.5px solid rgba(255, 255, 255, 0.75)',
+              boxShadow: '0 14px 34px rgba(239, 68, 68, 0.6), 0 0 35px rgba(248, 113, 113, 0.45), inset 0 2.5px 4px rgba(255, 255, 255, 0.75), inset 0 -3px 6px rgba(0, 0, 0, 0.35)',
+              transition: 'all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)',
+              position: 'relative',
+              zIndex: 2,
+              animation: 'declineGlowPulse 2.2s infinite ease-in-out',
+              '&:hover': {
+                transform: 'scale(1.12) translateY(-2px)',
+                boxShadow: '0 18px 44px rgba(239, 68, 68, 0.8), 0 0 50px rgba(248, 113, 113, 0.65)'
+              },
+              '&:active': {
+                transform: 'scale(0.94)'
+              }
+            }}
+          >
+            <PhoneIcon sx={{ fontSize: { xs: 32, sm: 36 }, transform: 'rotate(135deg)' }} />
+          </IconButton>
+        </Box>
         <Typography
           variant="caption"
           sx={{
             color: '#fff',
             opacity: 0.95,
-            fontWeight: 600,
-            fontSize: '0.85rem',
+            fontWeight: 700,
+            fontSize: '0.92rem',
             letterSpacing: 0.5,
-            textShadow: '0 2px 4px rgba(0,0,0,0.3)'
+            textShadow: '0 2px 6px rgba(0,0,0,0.6)'
           }}
         >
           Decline
@@ -283,19 +358,63 @@ const ChatPage = () => {
   const videoCallRef = useRef(null);
   const [connectionStatus, setConnectionStatus] = useState('disconnected');
   const [selectedUser, setSelectedUser] = useState(null);
+  const selectedUserRef = useRef(null);
+  useEffect(() => {
+    selectedUserRef.current = selectedUser;
+  }, [selectedUser]);
+  // LoveBot greeting wave animation state
+  const [isBotWaving, setIsBotWaving] = useState(false);
+  const botWaveTimeoutRef = useRef(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const [bottomNav, setBottomNav] = useState(0);
   const [isNotificationView, setIsNotificationView] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [receiverRingtoneSrc, setReceiverRingtoneSrc] = useState(receiverAudioFile);
+
+  // Synchronize incoming call ringtone (default reciver.mp3 vs custom cropped audio)
+  useEffect(() => {
+    let isMounted = true;
+    const updateRingtone = async () => {
+      try {
+        const resolved = await resolvePlayableRingtoneSrc();
+        if (isMounted && resolved) {
+          setReceiverRingtoneSrc(resolved);
+        }
+      } catch (e) {
+        console.warn('updateRingtone error:', e);
+      }
+    };
+
+    updateRingtone();
+
+    const handleRingtoneChanged = () => {
+      updateRingtone();
+    };
+
+    window.addEventListener('appRingtoneChanged', handleRingtoneChanged);
+    return () => {
+      isMounted = false;
+      window.removeEventListener('appRingtoneChanged', handleRingtoneChanged);
+    };
+  }, []);
   const [showAttachments, setShowAttachments] = useState(false);
   const [message, setMessage] = useState('');
   const [messages, setMessages] = useState(loadMessagesFromStorage);
+  const messagesRef = useRef(loadMessagesFromStorage());
   const [unread, setUnread] = useState({}); // { userId: count }
   const [isRecording, setIsRecording] = useState(false);
   const [recordingPreviewUrl, setRecordingPreviewUrl] = useState('');
   const [sidebarWidth, setSidebarWidth] = useState(350);
   const [isResizing, setIsResizing] = useState(false);
+  // ✅ WhatsApp-style: controls whether the full-screen call Dialog is shown (minimize without hanging up)
+  const [showCallScreen, setShowCallScreen] = useState(true);
+  const showCallScreenRef = useRef(showCallScreen);
+  useEffect(() => {
+    showCallScreenRef.current = showCallScreen;
+  }, [showCallScreen]);
+  // ✅ Native Android PiP: when true, hide call controls so only video is visible in the floating window
+  const [isPipMode, setIsPipMode] = useState(false);
 
   const startResizing = React.useCallback((mouseDownEvent) => {
     mouseDownEvent.preventDefault();
@@ -334,7 +453,7 @@ const ChatPage = () => {
     };
   }, [isResizing, resize, stopResizing]);
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const isMobile = useMediaQuery('(max-width: 1024px)');
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -345,10 +464,28 @@ const ChatPage = () => {
   }, [location.search, location.state]);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [anchorEl, setAnchorEl] = useState(null);
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => {
+    try {
+      const cachedUser = localStorage.getItem('juicy_cached_user');
+      return cachedUser ? JSON.parse(cachedUser) : null;
+    } catch (e) {
+      return null;
+    }
+  });
   const [friendRequestsList, setFriendRequestsList] = useState([]);
   const [friends, setFriends] = useState([]);
-  const [dbFriends, setDbFriends] = useState([]);
+  const [dbFriends, setDbFriends] = useState(() => {
+    try {
+      const storedUserId = localStorage.getItem('userId');
+      if (storedUserId) {
+        const cached = localStorage.getItem(`juicy_cached_friends_${storedUserId}`);
+        if (cached) return JSON.parse(cached);
+      }
+    } catch (e) {
+      console.warn('Failed to load cached friends:', e);
+    }
+    return [];
+  });
   const [isTyping, setIsTyping] = useState(false);
   const [otherTyping, setOtherTyping] = useState(false);
   const [onlineUserIds, setOnlineUserIds] = useState([]);
@@ -376,7 +513,7 @@ const ChatPage = () => {
       if (currentUserId) {
         try {
           localStorage.setItem(`juicy_chat_order_${currentUserId}`, JSON.stringify(nextOrder));
-        } catch (e) {}
+        } catch (e) { }
       }
       return nextOrder;
     });
@@ -407,6 +544,10 @@ const ChatPage = () => {
   }, [fetchBlockedStatus, bottomNav]);
 
   const handleInitiateCall = (targetId, type) => {
+    // ⚡ Start pre-warming media immediately on button press (before block checks)
+    // This runs async in background — call logic below is unaffected
+    if (prewarmCallerMedia) prewarmCallerMedia(type || 'audio');
+
     if (blockedUsers.includes(targetId)) {
       toast.error("Unblock this contact to make a call");
       return;
@@ -495,8 +636,95 @@ const ChatPage = () => {
   const [mobileActiveTab, setMobileActiveTab] = React.useState(0);
   const [contactSyncDialogOpen, setContactSyncDialogOpen] = useState(false);
   const [showFinder, setShowFinder] = useState(false);
-  const [hasLoadedFriends, setHasLoadedFriends] = useState(false);
+  const [hasLoadedFriends, setHasLoadedFriends] = useState(() => {
+    try {
+      const storedUserId = localStorage.getItem('userId');
+      if (storedUserId) {
+        const cached = localStorage.getItem(`juicy_cached_friends_${storedUserId}`);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          return Array.isArray(parsed) && parsed.length > 0;
+        }
+      }
+    } catch (e) { }
+    return false;
+  });
   const dbFriendsRef = useRef([]);
+
+  // Offline-first: Automatically persist user profile to local cache & SQLite
+  useEffect(() => {
+    if (user && user._id) {
+      try {
+        localStorage.setItem('juicy_cached_user', JSON.stringify(user));
+      } catch (e) { }
+      saveUserProfileLocally(user._id, user);
+    }
+  }, [user]);
+
+  // Offline-first: Automatically persist friends/chats to local cache & SQLite
+  useEffect(() => {
+    if (Array.isArray(dbFriends)) {
+      const currentUserId = localStorage.getItem('userId');
+      if (currentUserId && (dbFriends.length > 0 || hasLoadedFriends)) {
+        try {
+          localStorage.setItem(`juicy_cached_friends_${currentUserId}`, JSON.stringify(dbFriends));
+        } catch (e) { }
+        saveFriendsLocally(currentUserId, dbFriends);
+      }
+    }
+  }, [dbFriends, hasLoadedFriends]);
+
+  // Offline-first: Load friends, messages, and user from local SQLite on mount
+  useEffect(() => {
+    const currentUserId = localStorage.getItem('userId');
+    if (!currentUserId) return;
+
+    // ⚡ Instant Call Logs: Prefetch in background so Calls tab opens with 0ms delay
+    if (typeof prefetchCallLogs === 'function') {
+      prefetchCallLogs(currentUserId);
+    }
+
+    // Load cached user profile if missing
+    if (!user) {
+      getUserProfileLocally(currentUserId)
+        .then(profile => {
+          if (profile && !user) setUser(profile);
+        })
+        .catch(e => console.warn('SQLite user load notice:', e));
+    }
+
+    // Load friends from local SQLite
+    getFriendsLocally(currentUserId)
+      .then(sqliteFriends => {
+        if (Array.isArray(sqliteFriends) && sqliteFriends.length > 0) {
+          setDbFriends(prev => (prev && prev.length > 0 ? prev : sqliteFriends));
+        }
+      })
+      .catch(e => console.warn('SQLite friends load notice:', e));
+
+    // Load messages from local SQLite
+    getAllMessagesLocally(currentUserId)
+      .then(sqliteMessages => {
+        if (sqliteMessages && Object.keys(sqliteMessages).length > 0) {
+          setMessages(prev => {
+            const merged = { ...prev };
+            for (const [chatId, msgs] of Object.entries(sqliteMessages)) {
+              if (!merged[chatId] || merged[chatId].length === 0) {
+                merged[chatId] = msgs;
+              } else {
+                const existingIds = new Set(merged[chatId].map(m => String(m._id || m.id || m.timestamp)));
+                const toAdd = msgs.filter(m => !existingIds.has(String(m._id || m.id || m.timestamp)));
+                if (toAdd.length > 0) {
+                  merged[chatId] = [...merged[chatId], ...toAdd].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+                }
+              }
+            }
+            return merged;
+          });
+        }
+      })
+      .catch(err => console.warn('SQLite messages load notice:', err));
+  }, []);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [selectedShareFriends, setSelectedShareFriends] = useState([]);
   const [isDarkTheme, setIsDarkTheme] = useState(false);
@@ -521,7 +749,150 @@ const ChatPage = () => {
   const [previewTextContent, setPreviewTextContent] = useState('');
   const [previewZoom, setPreviewZoom] = useState(100);
   const [gameSelectorOpen, setGameSelectorOpen] = useState(false);
+
+  // ── In-Chat Game Assistive Ball (draggable, defaultly positioned on top of Voice icon) ──
+  const [gameBallPos, setGameBallPos] = useState(null);
+  const gameBallDragRef = useRef({ dragging: false, startX: 0, startY: 0, originX: 0, originY: 0, startTime: 0, hasDragged: false });
+  const gameBallMoved = useRef(false);
+
+  const onGameBallPointerDown = (e) => {
+    e.preventDefault();
+    try {
+      if (e.currentTarget?.setPointerCapture) {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
+    } catch (_) {}
+    const rect = e.currentTarget.getBoundingClientRect();
+    gameBallDragRef.current = {
+      dragging: true,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: rect.left,
+      originY: rect.top,
+      startTime: Date.now(),
+      hasDragged: false,
+    };
+    gameBallMoved.current = false;
+  };
+
+  const onGameBallPointerMove = (e) => {
+    if (!gameBallDragRef.current.dragging) return;
+    const dx = e.clientX - gameBallDragRef.current.startX;
+    const dy = e.clientY - gameBallDragRef.current.startY;
+    const dist = Math.hypot(dx, dy);
+
+    // Require genuine movement threshold (> 18px) to distinguish drag from mobile finger tap jitter
+    if (dist > 18) {
+      gameBallMoved.current = true;
+      gameBallDragRef.current.hasDragged = true;
+    }
+    if (!gameBallMoved.current) return;
+
+    const W = typeof window !== 'undefined' ? window.innerWidth : 400;
+    const H = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const BALL_SZ = 44;
+    const nextX = Math.max(0, Math.min(gameBallDragRef.current.originX + dx, W - BALL_SZ));
+    const nextY = Math.max(0, Math.min(gameBallDragRef.current.originY + dy, H - BALL_SZ));
+    gameBallDragRef.current.last = { x: nextX, y: nextY };
+    setGameBallPos({ x: nextX, y: nextY });
+  };
+
+  const onGameBallPointerUp = (e) => {
+    if (!gameBallDragRef.current.dragging) return;
+    gameBallDragRef.current.dragging = false;
+
+    try {
+      if (e.currentTarget?.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch (_) {}
+
+    const dx = e.clientX - gameBallDragRef.current.startX;
+    const dy = e.clientY - gameBallDragRef.current.startY;
+    const dist = Math.hypot(dx, dy);
+    const duration = Date.now() - (gameBallDragRef.current.startTime || 0);
+
+    // Treat as tap if no genuine drag (dist < 18px) OR quick short press
+    const isTap = !gameBallDragRef.current.hasDragged || dist < 18 || (duration < 400 && dist < 24);
+
+    if (isTap) {
+      gameBallMoved.current = false;
+      setGameSelectorOpen(true);
+    } else {
+      const dropped = gameBallDragRef.current.last;
+      if (dropped) setGameBallPos(dropped);
+      gameBallMoved.current = true;
+      setTimeout(() => {
+        gameBallMoved.current = false;
+      }, 300);
+    }
+  };
+
+  const onGameBallPointerCancel = (e) => {
+    if (!gameBallDragRef.current.dragging) return;
+    gameBallDragRef.current.dragging = false;
+
+    try {
+      if (e?.currentTarget?.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch (_) {}
+
+    const dx = (e?.clientX ?? gameBallDragRef.current.startX) - gameBallDragRef.current.startX;
+    const dy = (e?.clientY ?? gameBallDragRef.current.startY) - gameBallDragRef.current.startY;
+    const dist = Math.hypot(dx, dy);
+    const duration = Date.now() - (gameBallDragRef.current.startTime || 0);
+
+    if (!gameBallDragRef.current.hasDragged && dist < 18 && duration < 400) {
+      gameBallMoved.current = false;
+      setGameSelectorOpen(true);
+    } else {
+      const dropped = gameBallDragRef.current.last;
+      if (gameBallMoved.current && dropped) {
+        setGameBallPos(dropped);
+      }
+      setTimeout(() => {
+        gameBallMoved.current = false;
+      }, 300);
+    }
+  };
+
+  // Reset ball position to default on top of Voice icon when switching chats
+  useEffect(() => {
+    setGameBallPos(null);
+  }, [selectedUser?._id]);
+
+  useEffect(() => {
+    const handleResize = () => {
+      setGameBallPos((prev) => {
+        if (!prev) return prev;
+        const W = typeof window !== 'undefined' ? window.innerWidth : 400;
+        const H = typeof window !== 'undefined' ? window.innerHeight : 800;
+        const BALL_SZ = 44;
+        return {
+          x: Math.max(0, Math.min(prev.x, W - BALL_SZ)),
+          y: Math.max(0, Math.min(prev.y, H - BALL_SZ)),
+        };
+      });
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  // ── Jerry Bot In-Chat Assist ─────────────────────────────────────────────
+  const [showJerryBubble, setShowJerryBubble] = useState(false);    // floating bubble near input
+  const [showJerryPanel, setShowJerryPanel] = useState(false);       // suggestion list panel
+  const [jerrySuggestions, setJerrySuggestions] = useState([]);      // AI-generated reply options
+  const [jerryLoading, setJerryLoading] = useState(false);           // loading state
+  const jerryPanelRef = useRef(null);
+  const [activeGameData, setActiveGameData] = useState(null);
+  const activeGameDataRef = useRef(null);
+  useEffect(() => {
+    activeGameDataRef.current = activeGameData;
+  }, [activeGameData]);
+  const [gameArenaOpen, setGameArenaOpen] = useState(false);
   const [showUserGuide, setShowUserGuide] = useState(false);
+  const [showCatalog, setShowCatalog] = useState(false);
 
   // Initialize push notification hook (Android/iOS only)
   usePushNotifications(user, setUnread, videoCallRef, navigate);
@@ -540,12 +911,30 @@ const ChatPage = () => {
           setShowAttachMenu(false);
         }
       }
+      if (showJerryPanel && jerryPanelRef.current && !jerryPanelRef.current.contains(e.target)) {
+        const bubbleBtn = document.getElementById('jerry-assist-bubble-btn');
+        if (!bubbleBtn || !bubbleBtn.contains(e.target)) {
+          setShowJerryPanel(false);
+        }
+      }
+      if (showJerryBubble) {
+        const bubbleBtn = document.getElementById('jerry-assist-bubble-btn');
+        const panelEl = jerryPanelRef.current;
+        const inputEl = messageInputRef.current;
+        const clickedBubble = bubbleBtn && bubbleBtn.contains(e.target);
+        const clickedPanel = panelEl && panelEl.contains(e.target);
+        const clickedInput = inputEl && (inputEl === e.target || inputEl.contains(e.target));
+        if (!clickedBubble && !clickedPanel && !clickedInput) {
+          setShowJerryBubble(false);
+          setShowJerryPanel(false);
+        }
+      }
     };
     document.addEventListener('click', handleOutsideClick);
     return () => {
       document.removeEventListener('click', handleOutsideClick);
     };
-  }, [showEmojiPicker, showAttachMenu]);
+  }, [showEmojiPicker, showAttachMenu, showJerryPanel, showJerryBubble]);
 
 
   // Revoke Blob URLs on change or unmount to avoid memory leaks
@@ -941,10 +1330,70 @@ const ChatPage = () => {
   // States and Handlers for Chat Message Options Menu (Reply, Edit, Delete)
   const [messageMenuAnchor, setMessageMenuAnchor] = useState(null);
   const [selectedMenuMessage, setSelectedMenuMessage] = useState(null);
+  const [forwardMessage, setForwardMessage] = useState(null);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editText, setEditText] = useState('');
   const [editingMessage, setEditingMessage] = useState(null);
   const [quickProfileUser, setQuickProfileUser] = useState(null);
+  const [quickProfileToggleAbout, setQuickProfileToggleAbout] = useState(false);
+  const [quickProfileLoadingAbout, setQuickProfileLoadingAbout] = useState(false);
+  const quickProfileUserId = quickProfileUser?._id;
+
+  // Auto-fetch profile info (specifically 'about') when quickProfileUser is opened
+  useEffect(() => {
+    if (!quickProfileUser || !quickProfileUser._id) {
+      setQuickProfileToggleAbout(false);
+      return;
+    }
+
+    if (quickProfileUser.isBot || quickProfileUser._id === 'lovebot') {
+      if (!quickProfileUser.about) {
+        setQuickProfileUser(prev => (prev ? { ...prev, about: 'Your friendly AI companion & love assistant ✨' } : prev));
+      }
+      return;
+    }
+
+    let isSubscribed = true;
+    setQuickProfileLoadingAbout(true);
+    fetch(`${API_BASE_URL}/api/user/${quickProfileUser._id}`)
+      .then(res => res.json())
+      .then(data => {
+        if (isSubscribed && data) {
+          setQuickProfileUser(prev => {
+            if (!prev || String(prev._id) !== String(data._id)) return prev;
+            return {
+              ...prev,
+              ...data,
+              about: data.about !== undefined ? data.about : (prev.about || ''),
+              profilePic: data.profileImage || prev.profilePic || prev.image || ''
+            };
+          });
+
+          // Also keep dbFriends updated so about is cached
+          setDbFriends(prevFriends => {
+            if (!Array.isArray(prevFriends)) return prevFriends;
+            return prevFriends.map(f => {
+              if (f && String(f._id) === String(data._id)) {
+                return {
+                  ...f,
+                  about: data.about !== undefined ? data.about : f.about,
+                  profilePic: data.profileImage || f.profilePic
+                };
+              }
+              return f;
+            });
+          });
+        }
+      })
+      .catch(err => console.warn('Fetch user profile error:', err))
+      .finally(() => {
+        if (isSubscribed) setQuickProfileLoadingAbout(false);
+      });
+
+    return () => {
+      isSubscribed = false;
+    };
+  }, [quickProfileUserId]);
 
   const startLongPress = (e, msg) => {
     if (msg.type === 'deleted' || msg.deletedForEveryone) return;
@@ -981,6 +1430,37 @@ const ChatPage = () => {
   const handleMessageMenuClose = () => {
     setMessageMenuAnchor(null);
     setSelectedMenuMessage(null);
+  };
+
+  const handleCopyMessage = () => {
+    if (!selectedMenuMessage) return;
+    const textToCopy = selectedMenuMessage.text || (selectedMenuMessage.image ? 'Photo' : selectedMenuMessage.audio ? 'Voice message' : selectedMenuMessage.document || 'Message');
+    try {
+      navigator.clipboard.writeText(textToCopy).then(() => {
+        toast.success('Copied to clipboard');
+      }).catch(() => {
+        const el = document.createElement('textarea');
+        el.value = textToCopy;
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+        toast.success('Copied to clipboard');
+      });
+    } catch (err) {
+      console.warn('Copy failed:', err);
+    }
+    handleMessageMenuClose();
+  };
+
+  const handleForwardMessage = () => {
+    if (!selectedMenuMessage || selectedMenuMessage.type === 'deleted' || selectedMenuMessage.deletedForEveryone) return;
+    setForwardMessage(selectedMenuMessage);
+    setSelectedShareFriends([]);
+    setShareDialogOpen(true);
+    handleMessageMenuClose();
   };
 
   const handleReactMessage = (msg, emoji) => {
@@ -1345,9 +1825,40 @@ const ChatPage = () => {
         const jsonStr = content.indexOf('{') !== -1 ? content.slice(content.indexOf('{')) : content.substring(11);
         const gameData = JSON.parse(jsonStr);
         const gameType = gameData.gameType;
-        const gameName = gameType === 'tictactoe'
-          ? 'Tic Tac Toe'
-          : (gameType === 'truthordare' ? 'Truth or Dare' : 'Rock Paper Scissors');
+        const GAME_TITLES = {
+          tictactoe: 'Tic Tac Toe 3D',
+          fallingboxes: 'Falling Boxes 3D',
+          memorygame: 'Memory Match 3D',
+          highstriker: 'High Striker 3D',
+          dotsandboxes: 'Dots & Boxes 3D',
+          mathsquiz: 'Maths Quiz 3D',
+          findthematch: 'Find The Match 3D',
+          fruitcutting: 'Fruit Cutter',
+          fluffyjump: 'Fluffy Jump',
+          beerpong: 'Coffee Pong 3D',
+          miniarchery: 'Mini Archery',
+          pogobowling: 'Pogo Bowling 3D',
+          minigolf: 'Mini Golf 3D',
+          carrace: 'Car Race 3D',
+          battleship: 'Battleship Sea 3D',
+          watersort: 'Water Sort 3D',
+          snakeladder: 'Krakens & Ships 3D',
+          wordgame: 'Word Search 3D',
+          spacebattle: 'Space Battle 3D',
+          jumpchicken: 'Chicken Jumper 3D',
+          whackamole: 'Whack A Mole 3D',
+          drawandguess: 'Draw & Guess 3D',
+          challengedraw: 'One Line Draw 3D',
+          templerun: 'Temple Run 3D',
+          tinyfishing: 'Tiny Fishing 3D',
+          tetries: 'Tetris 3D',
+          tetris: 'Tetris 3D',
+          whoknowswhom: 'Who Knows Whom? 3D',
+          redlight_greenlight: 'Red Light Green Light 3D',
+          rps: 'Rock Paper Scissors 3D',
+          truthordare: 'Truth or Dare 3D'
+        };
+        const gameName = GAME_TITLES[gameType] || 'Arcade Game 3D';
         return `🎮 Game: ${gameName}`;
       } catch (e) {
         return '🎮 Game';
@@ -1416,6 +1927,13 @@ const ChatPage = () => {
   useEffect(() => {
     const userId = localStorage.getItem('userId');
     if (userId) {
+      // ✅ Instant tutorial check — no network wait
+      const userGuideKey = `juicy_has_seen_user_guide_${userId}`;
+      const hasSeenGuide = localStorage.getItem(userGuideKey) || localStorage.getItem(USER_GUIDE_STORAGE_KEY);
+      if (!hasSeenGuide) {
+        setShowUserGuide(true);
+      }
+
       fetch(`${API_BASE_URL}/api/user/${userId}`)
         .then(res => {
           if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
@@ -1426,12 +1944,47 @@ const ChatPage = () => {
             setUser(data);
             if (data.gestures) {
               localStorage.setItem('juicy_contact_gestures', JSON.stringify(data.gestures));
+              saveContactGesturesLocally(data._id, data.gestures, 'synced');
             }
-            // Show user guide only once for new users
-            const userGuideKey = `juicy_has_seen_user_guide_${data._id}`;
-            const hasSeenGuide = localStorage.getItem(userGuideKey) || localStorage.getItem(USER_GUIDE_STORAGE_KEY);
-            if (!hasSeenGuide) {
-              setShowUserGuide(true);
+            // Show user guide only once for new users (handled instantly at mount above)
+
+            // 🔑 Persist session to native SharedPreferences for background FCM token refresh
+            if (typeof window !== 'undefined' && window.Capacitor) {
+              const { AudioRoute } = window.Capacitor.Plugins || {};
+              if (AudioRoute && typeof AudioRoute.saveSession === 'function') {
+                const authToken = localStorage.getItem('token') || '';
+                AudioRoute.saveSession({
+                  userId: data._id,
+                  token: authToken,
+                  username: data.username || '',
+                  profileImage: data.profilePic || data.profileImage || '',
+                  backendUrl: API_BASE_URL
+                }).then(() => {
+                  console.log('✅ Native session synced to SharedPreferences from ChatPage');
+                }).catch(err => console.warn('Failed to sync session from ChatPage:', err));
+              }
+            }
+
+            // 🚀 Instant Initialization: Ask for permissions and sync contacts
+            if (typeof window !== 'undefined' && window.Capacitor) {
+              const checkInstantSetup = async () => {
+                try {
+                  // 1. Ensure Push Notifications are initialized (asks for permission)
+                  // We import this dynamically or rely on the hook already being called.
+                  // The hook usePushNotifications is already called at the top level.
+                  // We just need to trigger the contact sync dialog.
+
+                  // 2. Prompt for Contact Sync if never done before for this user
+                  const syncKey = `juicy_initial_sync_done_${data._id}`;
+                  if (!localStorage.getItem(syncKey)) {
+                    setContactSyncDialogOpen(true);
+                    localStorage.setItem(syncKey, 'true');
+                  }
+                } catch (e) {
+                  console.error('Error during instant initialization:', e);
+                }
+              };
+              checkInstantSetup();
             }
           } else {
             console.warn('Invalid user data fetched:', data);
@@ -1453,14 +2006,16 @@ const ChatPage = () => {
           if (Array.isArray(data)) {
             setDbFriends(data);
             setHasLoadedFriends(true);
+            try {
+              localStorage.setItem(`juicy_cached_friends_${currentUserId}`, JSON.stringify(data));
+            } catch (e) { }
           } else {
             console.warn('Friends data is not an array:', data);
-            setDbFriends([]);
           }
         })
         .catch(err => {
-          console.warn('Failed to fetch friends:', err);
-          setDbFriends([]);
+          console.warn('Failed to fetch friends (offline):', err);
+          // Preserve cached friends when offline instead of wiping with setDbFriends([])
         });
     }
   }, [friendRequestsList, selectedUser]);
@@ -1551,13 +2106,19 @@ const ChatPage = () => {
     return () => clearInterval(intervalId);
   }, [hasLoadedFriends]);
 
+  // Keep messagesRef always in sync with the latest messages state
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
   useEffect(() => {
     if (!user || !Array.isArray(dbFriends) || dbFriends.length === 0) return;
 
     dbFriends.forEach(friend => {
       const friendIdStr = String(friend._id);
-      // Only fetch if we don't have messages for this friend in state yet
-      if (!messages[friendIdStr] || messages[friendIdStr].length === 0) {
+      // Use messagesRef.current (always fresh) to avoid stale closure causing re-fetch
+      const currentMsgs = messagesRef.current;
+      if (!currentMsgs[friendIdStr] || currentMsgs[friendIdStr].length === 0) {
         fetch(`${API_BASE_URL}/api/messages/${user._id}/${friend._id}`)
           .then(res => {
             if (res.ok) return res.json();
@@ -1815,12 +2376,7 @@ const ChatPage = () => {
   };
   const getProfileSrc = (u) => {
     if (!u) return '';
-    const img = typeof u === 'string' ? u : (u.profileImage || u.profilePic || u.image || '');
-    if (!img || typeof img !== 'string') return '';
-    if (img.startsWith('http://') || img.startsWith('https://') || img.startsWith('data:') || img.startsWith('blob:')) {
-      return img;
-    }
-    return `data:image/jpeg;base64,${img}`;
+    return getProfileImageSrc(u.profileImage || u.profilePic || u.image) || '';
   };
 
   // Helper function to check if a user is online
@@ -1884,11 +2440,14 @@ const ChatPage = () => {
 
 
 
-  const handleSendBotMessage = async () => {
-    const textToSend = message.trim();
+  const handleSendBotMessage = async (customText = null) => {
+    const rawContent = (typeof customText === 'string') ? customText : message;
+    const textToSend = rawContent.trim();
     if (!textToSend) return;
     moveChatToTop('lovebot');
     setMessage('');
+    setShowJerryBubble(false);
+    setShowJerryPanel(false);
 
     const userMsgId = generateUniqueId();
     const botMsgId = generateUniqueId();
@@ -1966,11 +2525,12 @@ const ChatPage = () => {
     }
   };
 
-  const handleSendMessage = () => {
-    if (!message.trim() || !selectedUser || !user || !user._id) return;
+  const handleSendMessage = (customText = null) => {
+    const rawContent = (typeof customText === 'string') ? customText : message;
+    if (!rawContent || !rawContent.trim() || !selectedUser || !user || !user._id) return;
 
     if (selectedUser.isBot) {
-      handleSendBotMessage();
+      handleSendBotMessage(customText);
       return;
     }
 
@@ -1979,7 +2539,7 @@ const ChatPage = () => {
     moveChatToTop(selectedUser._id);
 
     // Build text payload. If replying to a mood, embed a small JSON marker at the start of the text.
-    let textToSend = message.trim();
+    let textToSend = rawContent.trim();
 
     // Enforce social media link/ID restrictions
     const domainPattern = /(?:https?:\/\/)?(?:www\.)?(?:instagram\.com|instagr\.am|ig\.me|facebook\.com|fb\.com|fb\.me|x\.com|twitter\.com|threads\.net)\b/i;
@@ -2082,6 +2642,8 @@ const ChatPage = () => {
     // Clear message + reply metadata after sending
     setMessage('');
     setReplyMetadata(null);
+    setShowJerryBubble(false);
+    setShowJerryPanel(false);
 
     // Refocus text input field to keep the keyboard open
     if (messageInputRef.current) {
@@ -2096,22 +2658,44 @@ const ChatPage = () => {
     }
 
     // Trigger Pop Animation on send if wish keywords detected
-    const wishType = detectWishType(message);
+    const wishType = detectWishType(rawContent);
     if (wishType) {
       playedWishesRef.current.add(msgId);
       setTimeout(() => triggerPopAnimation(wishType), 100);
     }
 
     // Trigger Heart Animation on send if love/like keywords detected
-    if (detectHeartKeyword(message)) {
+    if (detectHeartKeyword(rawContent)) {
       playedWishesRef.current.add(msgId);
       setTimeout(() => triggerHeartAnimation(msgId), 100);
     }
   };
 
   const sendGameMoveMessage = (newGameData) => {
-    if (!selectedUser || !socket || !user || !user._id) return;
-    moveChatToTop(selectedUser._id);
+    if (!socket || !user || !user._id) return;
+    const myId = String(user._id);
+    const p1Id = String(newGameData.player1?.id || newGameData.player1Id || '');
+    const p2Id = String(newGameData.player2?.id || newGameData.player2Id || '');
+    const targetUserId = (myId === p1Id) ? p2Id : p1Id;
+    const targetUsername = (myId === p1Id)
+      ? (newGameData.player2?.username || selectedUser?.username || 'Player 2')
+      : (newGameData.player1?.username || selectedUser?.username || 'Player 1');
+    const conversationId = targetUserId || selectedUser?._id;
+    if (!conversationId) return;
+
+    if (newGameData.status === 'ended' || newGameData.status === 'declined') {
+      activeGameDataRef.current = null;
+      setActiveGameData(null);
+      setGameArenaOpen(false);
+    } else {
+      activeGameDataRef.current = newGameData;
+      setActiveGameData(newGameData);
+      if (newGameData.status === 'active' && newGameData.mode !== 'chat') {
+        setGameArenaOpen(true);
+      }
+    }
+
+    moveChatToTop(conversationId);
     const msgId = generateUniqueId();
     const textToSend = `JUICY_GAME:${JSON.stringify(newGameData)}`;
     const newMessage = {
@@ -2119,9 +2703,9 @@ const ChatPage = () => {
       text: textToSend,
       senderId: user._id,
       senderUsername: user.username,
-      receiverId: selectedUser._id,
-      receiverUsername: selectedUser.username,
-      roomId: [user._id, selectedUser._id].sort().join('-'),
+      receiverId: conversationId,
+      receiverUsername: targetUsername,
+      roomId: [user._id, conversationId].sort().join('-'),
       timestamp: new Date().toISOString()
     };
 
@@ -2129,20 +2713,48 @@ const ChatPage = () => {
 
     setMessages(prev => {
       const updated = { ...prev };
-      if (!updated[selectedUser._id]) updated[selectedUser._id] = [];
-      updated[selectedUser._id].push({
+      if (!updated[conversationId]) updated[conversationId] = [];
+
+      const newMsg = {
         id: msgId,
         localId: msgId,
         sender: 'You',
         senderId: user._id,
-        receiverId: selectedUser._id,
+        receiverId: conversationId,
         text: textToSend,
         timestamp: formatTime(new Date()),
         date: formatDate(new Date()),
         createdAt: new Date().toISOString(),
         read: false,
         readAt: null
-      });
+      };
+
+      // For in-chat games (mode === 'chat'): each move creates a new chat message bubble
+      if (newGameData.mode === 'chat') {
+        updated[conversationId].push(newMsg);
+      } else {
+        // For live / 3D Arena game messages: replace the existing message with the same gameId
+        // so live game state updates don't create duplicate bubbles in the chat
+        const existingGameIdx = updated[conversationId].findIndex(m => {
+          if (!m.text || !m.text.startsWith('JUICY_GAME:')) return false;
+          try {
+            const json = m.text.slice(m.text.indexOf('{'));
+            const d = JSON.parse(json);
+            return d.gameId && newGameData.gameId && String(d.gameId) === String(newGameData.gameId);
+          } catch { return false; }
+        });
+
+        if (existingGameIdx !== -1) {
+          updated[conversationId] = [
+            ...updated[conversationId].slice(0, existingGameIdx),
+            newMsg,
+            ...updated[conversationId].slice(existingGameIdx + 1)
+          ];
+        } else {
+          updated[conversationId].push(newMsg);
+        }
+      }
+
       return updated;
     });
 
@@ -2155,43 +2767,687 @@ const ChatPage = () => {
     }
   };
 
-  const handleSelectGame = (gameType) => {
+  // Challenge game types: P1 plays solo first, sends score, P2 beats it
+  const CHALLENGE_GAME_TYPES = [
+    'highstriker', 'fallingboxes', 'fruitcutting', 'fluffyjump', 'beerpong',
+    'miniarchery', 'pogobowling', 'minigolf', 'carrace', 'watersort',
+    'wordgame', 'spacebattle', 'jumpchicken', 'whackamole', 'drawandguess', 'challengedraw', 'templerun', 'tinyfishing', 'tetries', 'tetris'
+  ];
+
+  // Helper: extract P1 score from gameData for any challenge game
+  const extractP1Score = (gd) => {
+    if (!gd) return 0;
+    if (gd.p1Score !== undefined && gd.p1Score !== null) return Number(gd.p1Score);
+    if (gd.p1FinalScore !== undefined && gd.p1FinalScore !== null) return Number(gd.p1FinalScore);
+    if (gd.p1TotalScore !== undefined && gd.p1TotalScore !== null) return Number(gd.p1TotalScore);
+    if (gd.p1ChallengeScore !== undefined && gd.p1ChallengeScore !== null) return Number(gd.p1ChallengeScore);
+    if (gd.p1RoundWins !== undefined && gd.p1RoundWins !== null) return Number(gd.p1RoundWins);
+    if (gd.rounds && gd.rounds.length > 0 && gd.rounds[0]?.p1Score !== null && gd.rounds[0]?.p1Score !== undefined) return Number(gd.rounds[0].p1Score);
+    return 0;
+  };
+
+  // Helper: extract P2 score from gameData for any challenge game
+  const extractP2Score = (gd) => {
+    if (!gd) return 0;
+    if (gd.p2Score !== undefined && gd.p2Score !== null) return Number(gd.p2Score);
+    if (gd.p2FinalScore !== undefined && gd.p2FinalScore !== null) return Number(gd.p2FinalScore);
+    if (gd.p2TotalScore !== undefined && gd.p2TotalScore !== null) return Number(gd.p2TotalScore);
+    if (gd.p2RoundWins !== undefined && gd.p2RoundWins !== null) return Number(gd.p2RoundWins);
+    if (gd.rounds && gd.rounds.length > 0 && gd.rounds[0]?.p2Score !== null && gd.rounds[0]?.p2Score !== undefined) return Number(gd.rounds[0].p2Score);
+    return 0;
+  };
+
+  const handleCloseGameArena = () => {
+    const currentActive = activeGameDataRef.current || activeGameData;
+    if (!currentActive) { setGameArenaOpen(false); return; }
+
+    const isChallenge = CHALLENGE_GAME_TYPES.includes(currentActive.gameType);
+    if (isChallenge) {
+      // Challenge games are turn-based solo plays / challenge cards.
+      // Auto-closing or closing the arena window should NEVER emit an "ended" message,
+      // which overwrites existing round scores with null/0 and triggers false 0-0 Draw matches.
+      activeGameDataRef.current = null;
+      setActiveGameData(null);
+      setGameArenaOpen(false);
+      return;
+    }
+
+    if (currentActive.status === 'invited' || currentActive.status === 'finished') {
+      activeGameDataRef.current = null;
+      setActiveGameData(null);
+      setGameArenaOpen(false);
+      return;
+    }
+
+    if (currentActive.status === 'active') {
+      const endedGameData = {
+        ...currentActive,
+        status: 'ended',
+        endedBy: user?._id,
+        endedByUsername: user?.username
+      };
+      sendGameMoveMessage(endedGameData);
+    } else {
+      activeGameDataRef.current = null;
+      setActiveGameData(null);
+      setGameArenaOpen(false);
+    }
+  };
+
+  const handleGameMove = (newGameData) => {
+    const isChallenge = CHALLENGE_GAME_TYPES.includes(newGameData.gameType);
+    const isP1 = String(newGameData.player1?.id || newGameData.player1Id || '') === String(user?._id);
+
+    // Detect P1 phase completion in challenge games → auto-close arena, send challenge message
+    const isP1ChallengeSend = isChallenge && isP1 &&
+      (newGameData.phase === 'p2_challenge' ||
+       (newGameData.status === 'invited' && (newGameData.p1Score !== null && newGameData.p1Score !== undefined)));
+
+    if (isP1ChallengeSend) {
+      activeGameDataRef.current = null;
+      setActiveGameData(null);
+      setGameArenaOpen(false);
+      sendGameMoveMessage(newGameData);
+      return;
+    }
+
+    // Detect P2 phase completion / match finish in challenge games → auto-close arena, send finished
+    const isGameFinished = isChallenge &&
+      (newGameData.status === 'finished' ||
+       newGameData.phase === 'finished' ||
+       newGameData.p2Done === true);
+
+    if (isGameFinished) {
+      const p1Score = Number(newGameData.p1Score ?? newGameData.p1FinalScore ?? newGameData.p1TotalScore ?? newGameData.p1ChallengeScore ?? extractP1Score(newGameData) ?? 0);
+      const p2Score = Number(newGameData.p2Score ?? newGameData.p2FinalScore ?? newGameData.p2TotalScore ?? extractP2Score(newGameData) ?? 0);
+      let winnerId = newGameData.winnerId;
+      if (!winnerId || winnerId === 'null' || winnerId === 'undefined' || (winnerId === 'draw' && p1Score !== p2Score)) {
+        if (p2Score > p1Score) winnerId = newGameData.player2?.id || newGameData.player2Id;
+        else if (p1Score > p2Score) winnerId = newGameData.player1?.id || newGameData.player1Id;
+        else winnerId = 'draw';
+      }
+      const finishedData = {
+        ...newGameData,
+        status: 'finished',
+        phase: 'finished',
+        winnerId,
+        p1Score,
+        p2Score,
+        p1TotalScore: p1Score,
+        p2TotalScore: p2Score,
+        p1FinalScore: p1Score,
+        p2FinalScore: p2Score,
+      };
+      activeGameDataRef.current = null;
+      setActiveGameData(null);
+      setGameArenaOpen(false);
+      sendGameMoveMessage(finishedData);
+      return;
+    }
+
+    activeGameDataRef.current = newGameData;
+    setActiveGameData(newGameData);
+    sendGameMoveMessage(newGameData);
+  };
+
+  const handleAcceptGame = (activeData) => {
+    activeGameDataRef.current = activeData;
+    setActiveGameData(activeData);
+    if (activeData?.mode !== 'chat') {
+      setGameArenaOpen(true);
+    }
+    sendGameMoveMessage(activeData);
+  };
+
+  const handleSelectGame = (gameType, mode = 'live') => {
     setGameSelectorOpen(false);
+
+    const p1 = { id: user._id, username: user.username };
+    const p2 = { id: selectedUser._id, username: selectedUser.username };
+    const gameId = generateUniqueId();
 
     let initialGameData = {};
     if (gameType === 'tictactoe') {
       initialGameData = {
         gameType: 'tictactoe',
         status: 'invited',
-        gameId: generateUniqueId(),
-        player1: { id: user._id, username: user.username },
-        player2: { id: selectedUser._id, username: selectedUser.username }
+        gameId,
+        player1: p1,
+        player2: p2
       };
     } else if (gameType === 'truthordare') {
       initialGameData = {
         gameType: 'truthordare',
         status: 'invited',
-        gameId: generateUniqueId(),
-        player1: { id: user._id, username: user.username },
-        player2: { id: selectedUser._id, username: selectedUser.username }
+        gameId,
+        player1: p1,
+        player2: p2
       };
     } else if (gameType === 'rps') {
       initialGameData = {
         gameType: 'rps',
         status: 'invited',
-        gameId: generateUniqueId(),
+        gameId,
+        player1: p1,
+        player2: p2,
         player1Id: user._id,
         player2Id: selectedUser._id,
         player1Selected: false,
-        player2Selected: false
+        player2Selected: false,
+        scores: { [p1.id]: 0, [p2.id]: 0 },
+        p1Score: 0,
+        p2Score: 0
       };
+    } else if (gameType === 'dotsandboxes') {
+      const p1Id = String(p1?.id || user?._id || '');
+      const p2Id = String(p2?.id || selectedUser?._id || '');
+      initialGameData = {
+        gameType: 'dotsandboxes',
+        status: 'invited',
+        gameId,
+        player1: p1,
+        player2: p2,
+        player1Id: p1Id,
+        player2Id: p2Id,
+        hLines: Array(12).fill(false),
+        vLines: Array(12).fill(false),
+        boxOwners: Array(9).fill(null),
+        scores: { [p1Id]: 0, [p2Id]: 0 },
+        turnPlayerId: p1Id
+      };
+    } else if (gameType === 'memorygame') {
+      const CARD_EMOJIS = ['🍎', '🍊', '🍋', '🍇', '🍓', '🍒', '🥝', '🍑'];
+      const cards = [...CARD_EMOJIS, ...CARD_EMOJIS].map((emoji, i) => ({ id: i, emoji, matched: false }));
+      for (let i = cards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cards[i], cards[j]] = [cards[j], cards[i]];
+      }
+      initialGameData = {
+        gameType: 'memorygame',
+        status: 'invited',
+        gameId,
+        player1: p1,
+        player2: p2,
+        cards,
+        flipped: [],
+        matched: [],
+        scores: { [p1.id]: 0, [p2.id]: 0 },
+        turnPlayerId: p1.id
+      };
+    } else if (gameType === 'highstriker') {
+      initialGameData = {
+        gameType: 'highstriker',
+        status: 'active',
+        gameId,
+        player1: p1,
+        player2: p2,
+        rounds: [],
+        currentRound: 0,
+        p1RoundWins: 0,
+        p2RoundWins: 0,
+        phase: 'p1',
+        p1Hit: null,
+        p2Hit: null,
+        p1Score: null,
+        p2Score: null,
+        turnPlayerId: p1.id,
+        challengerId: p1.id
+      };
+    } else if (gameType === 'fallingboxes') {
+      initialGameData = {
+        gameType: 'fallingboxes',
+        status: 'active',
+        gameId,
+        player1: p1,
+        player2: p2,
+        rounds: [],
+        currentRound: 0,
+        p1TotalScore: 0,
+        p2TotalScore: 0,
+        p1Score: null,
+        p2Score: null,
+        phase: 'p1',
+        p1RoundScore: null,
+        p2RoundScore: null,
+        board: Array(6).fill(null).map(() => Array(7).fill(null)),
+        turnPlayerId: p1.id,
+        challengerId: p1.id
+      };
+    } else if (gameType === 'mathsquiz') {
+      initialGameData = {
+        ...mathsQuizInitialData(p1, p2),
+        gameId
+      };
+    } else if (gameType === 'findthematch') {
+      initialGameData = {
+        ...findTheMatchInitialData(p1, p2),
+        gameId
+      };
+    } else if (gameType === 'whoknowswhom') {
+      initialGameData = {
+        ...whoKnowsWhomInitialData(p1, p2),
+        gameId
+      };
+    } else if (gameType === 'redlight_greenlight') {
+      initialGameData = {
+        ...redLightGreenLightInitialData(p1, p2),
+        gameId
+      };
+    } else if (gameType === 'fruitcutting') {
+      initialGameData = {
+        gameType: 'fruitcutting',
+        status: 'active',
+        gameId,
+        player1: p1,
+        player2: p2,
+        rounds: [],
+        currentRound: 0,
+        p1TotalScore: 0,
+        p2TotalScore: 0,
+        p1Score: null,
+        p2Score: null,
+        phase: 'p1',
+        p1RoundScore: null,
+        p2RoundScore: null,
+        turnPlayerId: p1.id,
+        challengerId: p1.id
+      };
+    } else if (gameType === 'fluffyjump') {
+      initialGameData = {
+        gameType: 'fluffyjump',
+        status: 'active',
+        gameId,
+        player1: p1,
+        player2: p2,
+        rounds: [],
+        currentRound: 0,
+        p1TotalScore: 0,
+        p2TotalScore: 0,
+        p1Score: null,
+        p2Score: null,
+        phase: 'p1',
+        p1RoundScore: null,
+        p2RoundScore: null,
+        turnPlayerId: p1.id,
+        challengerId: p1.id
+      };
+    } else if (gameType === 'beerpong') {
+      initialGameData = {
+        gameType: 'beerpong',
+        status: 'active',
+        gameId,
+        player1: p1,
+        player2: p2,
+        rounds: [],
+        currentRound: 0,
+        p1TotalScore: 0,
+        p2TotalScore: 0,
+        p1Score: null,
+        p2Score: null,
+        phase: 'p1',
+        p1RoundScore: null,
+        p2RoundScore: null,
+        turnPlayerId: p1.id,
+        challengerId: p1.id
+      };
+    } else if (gameType === 'miniarchery') {
+      initialGameData = {
+        gameType: 'miniarchery',
+        status: 'active',
+        gameId,
+        player1: p1,
+        player2: p2,
+        rounds: [],
+        currentRound: 0,
+        p1TotalScore: 0,
+        p2TotalScore: 0,
+        p1Score: null,
+        p2Score: null,
+        phase: 'p1',
+        p1RoundScore: null,
+        p2RoundScore: null,
+        turnPlayerId: p1.id,
+        challengerId: p1.id
+      };
+    } else if (gameType === 'pogobowling') {
+      initialGameData = {
+        gameType: 'pogobowling',
+        status: 'active',
+        gameId,
+        player1: p1,
+        player2: p2,
+        rounds: [],
+        currentRound: 0,
+        p1TotalScore: 0,
+        p2TotalScore: 0,
+        p1Score: null,
+        p2Score: null,
+        phase: 'p1',
+        p1RoundScore: null,
+        p2RoundScore: null,
+        turnPlayerId: p1.id,
+        challengerId: p1.id
+      };
+    } else if (gameType === 'minigolf') {
+      initialGameData = {
+        gameType: 'minigolf',
+        status: 'active',
+        gameId,
+        player1: p1,
+        player2: p2,
+        rounds: [],
+        currentRound: 0,
+        p1TotalScore: 0,
+        p2TotalScore: 0,
+        p1Score: null,
+        p2Score: null,
+        phase: 'p1',
+        p1RoundScore: null,
+        p2RoundScore: null,
+        turnPlayerId: p1.id,
+        challengerId: p1.id
+      };
+    } else if (gameType === 'carrace') {
+      const initialGameData = {
+        ...carRaceInitialData(p1, p2),
+        gameId
+      };
+      setActiveGameData(initialGameData);
+      setGameArenaOpen(true);
+      return;
+    } else if (gameType === 'battleship') {
+      initialGameData = {
+        ...battleShipInitialData(p1, p2),
+        gameId
+      };
+    } else if (gameType === 'watersort') {
+      const initialGameData = {
+        ...waterSortInitialData(p1, p2),
+        gameId
+      };
+      setActiveGameData(initialGameData);
+      setGameArenaOpen(true);
+      return;
+    } else if (gameType === 'snakeladder') {
+      initialGameData = {
+        ...snakeLadderInitialData(p1, p2),
+        gameId
+      };
+    } else if (gameType === 'wordgame') {
+      const initialGameData = {
+        ...wordGameInitialData(p1, p2),
+        gameId
+      };
+      setActiveGameData(initialGameData);
+      setGameArenaOpen(true);
+      return;
+    } else if (gameType === 'spacebattle') {
+      const initialGameData = {
+        ...spaceBattleInitialData(p1, p2),
+        gameId
+      };
+      setActiveGameData(initialGameData);
+      setGameArenaOpen(true);
+      return;
+    } else if (gameType === 'jumpchicken') {
+      const initialGameData = {
+        ...jumpChickenInitialData(p1, p2),
+        gameId
+      };
+      setActiveGameData(initialGameData);
+      setGameArenaOpen(true);
+      return;
+    } else if (gameType === 'whackamole') {
+      const initialGameData = {
+        ...whackAMoleInitialData(p1, p2),
+        gameId
+      };
+      setActiveGameData(initialGameData);
+      setGameArenaOpen(true);
+      return;
+    } else if (gameType === 'drawandguess') {
+      const initialGameData = {
+        ...drawAndGuessInitialData(p1, p2),
+        gameId
+      };
+      setActiveGameData(initialGameData);
+      setGameArenaOpen(true);
+      return;
+    } else if (gameType === 'templerun') {
+      const initialGameData = {
+        ...templeRunInitialData(p1, p2),
+        gameId
+      };
+      setActiveGameData(initialGameData);
+      setGameArenaOpen(true);
+      return;
+    } else if (gameType === 'challengedraw') {
+      const initialGameData = {
+        ...challengeDrawInitialData(p1, p2),
+        gameId
+      };
+      setActiveGameData(initialGameData);
+      setGameArenaOpen(true);
+      return;
+    } else if (gameType === 'tinyfishing') {
+      const initialGameData = {
+        ...tinyFishingInitialData(p1, p2),
+        gameId
+      };
+      setActiveGameData(initialGameData);
+      setGameArenaOpen(true);
+      return;
+    } else if (gameType === 'tetries' || gameType === 'tetris') {
+      const initialGameData = {
+        ...tetriesInitialData(p1, p2),
+        gameId
+      };
+      setActiveGameData(initialGameData);
+      setGameArenaOpen(true);
+      return;
     }
 
+    // For challenge games, P1 plays first locally – don't send invite yet
+    if (CHALLENGE_GAME_TYPES.includes(initialGameData.gameType)) {
+      initialGameData.status = 'active';
+      initialGameData.turnPlayerId = p1.id;
+      initialGameData.challengerId = p1.id;
+      setActiveGameData(initialGameData);
+      setGameArenaOpen(true);
+      return;
+    }
+
+    // For Play While Chat games: stay in chat and send invite directly
+    if (mode === 'chat' || initialGameData.mode === 'chat') {
+      initialGameData.mode = 'chat';
+      activeGameDataRef.current = initialGameData;
+      setActiveGameData(initialGameData);
+      sendGameMoveMessage(initialGameData);
+      return;
+    }
+
+    // For live games (head-to-head realtime):
+    // Open GameArena3D on Player 1's screen immediately in waiting state,
+    // and send the invite message to Player 2. Both players play live in GameArena3D!
+    setActiveGameData(initialGameData);
+    setGameArenaOpen(true);
     sendGameMoveMessage(initialGameData);
   };
 
   const handleMicClick = () => {
     setIsRecording(true);
+  };
+
+  // ── Jerry Bot In-Chat Assist: fetch reply suggestions ───────────────────
+  const fetchJerrySuggestions = async (lastMsg) => {
+    setJerryLoading(true);
+    setJerrySuggestions([]);
+
+    const cleanMsg = (typeof lastMsg === 'string' ? lastMsg : '').trim();
+
+    // Contextual fallback reply generator
+    const getFallbackReplies = (msg) => {
+      const trimmed = (msg || '').trim();
+      const lower = trimmed.toLowerCase();
+      if (!trimmed) {
+        return [
+          "Hey! How's your day going? 😊",
+          "Hey there! 👋",
+          "What are you up to today?",
+          "Hope you're having a great day! ✨",
+          "Hey, got a quick minute?"
+        ];
+      }
+
+      // Check for simple math expressions (e.g., 1+1=?, 5*5, 100/4)
+      const mathMatch = trimmed.match(/^(\d+(?:\.\d+)?)\s*([\+\-\*\/xX×÷])\s*(\d+(?:\.\d+)?)/);
+      if (mathMatch) {
+        const n1 = parseFloat(mathMatch[1]);
+        const op = mathMatch[2];
+        const n2 = parseFloat(mathMatch[3]);
+        let ans = null;
+        if (op === '+') ans = n1 + n2;
+        else if (op === '-') ans = n1 - n2;
+        else if (op === '*' || op.toLowerCase() === 'x' || op === '×') ans = n1 * n2;
+        else if ((op === '/' || op === '÷') && n2 !== 0) ans = n1 / n2;
+        if (ans !== null) {
+          const resStr = Number.isInteger(ans) ? String(ans) : ans.toFixed(2);
+          return [
+            `It's ${resStr}! 😄`,
+            `${resStr}, easy one 😉`,
+            `The answer is ${resStr}!`,
+            `${resStr} obviously! 💯`,
+            `Haha ${resStr} of course! ✨`
+          ];
+        }
+      }
+
+      if (lower.includes('?') || lower.startsWith('can ') || lower.startsWith('are ') || lower.startsWith('do ') || lower.startsWith('will ') || lower.startsWith('how ') || lower.startsWith('what ') || lower.startsWith('where ') || lower.startsWith('when ')) {
+        return [
+          "Yes, absolutely! 😊",
+          "Not really, what about you?",
+          "Let me check and get back to you 🤔",
+          "Sounds like a plan! Let's do it 🎉",
+          "Tell me more about it!"
+        ];
+      }
+      if (lower.includes('hi') || lower.includes('hello') || lower.includes('hey')) {
+        return [
+          "Hey! Great to hear from you 😊",
+          "Hello! How have you been? 👋",
+          "Hey! What's up? ✨",
+          "Hi! Hope your day is going well!",
+          "Hey there, good to see you!"
+        ];
+      }
+      if (lower.includes('thank') || lower.includes('thx')) {
+        return [
+          "You're welcome! 😊",
+          "Anytime! 👍",
+          "Glad I could help! ✨",
+          "No problem at all!",
+          "Always happy to help! 🎉"
+        ];
+      }
+      if (lower.includes('bye') || lower.includes('goodnight') || lower.includes('night') || lower.includes('see you')) {
+        return [
+          "See you later! 👋",
+          "Take care! Have a great one 😊",
+          "Good night, sleep well! 🌙",
+          "Catch you soon! ✨",
+          "Bye for now! 👋"
+        ];
+      }
+      return [
+        "Sounds good! 😊",
+        "Sure, sounds fun! 👍",
+        "Tell me more 👀",
+        "Let's go! 🎉",
+        "Totally agree! 😂"
+      ];
+    };
+
+    // If there is no incoming message to respond to, provide starter replies with a natural buffer loading delay
+    if (!cleanMsg) {
+      setTimeout(() => {
+        setJerrySuggestions(getFallbackReplies(''));
+        setJerryLoading(false);
+      }, 550);
+      return;
+    }
+
+    try {
+      const apiKey = (process.env.REACT_APP_GROQ_API_KEY || '').trim();
+      if (!apiKey) {
+        setTimeout(() => {
+          setJerrySuggestions(getFallbackReplies(cleanMsg));
+          setJerryLoading(false);
+        }, 550);
+        return;
+      }
+
+      const prompt = `You are Jerry Bot ✨ in the Juicy chat app.
+The user received this incoming chat message: "${cleanMsg}".
+Analyze what this message is actually asking, saying, or calculating:
+- If it is a question, math problem (e.g. "1+1=?"), riddle, or fact query: YOU MUST PROVIDE THE ACTUAL CORRECT ANSWER/SOLUTION (e.g. "It's 2! 😄", "The answer is 2", "2! Easy one 😉") along with natural reply options.
+- If it is a conversation, plan, greeting, or comment: provide smart, natural, contextual replies matching the conversation.
+Format: Return ONLY a valid JSON array of 5 short strings. No markdown, no intro.
+Example: ["Answer 1", "Answer 2", "Answer 3", "Answer 4", "Answer 5"]`;
+
+      const callGroqModel = async (modelName) => {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4500);
+        try {
+          const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+            signal: controller.signal,
+            body: JSON.stringify({
+              model: modelName,
+              messages: [{ role: 'user', content: prompt }],
+              temperature: 0.6,
+              max_tokens: 250
+            })
+          });
+          clearTimeout(timeoutId);
+          if (res.ok) {
+            const data = await res.json();
+            const raw = data?.choices?.[0]?.message?.content || '';
+            const match = raw.match(/\[[\s\S]*\]/);
+            if (match) {
+              const arr = JSON.parse(match[0]);
+              if (Array.isArray(arr) && arr.length > 0) {
+                return arr.slice(0, 5).map(s => String(s).trim());
+              }
+            }
+          } else {
+            clearTimeout(timeoutId);
+            const errData = await res.json().catch(() => ({}));
+            console.warn(`Groq error (${modelName}):`, errData);
+          }
+        } catch (err) {
+          clearTimeout(timeoutId);
+          console.warn(`Groq assist failed with model ${modelName}:`, err);
+        }
+        return null;
+      };
+
+      const modelsToTry = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
+      for (const m of modelsToTry) {
+        const results = await callGroqModel(m);
+        if (results && results.length > 0) {
+          setJerrySuggestions(results);
+          setJerryLoading(false);
+          return;
+        }
+      }
+    } catch (e) {
+      console.warn('Jerry assist fetch failed:', e);
+    }
+
+    // Fallback if API fails or parse fails
+    setJerrySuggestions(getFallbackReplies(cleanMsg));
+    setJerryLoading(false);
   };
 
   const handleTyping = (e) => {
@@ -2296,27 +3552,95 @@ const ChatPage = () => {
       if (maybe) replyObj = maybe;
     }
 
+    // Handle live 3D game sync on incoming socket messages
+    if (cleanedText && cleanedText.startsWith('JUICY_GAME:')) {
+      try {
+        const jsonStr = cleanedText.indexOf('{') !== -1 ? cleanedText.slice(cleanedText.indexOf('{')) : cleanedText.substring(11);
+        const incomingGameData = JSON.parse(jsonStr);
+        const myIdStr = user ? String(user._id) : '';
+        const p1IdStr = String(incomingGameData.player1?.id || incomingGameData.player1Id || '');
+        const p2IdStr = String(incomingGameData.player2?.id || incomingGameData.player2Id || '');
+
+        if (myIdStr && (myIdStr === p1IdStr || myIdStr === p2IdStr)) {
+          const isChallengeGame = [
+            'highstriker', 'fallingboxes', 'fruitcutting', 'fluffyjump', 'beerpong',
+            'miniarchery', 'pogobowling', 'minigolf', 'carrace', 'watersort',
+            'wordgame', 'spacebattle', 'jumpchicken', 'whackamole', 'drawandguess', 'challengedraw', 'templerun', 'tinyfishing', 'tetries', 'tetris'
+          ].includes(incomingGameData.gameType);
+
+          const isCurrentGameActiveInArena = Boolean(
+            activeGameDataRef.current &&
+            incomingGameData.gameId &&
+            String(activeGameDataRef.current.gameId) === String(incomingGameData.gameId)
+          );
+
+          if (incomingGameData.status === 'declined' || incomingGameData.status === 'ended' || incomingGameData.status === 'closed') {
+            if (isCurrentGameActiveInArena) {
+              activeGameDataRef.current = null;
+              setActiveGameData(null);
+              setGameArenaOpen(false);
+            }
+          } else if (incomingGameData.status === 'p1_done' || (incomingGameData.status === 'invited' && isChallengeGame)) {
+            // P1 finished challenge: if arena was open for P1, close it
+            if (isCurrentGameActiveInArena) {
+              activeGameDataRef.current = incomingGameData;
+              setActiveGameData(incomingGameData);
+              setGameArenaOpen(false);
+            }
+          } else if (isCurrentGameActiveInArena) {
+            // Only update activeGameData if user is actively in GameArena3D for this game
+            activeGameDataRef.current = incomingGameData;
+            setActiveGameData(incomingGameData);
+
+            // If challenge game P2 phase logic requires closing for P1
+            const isP1 = myIdStr === p1IdStr;
+            const p2Phases = ['p2', 'p2_challenge', 'p2_racing', 'p2_running', 'p2_sorting', 'p2_finding', 'p2_battle', 'p2_jumping'];
+            const isP1WaitingForP2 = isChallengeGame && isP1 && p2Phases.includes(incomingGameData.phase);
+            if (isP1WaitingForP2) {
+              setGameArenaOpen(false);
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Error parsing incoming JUICY_GAME data:', err);
+      }
+    }
+
     setMessages(prev => {
       const updated = { ...prev };
       if (!updated[otherId]) updated[otherId] = [];
 
       // For sender's own messages, check if it exists with a local ID and update it with database ID
       if (isSenderCurrentUser) {
-        // Try to match by the original message.id (which the client set when sending) against local id or localId
-        const originalId = message.id;
+        // Try to match by the original message.id or localId (which the client set when sending)
+        const originalId = message.localId || message.id;
         let msgIndex = -1;
         if (originalId) {
           msgIndex = updated[otherId].findIndex(m =>
             String(m.id) === String(originalId) || String(m.localId) === String(originalId)
           );
         }
-        // Fallback: match by senderId + receiverId for messages without localId (e.g., images)
+        if (msgIndex === -1 && message.localId) {
+          msgIndex = updated[otherId].findIndex(m =>
+            String(m.id) === String(message.localId) || String(m.localId) === String(message.localId)
+          );
+        }
+        // Fallback: match by senderId + receiverId + content for messages without localId (e.g., images/stickers/doodles)
+        // NOTE: We must also match on content (image/audio/document) to avoid matching the WRONG pending message
         if (msgIndex === -1) {
           msgIndex = updated[otherId].findIndex(m =>
             String(m.senderId) === String(senderId) &&
             String(m.receiverId) === String(receiverId) &&
-            m.id !== String(message._id) && // Make sure it's not already the DB ID
-            m.id !== msgId
+            String(m.id) !== String(message._id) &&
+            String(m.id) !== String(msgId) &&
+            // Content must match too — otherwise we could grab a different image sent earlier
+            (
+              (message.image && m.image && m.image === message.image) ||
+              (message.audio && m.audio && m.audio === message.audio) ||
+              (message.document && m.document && m.document === message.document) ||
+              (message.text && m.text && m.text === cleanedText) ||
+              (!message.image && !message.audio && !message.document && !m.image && !m.audio && !m.document)
+            )
           );
         }
 
@@ -2324,28 +3648,53 @@ const ChatPage = () => {
           // Update existing local message with database ID for proper read receipt tracking
           updated[otherId][msgIndex] = {
             ...updated[otherId][msgIndex],
-            id: msgId, // Update to database ID
-            read: message.read || false,
-            readAt: message.readAt || null
+            id: String(message._id || msgId),
+            _id: String(message._id || msgId),
+            delivered: message.delivered ?? true,
+            read: message.read ?? updated[otherId][msgIndex].read,
+            readAt: message.readAt || updated[otherId][msgIndex].readAt
           };
           return updated;
         }
       }
 
       // avoid duplicates by checking local ID, database ID, localId, and content signature
-      const isDuplicate = updated[otherId].some(m =>
-        (msgId && String(m.id) === String(msgId)) ||
-        (message._id && String(m.id) === String(message._id)) ||
-        (message.id && String(m.id) === String(message.id)) ||
-        (m.localId && (String(m.localId) === String(message.id) || String(m.localId) === String(message._id) || String(m.localId) === String(msgId))) ||
-        (m.text && cleanedText && String(m.senderId) === String(senderId) && m.text === cleanedText && Math.abs(new Date(m.createdAt || m.timestamp || 0).getTime() - new Date(message.timestamp || Date.now()).getTime()) < 4000)
-      );
+      const msgTimestamp = new Date(message.timestamp || Date.now()).getTime();
+      const isDuplicate = updated[otherId].some(m => {
+        // 1. ID-based checks
+        if (msgId && String(m.id) === String(msgId)) return true;
+        if (message._id && String(m.id) === String(message._id)) return true;
+        if (message.id && String(m.id) === String(message.id)) return true;
+        if (m.localId && (
+          String(m.localId) === String(message.id) ||
+          String(m.localId) === String(message._id) ||
+          String(m.localId) === String(msgId)
+        )) return true;
+
+        // 2. Content + sender + time-window check (catches images/stickers/doodles too)
+        const timeDiff = Math.abs(new Date(m.createdAt || m.timestamp || 0).getTime() - msgTimestamp);
+        if (timeDiff >= 8000) return false; // outside 8s window — definitely not a dup
+        if (String(m.senderId) !== String(senderId)) return false;
+
+        // Text messages
+        if (m.text && cleanedText && m.text === cleanedText) return true;
+        // Image messages (doodles/stickers/photos)
+        if (message.image && m.image && m.image === message.image) return true;
+        // Audio messages
+        if (message.audio && m.audio && m.audio === message.audio) return true;
+        // Document messages
+        if (message.document && m.document && m.document === message.document) return true;
+
+        return false;
+      });
       if (!isDuplicate) {
         // Move conversation to top of stable chat list on new message
         moveChatToTop(otherId);
 
-        updated[otherId].push({
+        const newEntry = {
           id: msgId,
+          _id: message._id ? String(message._id) : msgId,
+          localId: message.localId || msgId,
           sender: message.senderUsername || message.sender || senderId,
           senderId,
           receiverId,
@@ -2363,9 +3712,45 @@ const ChatPage = () => {
           timestamp: formatTime(new Date(message.timestamp || Date.now())),
           date: formatDate(new Date(message.timestamp || Date.now())),
           createdAt: message.timestamp || new Date().toISOString(),
+          delivered: message.delivered ?? true,
           read: message.read || false,
           readAt: message.readAt || null
-        });
+        };
+
+        // For incoming game messages:
+        // If mode === 'chat', each move is a new chat message bubble
+        // If live / 3D Arena game, replace existing message with same gameId to prevent duplicate bubbles
+        if (cleanedText && cleanedText.startsWith('JUICY_GAME:')) {
+          try {
+            const jsonStr = cleanedText.indexOf('{') !== -1 ? cleanedText.slice(cleanedText.indexOf('{')) : cleanedText.substring(11);
+            const incomingGd = JSON.parse(jsonStr);
+            if (incomingGd.gameId && incomingGd.mode !== 'chat') {
+              const existingIdx = updated[otherId].findIndex(m => {
+                if (!m.text || !m.text.startsWith('JUICY_GAME:')) return false;
+                try {
+                  const js = m.text.indexOf('{') !== -1 ? m.text.slice(m.text.indexOf('{')) : m.text.substring(11);
+                  const d = JSON.parse(js);
+                  return String(d.gameId) === String(incomingGd.gameId);
+                } catch { return false; }
+              });
+              if (existingIdx !== -1) {
+                updated[otherId] = [
+                  ...updated[otherId].slice(0, existingIdx),
+                  newEntry,
+                  ...updated[otherId].slice(existingIdx + 1)
+                ];
+              } else {
+                updated[otherId].push(newEntry);
+              }
+            } else {
+              updated[otherId].push(newEntry);
+            }
+          } catch {
+            updated[otherId].push(newEntry);
+          }
+        } else {
+          updated[otherId].push(newEntry);
+        }
 
         // increment unread if not currently viewing that conversation (only for received messages)
         if (!isSenderCurrentUser && (!selectedUser || String(selectedUser._id) !== otherId)) {
@@ -2472,14 +3857,28 @@ const ChatPage = () => {
     const handleReceiveMessageWrapper = (message) => {
       handleReceiveMessage(message);
 
-      // Emit read receipt to sender
-      if (message._id && message.senderId && user && String(message.receiverId) === String(user._id)) {
-        setTimeout(() => {
+      if (message && message.senderId && user && String(message.receiverId) === String(user._id)) {
+        const msgDocId = message._id || message.id;
+        // 1. Instantly acknowledge message delivery to sender (WhatsApp Double Grey Tick)
+        socket.emit('message_delivered', {
+          messageId: msgDocId,
+          localId: message.localId,
+          senderId: message.senderId
+        });
+
+        // 2. If receiver is actively inside this conversation, emit read receipt immediately (WhatsApp Double Blue Tick)
+        const isActivelyViewingChat = selectedUserRef.current && String(selectedUserRef.current._id) === String(message.senderId);
+        if (isActivelyViewingChat) {
           socket.emit('mark_message_read', {
-            messageId: message._id,
+            messageId: msgDocId,
+            localId: message.localId,
             senderId: message.senderId
           });
-        }, 500); // Small delay to ensure message is processed
+          socket.emit('mark_conversation_read', {
+            senderId: message.senderId,
+            receiverId: user._id
+          });
+        }
       }
     };
 
@@ -2532,16 +3931,119 @@ const ChatPage = () => {
       });
     };
 
-    // Listen for read receipts from receiver
-    const handleMessageRead = ({ messageId }) => {
+    // Listen for real-time read receipts from receiver (WhatsApp Double Blue Tick)
+    const handleMessageRead = (data) => {
+      if (!data) return;
+      const targetId = data.messageId ? String(data.messageId) : null;
+      const targetLocalId = data.localId ? String(data.localId) : null;
+      const idList = Array.isArray(data.messageIds) ? data.messageIds.map(String) : (targetId ? [targetId] : []);
+      const idSet = new Set(idList);
+
       setMessages(prev => {
         const updated = { ...prev };
         Object.keys(updated).forEach(key => {
-          updated[key] = updated[key].map(msg =>
-            (msg.id === messageId || msg.id === String(messageId) || String(msg.id) === String(messageId))
-              ? { ...msg, read: true, readAt: new Date() }
-              : msg
-          );
+          if (!Array.isArray(updated[key])) return;
+          updated[key] = updated[key].map(msg => {
+            const mId = String(msg.id);
+            const m_Id = msg._id ? String(msg._id) : null;
+            const mLocalId = msg.localId ? String(msg.localId) : null;
+
+            const isMatch =
+              (targetId && (mId === targetId || m_Id === targetId || mLocalId === targetId)) ||
+              (targetLocalId && (mId === targetLocalId || mLocalId === targetLocalId)) ||
+              (idSet.size > 0 && (idSet.has(mId) || (m_Id && idSet.has(m_Id)) || (mLocalId && idSet.has(mLocalId))));
+
+            if (isMatch) {
+              return { ...msg, read: true, delivered: true, readAt: msg.readAt || new Date() };
+            }
+            return msg;
+          });
+        });
+        return updated;
+      });
+    };
+
+    const handleMessagesRead = ({ senderId, receiverId, messageIds }) => {
+      setMessages(prev => {
+        const updated = { ...prev };
+        const idSet = Array.isArray(messageIds) ? new Set(messageIds.map(String)) : null;
+        const targetKeys = receiverId ? [String(receiverId)] : Object.keys(updated);
+
+        targetKeys.forEach(key => {
+          if (!Array.isArray(updated[key])) return;
+          updated[key] = updated[key].map(msg => {
+            const isSentByMe = (user && String(msg.senderId) === String(user._id)) || msg.sender === 'You';
+            if (!isSentByMe) return msg;
+
+            const mId = String(msg.id);
+            const m_Id = msg._id ? String(msg._id) : null;
+            const mLocalId = msg.localId ? String(msg.localId) : null;
+
+            const shouldMark = !idSet || idSet.has(mId) || (m_Id && idSet.has(m_Id)) || (mLocalId && idSet.has(mLocalId));
+            if (shouldMark) {
+              return { ...msg, read: true, delivered: true, readAt: msg.readAt || new Date() };
+            }
+            return msg;
+          });
+        });
+        return updated;
+      });
+    };
+
+    // Listen for delivery receipts (WhatsApp Double Grey Tick)
+    const handleMessageDelivered = (data) => {
+      if (!data) return;
+      const targetId = data.messageId ? String(data.messageId) : null;
+      const targetLocalId = data.localId ? String(data.localId) : null;
+      const idList = Array.isArray(data.messageIds) ? data.messageIds.map(String) : (targetId ? [targetId] : []);
+      const idSet = new Set(idList);
+
+      setMessages(prev => {
+        const updated = { ...prev };
+        Object.keys(updated).forEach(key => {
+          if (!Array.isArray(updated[key])) return;
+          updated[key] = updated[key].map(msg => {
+            const mId = String(msg.id);
+            const m_Id = msg._id ? String(msg._id) : null;
+            const mLocalId = msg.localId ? String(msg.localId) : null;
+
+            const isMatch =
+              (targetId && (mId === targetId || m_Id === targetId || mLocalId === targetId)) ||
+              (targetLocalId && (mId === targetLocalId || mLocalId === targetLocalId)) ||
+              (idSet.size > 0 && (idSet.has(mId) || (m_Id && idSet.has(m_Id)) || (mLocalId && idSet.has(mLocalId))));
+
+            if (isMatch && !msg.read) {
+              return { ...msg, delivered: true };
+            }
+            return msg;
+          });
+        });
+        return updated;
+      });
+    };
+
+    const handleMessagesDelivered = ({ messageIds, receiverId }) => {
+      setMessages(prev => {
+        const updated = { ...prev };
+        const idSet = Array.isArray(messageIds) ? new Set(messageIds.map(String)) : null;
+        const targetKeys = receiverId ? [String(receiverId)] : Object.keys(updated);
+
+        targetKeys.forEach(key => {
+          if (!Array.isArray(updated[key])) return;
+          updated[key] = updated[key].map(msg => {
+            const isSentByMe = (user && String(msg.senderId) === String(user._id)) || msg.sender === 'You';
+            if (!isSentByMe) return msg;
+
+            const mId = String(msg.id);
+            const m_Id = msg._id ? String(msg._id) : null;
+            const mLocalId = msg.localId ? String(msg.localId) : null;
+
+            const shouldMark = !idSet || idSet.has(mId) || (m_Id && idSet.has(m_Id)) || (mLocalId && idSet.has(mLocalId));
+            if (shouldMark && !msg.read) {
+              return { ...msg, delivered: true };
+            }
+            return msg;
+          });
         });
         return updated;
       });
@@ -2590,18 +4092,38 @@ const ChatPage = () => {
       const currentToken = localStorage.getItem('token');
       if (data && data.token === currentToken) {
         toast.error('This device has been remotely unlinked.');
-        localStorage.removeItem('userId');
-        localStorage.removeItem('token');
-        localStorage.removeItem('username');
-        localStorage.removeItem('profileImage');
+        const currentUserId = localStorage.getItem('userId');
         if (typeof window !== 'undefined' && window.Capacitor) {
           const { AudioRoute } = window.Capacitor.Plugins || {};
           if (AudioRoute && typeof AudioRoute.clearSession === 'function') {
             AudioRoute.clearSession().catch(() => { });
           }
         }
-        socket.disconnect();
-        setTimeout(() => { window.location.href = "/signin"; }, 500);
+        if (socket) {
+          try {
+            socket.disconnect();
+          } catch (e) { }
+        }
+        try {
+          const savedTheme = localStorage.getItem('appTheme');
+          localStorage.clear();
+          if (savedTheme) {
+            localStorage.setItem('appTheme', savedTheme);
+          }
+        } catch (e) { }
+        try {
+          sessionStorage.clear();
+        } catch (e) { }
+        try {
+          window.dispatchEvent(new CustomEvent('juicy_user_logged_out', { detail: { userId: currentUserId } }));
+          window.dispatchEvent(new Event('storage'));
+        } catch (e) { }
+        navigate('/signin', { replace: true });
+        setTimeout(() => {
+          if (window.location.pathname !== '/signin') {
+            window.location.replace('/signin');
+          }
+        }, 150);
       }
     };
 
@@ -2613,6 +4135,9 @@ const ChatPage = () => {
     socket.on('delete_message', handleServerDelete);
     socket.on('message_edited', handleMessageEdited);
     socket.on('message_read', handleMessageRead);
+    socket.on('messages_read', handleMessagesRead);
+    socket.on('message_delivered', handleMessageDelivered);
+    socket.on('messages_delivered', handleMessagesDelivered);
     socket.on('message_reacted', handleMessageReacted);
     socket.on('friend_request_received', handleFriendRequestReceived);
     socket.on('logout_device', handleLogoutDevice);
@@ -2626,11 +4151,35 @@ const ChatPage = () => {
       socket.off('delete_message', handleServerDelete);
       socket.off('message_edited', handleMessageEdited);
       socket.off('message_read', handleMessageRead);
+      socket.off('messages_read', handleMessagesRead);
+      socket.off('message_delivered', handleMessageDelivered);
+      socket.off('messages_delivered', handleMessagesDelivered);
       socket.off('message_reacted', handleMessageReacted);
       socket.off('friend_request_received', handleFriendRequestReceived);
       socket.off('logout_device', handleLogoutDevice);
     };
   }, [socket, handleReceiveMessage, user]);
+
+  // ── Instantly reflect sent friend requests in bell badge + UserProfile tab ──
+  useEffect(() => {
+    const handleSentRequest = (e) => {
+      const req = e.detail;
+      if (!req) return;
+      const currentUserId = user?._id ? String(user._id) : localStorage.getItem('userId');
+      // Only add to list if the request is directed to the current user (self-test scenario)
+      // or if receiverId matches. For real use, this shows the outgoing request preview.
+      if (req.receiverId && currentUserId && String(req.receiverId) === currentUserId) {
+        setFriendRequestsList(prev => {
+          const reqSenderId = String(req.senderId || req._id);
+          const exists = (prev || []).some(r => String(r.senderId || r._id) === reqSenderId);
+          if (exists) return prev;
+          return [req, ...(prev || [])];
+        });
+      }
+    };
+    window.addEventListener('juicy_friend_request_sent', handleSentRequest);
+    return () => window.removeEventListener('juicy_friend_request_sent', handleSentRequest);
+  }, [user]);
 
   useEffect(() => {
     if (!socket || !user || !selectedUser) return;
@@ -2683,6 +4232,7 @@ const ChatPage = () => {
 
                 return {
                   id: String(msg._id),
+                  _id: String(msg._id),
                   sender: msg.senderUsername || senderId,
                   senderId: senderId,
                   receiverId: String(msg.receiverId),
@@ -2697,6 +4247,7 @@ const ChatPage = () => {
                   documentData: msg.documentData || '',
                   contact: msg.contact || null,
                   replyTo: replyObj,
+                  delivered: msg.delivered ?? (msg.read ? true : false),
                   read: msg.read || false,
                   readAt: msg.readAt || null,
                   reactions: msg.reactions || [],
@@ -2770,67 +4321,103 @@ const ChatPage = () => {
     }
   }, [selectedUser, messages]);
 
-  // Mark all unread messages as read when conversation is opened
-  useEffect(() => {
-    if (!selectedUser || !user || !socket) return;
+  // Ref to track message IDs already emitted as read — prevents double-emitting on re-renders
+  const markedReadRef = useRef(new Set());
 
-    const unreadMessages = (messages[selectedUser._id] || []).filter(
+  // Reset markedReadRef whenever we switch to a different conversation
+  useEffect(() => {
+    markedReadRef.current = new Set();
+  }, [selectedUser?._id]);
+
+  // Core helper: marks unread messages from the selected user as seen (local + socket)
+  // Safe to call multiple times — uses markedReadRef to skip already-emitted IDs
+  const markVisibleMessagesRead = useCallback(() => {
+    if (!selectedUser || !user || !socket) return;
+    const targetUserId = String(selectedUser._id);
+
+    // Instantly notify server that current user has opened and viewed target user's conversation (WhatsApp Blue Tick)
+    socket.emit('mark_conversation_read', {
+      senderId: targetUserId,
+      receiverId: String(user._id)
+    });
+
+    const currentMsgs = (messagesRef.current && messagesRef.current[targetUserId]) || (messages && messages[targetUserId]) || [];
+    const unreadMessages = currentMsgs.filter(
       msg =>
-        String(msg.senderId) === String(selectedUser._id) &&
-        !msg.read
+        String(msg.senderId) === targetUserId &&
+        !msg.read &&
+        !markedReadRef.current.has(String(msg.id)) &&
+        !markedReadRef.current.has(String(msg._id))
     );
 
-    if (unreadMessages.length > 0) {
-      // Check if any unread message contains celebratory wish keywords or love/like keywords to auto-trigger pop/heart animation
-      let firstWishType = null;
-      const heartTriggerIds = [];
-      for (const msg of unreadMessages) {
-        if (msg.text) {
-          const wishType = detectWishType(msg.text);
-          if (wishType && !playedWishesRef.current.has(msg.id)) {
-            playedWishesRef.current.add(msg.id);
-            firstWishType = wishType;
-          }
-          if (detectHeartKeyword(msg.text) && !playedWishesRef.current.has(msg.id)) {
-            playedWishesRef.current.add(msg.id);
-            heartTriggerIds.push(msg.id);
-          }
+    if (unreadMessages.length === 0) return;
+
+    // Animations for wish/heart keywords
+    let firstWishType = null;
+    const heartTriggerIds = [];
+    for (const msg of unreadMessages) {
+      if (msg.text) {
+        const wishType = detectWishType(msg.text);
+        if (wishType && !playedWishesRef.current.has(msg.id)) {
+          playedWishesRef.current.add(msg.id);
+          firstWishType = wishType;
+        }
+        if (detectHeartKeyword(msg.text) && !playedWishesRef.current.has(msg.id)) {
+          playedWishesRef.current.add(msg.id);
+          heartTriggerIds.push(msg.id);
         }
       }
-      if (firstWishType) {
-        setTimeout(() => triggerPopAnimation(firstWishType), 400);
-      }
-      if (heartTriggerIds.length > 0) {
-        heartTriggerIds.forEach(id => {
-          setTimeout(() => triggerHeartAnimation(id), 400);
-        });
-      }
-
-      // Mark all unread messages as read in local state
-      setMessages(prev => {
-        const updated = { ...prev };
-        const userId = String(selectedUser._id);
-
-        if (updated[userId]) {
-          updated[userId] = updated[userId].map(msg =>
-            String(msg.senderId) === String(selectedUser._id) && !msg.read
-              ? { ...msg, read: true, readAt: new Date() }
-              : msg
-          );
-        }
-
-        return updated;
-      });
-
-      // Emit read receipts to sender for all unread messages
-      unreadMessages.forEach(msg => {
-        socket.emit('mark_message_read', {
-          messageId: msg.id,
-          senderId: msg.senderId
-        });
-      });
     }
-  }, [selectedUser, user, socket]);
+    if (firstWishType) setTimeout(() => triggerPopAnimation(firstWishType), 400);
+    heartTriggerIds.forEach(id => setTimeout(() => triggerHeartAnimation(id), 400));
+
+    // Mark all found unread messages as emitted BEFORE state update to prevent race
+    unreadMessages.forEach(msg => {
+      markedReadRef.current.add(String(msg.id));
+      if (msg._id) markedReadRef.current.add(String(msg._id));
+    });
+
+    // Update local state: flip read=false → read=true
+    setMessages(prev => {
+      const updated = { ...prev };
+      if (updated[targetUserId]) {
+        const unreadIds = new Set(unreadMessages.map(m => String(m.id)));
+        unreadMessages.forEach(m => { if (m._id) unreadIds.add(String(m._id)); });
+        updated[targetUserId] = updated[targetUserId].map(msg =>
+          (unreadIds.has(String(msg.id)) || (msg._id && unreadIds.has(String(msg._id))))
+            ? { ...msg, read: true, delivered: true, readAt: new Date() }
+            : msg
+        );
+      }
+      return updated;
+    });
+
+    // Emit socket read receipts to sender (WhatsApp-style real-time tick update)
+    unreadMessages.forEach(msg => {
+      socket.emit('mark_message_read', {
+        messageId: msg._id || msg.id,
+        localId: msg.localId,
+        senderId: msg.senderId
+      });
+    });
+  }, [selectedUser, user, socket, detectWishType, detectHeartKeyword, triggerPopAnimation, triggerHeartAnimation]);
+
+  // Effect 1: Trigger mark-as-read whenever the active chat or socket changes
+  useEffect(() => {
+    markVisibleMessagesRead();
+  }, [selectedUser, user, socket, markVisibleMessagesRead]);
+
+  // Effect 2: WhatsApp real-time — re-trigger whenever the message list for the active
+  // chat updates (e.g. fetchHistoricalMessages loads DB messages with read:false AFTER
+  // the chat is opened, or a new incoming message arrives while chat is open)
+  const selectedUserMsgsKey = selectedUser
+    ? (messages[selectedUser._id] || []).map(m => `${m.id}:${m.read}`).join(',')
+    : '';
+  useEffect(() => {
+    if (!selectedUser || !user || !socket) return;
+    markVisibleMessagesRead();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedUserMsgsKey]);
 
   useEffect(() => {
     if (user && user._id) {
@@ -2980,7 +4567,7 @@ const ChatPage = () => {
       if (currentUserId) {
         try {
           localStorage.setItem(`juicy_chat_order_${currentUserId}`, JSON.stringify(next));
-        } catch (e) {}
+        } catch (e) { }
       }
       return next;
     });
@@ -2994,8 +4581,10 @@ const ChatPage = () => {
       dbFriends.forEach(f => {
         if (f && f._id) {
           const idStr = String(f._id);
+          const resolvedPic = getProfileImageSrc(f.profilePic || f.image || f.profileImage) || undefined;
           membersMap.set(idStr, {
             ...f,
+            profilePic: resolvedPic,
             online: onlineUserIds.includes(idStr)
           });
         }
@@ -3006,8 +4595,10 @@ const ChatPage = () => {
       if (u && u._id) {
         const idStr = String(u._id);
         if (!membersMap.has(idStr)) {
+          const resolvedPic = getProfileImageSrc(u.profilePic || u.image || u.profileImage) || undefined;
           membersMap.set(idStr, {
             ...u,
+            profilePic: resolvedPic,
             online: onlineUserIds.includes(idStr)
           });
         }
@@ -3053,36 +4644,145 @@ const ChatPage = () => {
     videoCall,
     initiateCallHandler,
     handleCallEnd,
-    answerCallHandler
+    answerCallHandler,
+    prewarmCallerMedia
   } = useInitializeCalls(socket, user, selectedUser, dbFriends, setCallLogs);
 
   useEffect(() => {
     videoCallRef.current = videoCall;
   }, [videoCall]);
 
-  // Auto-answer calls accepted from background
+  // ✅ Auto-show call screen when a new call starts; reset states when call ends
   useEffect(() => {
-    if (videoCall && videoCall.receivingCall && videoCall.callerSignal) {
-      const pendingStr = sessionStorage.getItem('pendingCallAccept');
+    if (videoCall?.callAccepted && videoCall?.callStarted) {
+      setShowCallScreen(true);
+      setIsPipMode(false);
+    }
+    if (!videoCall?.callStarted) {
+      // Reset for next call
+      setShowCallScreen(true);
+      setIsPipMode(false);
+    }
+  }, [videoCall?.callAccepted, videoCall?.callStarted]);
+
+
+  // ✅ Set window.__juicyVideoCallActive & window.__juicyCallActive so MainActivity.java and App.js
+  // know when a call is active (for auto-entering PiP or moving to background on back-press/home)
+  useEffect(() => {
+    const isCallActive = Boolean(videoCall?.calling || videoCall?.callAccepted || videoCall?.callStarted);
+    const isVideoCallActive = Boolean(isCallActive && videoCall?.callType === 'video');
+    window.__juicyCallActive = isCallActive;
+    window.__juicyVideoCallActive = isVideoCallActive;
+    return () => {
+      window.__juicyCallActive = false;
+      window.__juicyVideoCallActive = false;
+    };
+  }, [videoCall?.callStarted, videoCall?.callType]);
+
+  // ✅ Listen for Android native PiP mode changes — hide controls in PiP (WhatsApp style)
+  useEffect(() => {
+    const handlePipChange = (e) => {
+      const inPip = e?.detail?.isPip === true;
+      console.log('📺 [PiP] Mode changed:', inPip);
+      setIsPipMode(inPip);
+      if (inPip) {
+        // Ensure call screen is "visible" so video element stays mounted
+        setShowCallScreen(true);
+      }
+    };
+    window.addEventListener('juicyPipModeChanged', handlePipChange);
+    return () => window.removeEventListener('juicyPipModeChanged', handlePipChange);
+  }, []);
+
+  // ✅ [BackgroundCall] Restore call screen on:
+  //   1. 'juicyReturnToCall' event — fired by MainActivity when user taps the call notification
+  //   2. Capacitor appStateChange — fired when app comes to foreground from Home/other-app
+  // In both cases we only set showCallScreen=true — we do NOT create new connections.
+  useEffect(() => {
+    // Handler 1: notification tap → MainActivity dispatches this custom event
+    const handleReturnToCall = () => {
+      const vc = videoCallRef.current;
+      if (vc?.callStarted) {
+        console.log('[BackgroundCall] juicyReturnToCall received — restoring call screen');
+        setShowCallScreen(true);
+        setIsPipMode(false);
+      }
+    };
+    window.addEventListener('juicyReturnToCall', handleReturnToCall);
+
+    // Handler 2: Capacitor App plugin — app becomes active from background
+    let appListener = null;
+    if (window.Capacitor?.Plugins?.App) {
+      window.Capacitor.Plugins.App.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) {
+          const vc = videoCallRef.current;
+          if (vc?.callStarted) {
+            console.log('[BackgroundCall] App foregrounded with active call — restoring call screen');
+            setShowCallScreen(true);
+          }
+        }
+      }).then(l => { appListener = l; }).catch(() => { });
+    }
+
+    return () => {
+      window.removeEventListener('juicyReturnToCall', handleReturnToCall);
+      if (appListener && typeof appListener.remove === 'function') {
+        appListener.remove().catch(() => { });
+      }
+    };
+  }, []); // Empty deps: uses videoCallRef.current (ref, always fresh — no stale closure)
+
+
+  // Ref to always call the latest answerCallHandler without stale closure
+  const answerCallHandlerRef = React.useRef(null);
+  useEffect(() => {
+    answerCallHandlerRef.current = answerCallHandler;
+  });
+
+  // Auto-answer calls accepted from background / notification
+  const tryAutoAnswer = React.useCallback(() => {
+    const vc = videoCallRef.current;
+    if (vc && vc.receivingCall) {
+      const pendingStr = localStorage.getItem('pendingCallAccept') || sessionStorage.getItem('pendingCallAccept');
       if (pendingStr) {
         try {
           const pending = JSON.parse(pendingStr);
-          const activeCallerId = videoCall.call?.from || videoCall.callerId;
-          if (String(pending.senderId) === String(activeCallerId)) {
-            console.log('🚀 Auto-answering call accepted from background...');
+          // Staleness guard: drop if the stored intent is older than 60 seconds
+          if (pending.ts && Date.now() - pending.ts > 60000) {
+            localStorage.removeItem('pendingCallAccept');
             sessionStorage.removeItem('pendingCallAccept');
-            answerCallHandler();
+            return;
+          }
+          const activeCallerId = vc.call?.from || vc.callerId;
+          if (!activeCallerId || !pending.senderId || String(pending.senderId) === String(activeCallerId)) {
+            console.log('🚀 Auto-answering call accepted from background/notification...');
+            localStorage.removeItem('pendingCallAccept');
+            sessionStorage.removeItem('pendingCallAccept');
+            if (answerCallHandlerRef.current) answerCallHandlerRef.current();
           }
         } catch (err) {
           console.error('Error parsing pendingCallAccept:', err);
         }
       }
     }
-  }, [videoCall, answerCallHandler]);
+  }, [videoCallRef]);
+
+  useEffect(() => {
+    tryAutoAnswer();
+  }, [videoCall, answerCallHandler, tryAutoAnswer]);
+
+  // Re-trigger auto-answer immediately when pendingCallAcceptSet fires (warm-boot / foreground tap)
+  useEffect(() => {
+    const handlePendingSet = () => { tryAutoAnswer(); };
+    window.addEventListener('pendingCallAcceptSet', handlePendingSet);
+    return () => { window.removeEventListener('pendingCallAcceptSet', handlePendingSet); };
+  }, []);
 
   // Auto-open conversation from message notification click (cold-boot)
+  // Reads from localStorage (survives app kill) — written by MainActivity.injectPendingChatNavigation()
+  // Also still supports legacy sessionStorage path for compatibility
   useEffect(() => {
-    const pendingStr = sessionStorage.getItem('pendingNotification');
+    const pendingStr = localStorage.getItem('pendingNotification') || sessionStorage.getItem('pendingNotification');
     if (pendingStr && (hasLoadedFriends || (dbFriends && dbFriends.length > 0))) {
       try {
         const pending = JSON.parse(pendingStr);
@@ -3093,7 +4793,8 @@ const ChatPage = () => {
 
         if (targetFriend) {
           console.log('✅ ChatPage: Found friend in dbFriends, auto-selecting conversation:', targetFriend.username);
-          setSelectedUser(targetFriend);
+          openChatNormally(targetFriend);
+          localStorage.removeItem('pendingNotification');
           sessionStorage.removeItem('pendingNotification');
         } else {
           // If not in friends list, fetch details from backend
@@ -3102,28 +4803,31 @@ const ChatPage = () => {
             .then(res => res.json())
             .then(fetchedUser => {
               if (fetchedUser && fetchedUser._id) {
-                setSelectedUser(fetchedUser);
+                openChatNormally(fetchedUser);
               } else {
-                setSelectedUser({
+                openChatNormally({
                   _id: pending.senderId,
                   username: pending.senderName || 'Chat',
                   profilePic: ''
                 });
               }
+              localStorage.removeItem('pendingNotification');
               sessionStorage.removeItem('pendingNotification');
             })
             .catch(err => {
               console.error('Failed to fetch user details:', err);
-              setSelectedUser({
+              openChatNormally({
                 _id: pending.senderId,
                 username: pending.senderName || 'Chat',
                 profilePic: ''
               });
+              localStorage.removeItem('pendingNotification');
               sessionStorage.removeItem('pendingNotification');
             });
         }
       } catch (err) {
         console.error('Error handling pendingNotification:', err);
+        localStorage.removeItem('pendingNotification');
         sessionStorage.removeItem('pendingNotification');
       }
     }
@@ -3137,15 +4841,15 @@ const ChatPage = () => {
         console.log('📬 ChatPage: Received custom openChatNotification event:', data);
         const targetFriend = dbFriends && dbFriends.find(f => String(f._id) === String(data.senderId));
         if (targetFriend) {
-          setSelectedUser(targetFriend);
+          openChatNormally(targetFriend);
         } else {
           fetch(`${API_BASE_URL}/api/user/${data.senderId}`)
             .then(res => res.json())
             .then(fetchedUser => {
               if (fetchedUser && fetchedUser._id) {
-                setSelectedUser(fetchedUser);
+                openChatNormally(fetchedUser);
               } else {
-                setSelectedUser({
+                openChatNormally({
                   _id: data.senderId,
                   username: data.senderName || 'Chat',
                   profilePic: ''
@@ -3154,7 +4858,7 @@ const ChatPage = () => {
             })
             .catch(err => {
               console.error('Failed to fetch user details on warm event:', err);
-              setSelectedUser({
+              openChatNormally({
                 _id: data.senderId,
                 username: data.senderName || 'Chat',
                 profilePic: ''
@@ -3452,16 +5156,94 @@ const ChatPage = () => {
     }
   };
 
+  const handleForwardToFriend = (msgToForward, targetUser) => {
+    if (!msgToForward || !targetUser || !socket || !user) return;
+    const targetUserId = String(targetUser._id);
+    moveChatToTop(targetUserId);
+
+    let cleanText = msgToForward.text || '';
+    if (cleanText) {
+      const { cleanText: cleaned } = extractAndCleanReplyMarkers(cleanText);
+      cleanText = cleaned;
+    }
+
+    const msgId = generateUniqueId();
+    const newMessage = {
+      id: msgId,
+      senderId: user._id,
+      senderUsername: user.username,
+      receiverId: targetUser._id,
+      receiverUsername: targetUser.username,
+      roomId: [user._id, targetUser._id].sort().join('-'),
+      timestamp: new Date().toISOString()
+    };
+
+    if (cleanText) newMessage.text = cleanText;
+    if (msgToForward.image) newMessage.image = msgToForward.image;
+    if (msgToForward.audio) newMessage.audio = msgToForward.audio;
+    if (msgToForward.document) newMessage.document = msgToForward.document;
+    if (msgToForward.documentData) newMessage.documentData = msgToForward.documentData;
+    if (msgToForward.contact) newMessage.contact = msgToForward.contact;
+    if (msgToForward.youtube) newMessage.youtube = msgToForward.youtube;
+    if (msgToForward.location) newMessage.location = msgToForward.location;
+    if (msgToForward.type) newMessage.type = msgToForward.type;
+
+    socket.emit('send_message', newMessage);
+
+    setMessages(prev => {
+      const updated = { ...prev };
+      if (!updated[targetUserId]) updated[targetUserId] = [];
+      const localEntry = {
+        id: msgId,
+        localId: msgId,
+        sender: 'You',
+        senderId: user._id,
+        receiverId: targetUser._id,
+        text: cleanText,
+        image: msgToForward.image || '',
+        audio: msgToForward.audio || '',
+        document: msgToForward.document || '',
+        documentData: msgToForward.documentData || '',
+        contact: msgToForward.contact || null,
+        youtube: msgToForward.youtube || null,
+        location: msgToForward.location || null,
+        type: msgToForward.type || (cleanText ? 'text' : ''),
+        timestamp: formatTime(new Date()),
+        date: formatDate(new Date()),
+        createdAt: new Date().toISOString(),
+        read: false,
+        readAt: null
+      };
+      updated[targetUserId].push(localEntry);
+      return updated;
+    });
+
+    if (selectedUser && String(selectedUser._id) === targetUserId && messagesContainerRef.current) {
+      setTimeout(() => {
+        if (messagesContainerRef.current) {
+          messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+        }
+      }, 50);
+    }
+  };
+
   const handleConfirmShare = () => {
     if (selectedShareFriends.length === 0) return;
 
-    selectedShareFriends.forEach(friend => {
-      handleSendImage(capturedImage, friend);
-    });
+    if (forwardMessage) {
+      selectedShareFriends.forEach(friend => {
+        handleForwardToFriend(forwardMessage, friend);
+      });
+      setForwardMessage(null);
+    } else if (capturedImage) {
+      selectedShareFriends.forEach(friend => {
+        handleSendImage(capturedImage, friend);
+      });
+      setImagePreviewOpen(false);
+      setCapturedImage(null);
+    }
 
     setShareDialogOpen(false);
-    setImagePreviewOpen(false);
-    setCapturedImage(null);
     setSelectedShareFriends([]);
     toast.success(`Sent to ${selectedShareFriends.length} friend${selectedShareFriends.length > 1 ? 's' : ''}`);
   };
@@ -3498,18 +5280,29 @@ const ChatPage = () => {
     openChatNormally(user);
   };
 
-  const openChatNormally = (user) => {
-    setSelectedUser(user);
+  const openChatNormally = (targetUser) => {
+    setSelectedUser(targetUser);
     setIsInChat(true);
     setBottomNav(0);
+    setShowJerryBubble(false);
+    setShowJerryPanel(false);
+    setJerrySuggestions([]);
     setMessages(prev => ({
       ...prev,
-      [user._id]: prev[user._id] || []
+      [targetUser._id]: prev[targetUser._id] || []
     }));
     setUnread(prev => ({
       ...prev,
-      [user._id]: 0
+      [targetUser._id]: 0
     }));
+
+    // Emit read receipt immediately upon opening chat (WhatsApp Blue Tick)
+    if (socket && targetUser?._id && user?._id) {
+      socket.emit('mark_conversation_read', {
+        senderId: String(targetUser._id),
+        receiverId: String(user._id)
+      });
+    }
 
     // Add small delay to ensure DOM has updated
     setTimeout(() => {
@@ -3522,12 +5315,23 @@ const ChatPage = () => {
   const handleBackToList = () => {
     setSelectedUser(null);
     setIsInChat(false); // leaving chat -> show top AppBar again
+    setShowJerryBubble(false);
+    setShowJerryPanel(false);
   };
 
   // WhatsApp-style back navigation: overlays → open chat → non-chat tab → (exit on chats)
   useEffect(() => {
     // Core back-press logic shared by both native and browser back buttons
     const handleBackPress = (markHandled) => {
+      // 1. If call is active AND call screen is currently showing full-screen:
+      // Clicking mobile back button minimizes the call screen (identical to ⬇️ button)
+      if (videoCallRef.current?.callStarted && showCallScreenRef.current) {
+        console.log('[BackPress] Minimizing call screen (⬇️ function)');
+        setShowCallScreen(false);
+        markHandled();
+        return;
+      }
+
       if (fullScreenImage) {
         setFullScreenImage(null);
         markHandled();
@@ -3568,8 +5372,29 @@ const ChatPage = () => {
         // On Calls / Search / Settings tab → go back to Chats tab (like WhatsApp)
         setBottomNav(0);
         markHandled();
+      } else if (videoCallRef.current?.callStarted) {
+        // ✅ Already on Chats list with no open chat, but a call is active in background!
+        // DO NOT exit app or kill call!
+        // If video call -> enter Android PiP floating window
+        // If audio call -> move app to background
+        markHandled();
+        if (videoCallRef.current.callType === 'video') {
+          console.log('[BackPress] Video call active on root — triggering PiP mode');
+          if (window.Capacitor?.Plugins?.AudioRoute?.enterPipMode) {
+            window.Capacitor.Plugins.AudioRoute.enterPipMode().catch(() => {
+              window.Capacitor?.Plugins?.AudioRoute?.moveToBackground?.();
+            });
+          } else if (window.Capacitor?.Plugins?.AudioRoute?.moveToBackground) {
+            window.Capacitor.Plugins.AudioRoute.moveToBackground().catch(() => { });
+          }
+        } else {
+          console.log('[BackPress] Audio call active on root — moving to background');
+          if (window.Capacitor?.Plugins?.AudioRoute?.moveToBackground) {
+            window.Capacitor.Plugins.AudioRoute.moveToBackground().catch(() => { });
+          }
+        }
       }
-      // else: already on Chats with no chat open → let OS handle (app exit)
+      // else: already on Chats with no chat open & no active call → let OS handle (app exit)
     };
 
     // --- Native Android back button via Capacitor App plugin ---
@@ -3813,8 +5638,20 @@ const ChatPage = () => {
 
   useEffect(() => {
     if (!selectedUser) {
-      setMessages({});
-      setUnread({});
+      setMessages(prev => {
+        // If memory already has messages for any user, keep them intact!
+        if (prev && Object.keys(prev).length > 0) {
+          return prev;
+        }
+        // Fallback: restore from localStorage if state was completely empty
+        const stored = loadMessagesFromStorage();
+        if (stored && Object.keys(stored).length > 0) {
+          messagesRef.current = stored;
+          return stored;
+        }
+        return prev;
+      });
+      // Note: unread counts are intentionally preserved so badges remain visible
     }
   }, [selectedUser]);
 
@@ -3912,7 +5749,44 @@ const ChatPage = () => {
       if (savedTheme) {
         try {
           const themeData = JSON.parse(savedTheme);
-          root.style.setProperty('--primary-color', themeData.colors.primary);
+          let primaryVal = themeData.colors.primary || '#ff2d6c';
+          let primaryGradient = themeData.colors.primaryGradient;
+          if (!primaryGradient) {
+            if (primaryVal.includes('gradient')) {
+              primaryGradient = primaryVal;
+              const match = primaryVal.match(/#(?:[0-9a-fA-F]{3,8})/);
+              primaryVal = match ? match[0] : '#f06292';
+            } else {
+              primaryGradient = `linear-gradient(135deg, ${primaryVal} 0%, ${primaryVal}dd 100%)`;
+            }
+          } else if (primaryVal.includes('gradient')) {
+            const match = primaryVal.match(/#(?:[0-9a-fA-F]{3,8})/);
+            primaryVal = match ? match[0] : '#f06292';
+          }
+
+          const hexToRgb = (hex) => {
+            try {
+              const h = (hex || '#f06292').replace('#', '').trim();
+              const full = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+              const bigint = parseInt(full, 16);
+              const r = (bigint >> 16) & 255;
+              const g = (bigint >> 8) & 255;
+              const b = bigint & 255;
+              return `${r}, ${g}, ${b}`;
+            } catch (e) {
+              return '240, 98, 146';
+            }
+          };
+
+          const primaryRgb = hexToRgb(primaryVal);
+
+          root.style.setProperty('--primary-color', primaryVal);
+          root.style.setProperty('--primary-gradient', primaryGradient);
+          root.style.setProperty('--primary-rgb', primaryRgb);
+          root.style.setProperty('--primary-color-alpha', `rgba(${primaryRgb}, 0.08)`);
+          root.style.setProperty('--primary-color-glow', `rgba(${primaryRgb}, 0.35)`);
+          root.style.setProperty('--app-primary', primaryVal);
+          root.style.setProperty('--app-primary-rgb', primaryRgb);
           root.style.setProperty('--background-color', themeData.colors.background);
           root.style.setProperty('--surface-color', themeData.colors.surface);
           root.style.setProperty('--text-color', themeData.colors.text);
@@ -3937,7 +5811,7 @@ const ChatPage = () => {
 
           const metaThemeColor = document.querySelector('meta[name="theme-color"]');
           if (metaThemeColor) {
-            metaThemeColor.setAttribute('content', themeData.colors.primary);
+            metaThemeColor.setAttribute('content', primaryVal);
           }
         } catch (e) {
           console.warn('Error loading theme in ChatPage:', e);
@@ -4044,6 +5918,7 @@ const ChatPage = () => {
       }
     };
 
+    window.addEventListener('themeChanged', applySavedThemeAndPattern);
     window.addEventListener('patternChanged', handlePatternChange);
     window.addEventListener('opacityChanged', handleOpacityChange);
 
@@ -4054,6 +5929,7 @@ const ChatPage = () => {
     } catch (e) { /* ignore parse errors */ }
 
     return () => {
+      window.removeEventListener('themeChanged', applySavedThemeAndPattern);
       window.removeEventListener('patternChanged', handlePatternChange);
       window.removeEventListener('opacityChanged', handleOpacityChange);
     };
@@ -4113,9 +5989,40 @@ const ChatPage = () => {
     const seenKeys = new Set();
     const deduplicated = [];
 
+    // For live / non-chat game messages: track the latest message per gameId so only one bubble shows per game
+    const latestGameMessages = new Map(); // gameId -> msg
+    for (const msg of rawList) {
+      if (!msg) continue;
+      if (msg.text && msg.text.startsWith('JUICY_GAME:')) {
+        try {
+          const js = msg.text.indexOf('{') !== -1 ? msg.text.slice(msg.text.indexOf('{')) : msg.text.substring(11);
+          const gd = JSON.parse(js);
+          if (gd.gameId && gd.mode !== 'chat') {
+            const existing = latestGameMessages.get(String(gd.gameId));
+            // Keep the message with the latest createdAt
+            if (!existing || new Date(msg.createdAt || msg.timestamp || 0).getTime() >= new Date(existing.createdAt || existing.timestamp || 0).getTime()) {
+              latestGameMessages.set(String(gd.gameId), msg);
+            }
+          }
+        } catch { /* fall through to normal dedup */ }
+      }
+    }
+
     for (const msg of rawList) {
       if (!msg) continue;
       if (isMessageExpired(msg.createdAt || msg.timestamp)) continue;
+
+      // For live / non-chat game messages, skip all but the latest per gameId
+      if (msg.text && msg.text.startsWith('JUICY_GAME:')) {
+        try {
+          const js = msg.text.indexOf('{') !== -1 ? msg.text.slice(msg.text.indexOf('{')) : msg.text.substring(11);
+          const gd = JSON.parse(js);
+          if (gd.gameId && gd.mode !== 'chat') {
+            const latest = latestGameMessages.get(String(gd.gameId));
+            if (latest && (msg.id || msg.localId) !== (latest.id || latest.localId)) continue;
+          }
+        } catch { /* fall through */ }
+      }
 
       const primaryKey = msg.id ? String(msg.id) : '';
       const localKey = msg.localId ? String(msg.localId) : '';
@@ -4128,11 +6035,11 @@ const ChatPage = () => {
       const timeSec = Math.floor(new Date(msg.createdAt || msg.timestamp || 0).getTime() / 4000);
       const signature = `${sender}_${content}_${timeSec}`;
 
-      if (content && seenKeys.has(signature)) continue;
+      if (content && !msg.text?.startsWith('JUICY_GAME:') && seenKeys.has(signature)) continue;
 
       if (primaryKey) seenKeys.add(primaryKey);
       if (localKey) seenKeys.add(localKey);
-      if (content) seenKeys.add(signature);
+      if (content && !msg.text?.startsWith('JUICY_GAME:')) seenKeys.add(signature);
 
       deduplicated.push(msg);
     }
@@ -4143,6 +6050,24 @@ const ChatPage = () => {
       return timeA - timeB;
     });
   }, [selectedUser, messages]);
+
+  // Map of the latest message ID for each gameId to know which bubble is currently active
+  const latestGameMsgIds = React.useMemo(() => {
+    const map = new Map();
+    for (const m of currentConversationMessages) {
+      if (m?.text && m.text.startsWith('JUICY_GAME:')) {
+        try {
+          const js = m.text.indexOf('{') !== -1 ? m.text.slice(m.text.indexOf('{')) : m.text.substring(11);
+          const gd = JSON.parse(js);
+          if (gd.gameId) {
+            const key = m.id ? String(m.id) : (m.localId ? String(m.localId) : null);
+            if (key) map.set(String(gd.gameId), key);
+          }
+        } catch {}
+      }
+    }
+    return new Set(map.values());
+  }, [currentConversationMessages]);
 
   const handleNotifBannerClick = () => {
     if (!notifBannerData) return;
@@ -4207,6 +6132,9 @@ const ChatPage = () => {
     if (typeof window === 'undefined' || !window.visualViewport) return;
 
     const handleViewportResize = () => {
+      if (window.scrollY > 0) {
+        window.scrollTo(0, 0);
+      }
       const vv = window.visualViewport;
       const windowHeight = window.innerHeight;
 
@@ -4399,17 +6327,18 @@ const ChatPage = () => {
         left: 0,
         right: 0,
         zIndex: 1201,
-        bgcolor: '#000',
+        background: isDarkTheme ? '#120f17' : 'linear-gradient(180deg, var(--background-color, #fffafd) 0%, var(--surface-color, #fff4f8) 100%)',
         pt: 'env(safe-area-inset-top, 24px)',
         display: isMobile && !isInChat ? 'block' : 'none'
       }}>
         <AppBar
           position="static"
           sx={{
-            bgcolor: 'var(--surface-color, #fff)',
-            boxShadow: 'none',
-            borderBottom: '1px solid rgba(241,220,220,0.6)',
-            // Smooth transitions
+            background: isDarkTheme ? 'rgba(26, 20, 36, 0.96)' : 'var(--surface-color, rgba(255, 255, 255, 0.96))',
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+            boxShadow: isDarkTheme ? '0 6px 24px rgba(0, 0, 0, 0.3)' : '0 6px 24px rgba(0, 0, 0, 0.06)',
+            borderBottom: isDarkTheme ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)',
             transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
           }}
         >
@@ -4418,20 +6347,44 @@ const ChatPage = () => {
             sx={{
               justifyContent: 'space-between',
               alignItems: 'center',
-              minHeight: { xs: 56, sm: 60, md: 72 },
+              minHeight: { xs: 56, sm: 60, md: 68 },
               px: { xs: 1.5, sm: 2, md: 3 },
-              py: { xs: 0.5, sm: 1, md: 1.5 },
+              py: { xs: 0.5, sm: 1 },
               gap: { xs: 1, sm: 1.5, md: 2 }
             }}
           >
-            {/* Logo */}
+            {/* Logo - Tap opens Gesture Draw */}
             <Box
+              onClick={() => {
+                setGestureUnlockTarget(null);
+                setShowGestureOverlay(true);
+              }}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setGestureUnlockTarget(null);
+                  setShowGestureOverlay(true);
+                }
+              }}
+              aria-label="Open gesture drawing"
+              title="Tap to draw gesture to open chat"
               sx={{
                 flexShrink: 0,
                 display: 'flex',
                 alignItems: 'center',
                 userSelect: 'none',
-                ml: 0
+                ml: 0,
+                cursor: 'pointer',
+                transition: 'all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                '&:hover': {
+                  transform: 'scale(1.05)',
+                  filter: 'drop-shadow(0 4px 12px rgba(255, 64, 129, 0.35))'
+                },
+                '&:active': {
+                  transform: 'scale(0.95)'
+                }
               }}
             >
               <Box
@@ -4439,7 +6392,7 @@ const ChatPage = () => {
                 src={newJuicyLogo}
                 alt="Juicy"
                 sx={{
-                  height: { xs: 50, sm: 56, md: 62 }, // Slightly larger viewable size
+                  height: { xs: 46, sm: 52, md: 58 },
                   width: 'auto',
                   objectFit: 'contain',
                   display: 'block'
@@ -4452,7 +6405,7 @@ const ChatPage = () => {
               sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: { xs: 0.5, sm: 0.75, md: 1 }
+                gap: { xs: 0.75, sm: 1, md: 1.25 }
               }}
             >
               {/* Camera Icon */}
@@ -4460,20 +6413,25 @@ const ChatPage = () => {
                 key="camera-btn"
                 onClick={handleCaptureClick}
                 sx={{
-                  p: { xs: 1, sm: 1.25, md: 1.5 },
-                  color: 'var(--text-color, #000)',
+                  width: { xs: 38, sm: 42 },
+                  height: { xs: 38, sm: 42 },
+                  color: 'var(--primary-color, #ff4081)',
+                  bgcolor: isDarkTheme ? 'rgba(255, 255, 255, 0.06)' : 'var(--surface-color, rgba(255, 255, 255, 0.9))',
+                  border: isDarkTheme ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(125, 125, 125, 0.2)',
+                  boxShadow: '0 3px 10px rgba(0, 0, 0, 0.08)',
                   borderRadius: '50%',
                   transition: 'all 0.2s ease',
                   '&:hover': {
-                    bgcolor: 'rgba(240, 98, 146, 0.08)',
-                    transform: 'scale(1.05)'
+                    bgcolor: isDarkTheme ? 'rgba(255, 255, 255, 0.1)' : 'var(--background-color, #fff0f5)',
+                    transform: 'translateY(-1px) scale(1.06)',
+                    boxShadow: '0 6px 16px rgba(0, 0, 0, 0.16)'
                   },
-                  '&:active': { transform: 'scale(0.95)' }
+                  '&:active': { transform: 'scale(0.94)' }
                 }}
                 aria-label="camera"
                 size="medium"
               >
-                <CameraAltIcon sx={{ fontSize: { xs: 22, sm: 24, md: 26 } }} />
+                <CameraAltIcon sx={{ fontSize: { xs: 20, sm: 22 } }} />
               </IconButton>
 
               {/* Search Icon */}
@@ -4481,20 +6439,25 @@ const ChatPage = () => {
                 key="search-btn"
                 onClick={() => { setBottomNav(2); setSelectedUser(null); }}
                 sx={{
-                  p: { xs: 1, sm: 1.25, md: 1.5 },
-                  color: 'var(--text-color, #000)',
+                  width: { xs: 38, sm: 42 },
+                  height: { xs: 38, sm: 42 },
+                  color: 'var(--primary-color, #ff4081)',
+                  bgcolor: isDarkTheme ? 'rgba(255, 255, 255, 0.06)' : 'var(--surface-color, rgba(255, 255, 255, 0.9))',
+                  border: isDarkTheme ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(125, 125, 125, 0.2)',
+                  boxShadow: '0 3px 10px rgba(0, 0, 0, 0.08)',
                   borderRadius: '50%',
                   transition: 'all 0.2s ease',
                   '&:hover': {
-                    bgcolor: 'rgba(240, 98, 146, 0.08)',
-                    transform: 'scale(1.05)'
+                    bgcolor: isDarkTheme ? 'rgba(255, 255, 255, 0.1)' : 'var(--background-color, #fff0f5)',
+                    transform: 'translateY(-1px) scale(1.06)',
+                    boxShadow: '0 6px 16px rgba(0, 0, 0, 0.16)'
                   },
-                  '&:active': { transform: 'scale(0.95)' }
+                  '&:active': { transform: 'scale(0.94)' }
                 }}
                 aria-label="search"
                 size="medium"
               >
-                <SearchIcon sx={{ fontSize: { xs: 22, sm: 24, md: 26 } }} />
+                <SearchIcon sx={{ fontSize: { xs: 20, sm: 22 } }} />
               </IconButton>
 
               {/* Notification Icon with Badge */}
@@ -4502,18 +6465,24 @@ const ChatPage = () => {
                 key="notifications-btn"
                 onClick={() => { setIsNotificationView(true); setBottomNav(4); setSelectedUser(null); }}
                 sx={{
-                  p: { xs: 1, sm: 1.25, md: 1.5 },
-                  color: pendingIncomingRequests.length > 0 ? '#fff' : 'var(--text-color, #000)',
-                  bgcolor: pendingIncomingRequests.length > 0 ? 'var(--primary-color, #f06292)' : 'transparent',
+                  width: { xs: 38, sm: 42 },
+                  height: { xs: 38, sm: 42 },
+                  color: pendingIncomingRequests.length > 0 ? '#fff' : 'var(--primary-color, #ff4081)',
+                  background: pendingIncomingRequests.length > 0
+                    ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))'
+                    : (isDarkTheme ? 'rgba(255, 255, 255, 0.06)' : 'var(--surface-color, rgba(255, 255, 255, 0.9))'),
+                  border: isDarkTheme ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(125, 125, 125, 0.2)',
+                  boxShadow: '0 3px 10px rgba(0, 0, 0, 0.08)',
                   borderRadius: '50%',
                   transition: 'all 0.2s ease',
                   '&:hover': {
-                    bgcolor: pendingIncomingRequests.length > 0
-                      ? 'var(--primary-color, #e91e63)'
-                      : 'rgba(240, 98, 146, 0.08)',
-                    transform: 'scale(1.05)'
+                    background: pendingIncomingRequests.length > 0
+                      ? 'var(--primary-gradient, linear-gradient(135deg, #ff4081 0%, #e91e63 100%))'
+                      : (isDarkTheme ? 'rgba(255, 255, 255, 0.1)' : 'var(--background-color, #fff0f5)'),
+                    transform: 'translateY(-1px) scale(1.06)',
+                    boxShadow: '0 6px 16px rgba(0, 0, 0, 0.16)'
                   },
-                  '&:active': { transform: 'scale(0.95)' }
+                  '&:active': { transform: 'scale(0.94)' }
                 }}
                 aria-label="friend-requests"
                 size="medium"
@@ -4524,7 +6493,7 @@ const ChatPage = () => {
                   invisible={pendingIncomingRequests.length === 0}
                   sx={{
                     '& .MuiBadge-badge': {
-                      backgroundColor: '#ff1744',
+                      backgroundColor: 'var(--primary-color, #ff1744)',
                       color: '#fff',
                       fontWeight: 700,
                       minWidth: 18,
@@ -4535,7 +6504,7 @@ const ChatPage = () => {
                     }
                   }}
                 >
-                  <NotificationsIcon sx={{ fontSize: { xs: 22, sm: 24, md: 26 } }} />
+                  <NotificationsIcon sx={{ fontSize: { xs: 20, sm: 22 } }} />
                 </Badge>
               </IconButton>
 
@@ -4544,15 +6513,16 @@ const ChatPage = () => {
                 key="profile-menu-btn"
                 onClick={(e) => setAnchorEl(e.currentTarget)}
                 sx={{
-                  p: { xs: 0.5, sm: 0.75, md: 1 },
-                  ml: { xs: 0.25, sm: 0.5, md: 0.75 },
+                  p: 0.25,
                   borderRadius: '50%',
+                  border: isDarkTheme ? '1.5px solid rgba(255, 255, 255, 0.15)' : '1.5px solid rgba(125, 125, 125, 0.2)',
+                  boxShadow: '0 3px 10px rgba(0, 0, 0, 0.08)',
                   transition: 'all 0.2s ease',
                   '&:hover': {
-                    bgcolor: 'rgba(240, 98, 146, 0.08)',
-                    transform: 'scale(1.05)'
+                    transform: 'scale(1.06)',
+                    borderColor: 'var(--primary-color, #ff4081)'
                   },
-                  '&:active': { transform: 'scale(0.95)' }
+                  '&:active': { transform: 'scale(0.94)' }
                 }}
                 aria-label="profile-menu"
                 size="medium"
@@ -4561,14 +6531,16 @@ const ChatPage = () => {
                   <Avatar
                     src={getProfileSrc(user)}
                     sx={{
-                      width: { xs: 30, sm: 34, md: 38 },
-                      height: { xs: 30, sm: 34, md: 38 },
-                      border: '2px solid var(--primary-color, #f06292)',
+                      width: { xs: 34, sm: 38 },
+                      height: { xs: 34, sm: 38 },
+                      border: '1.5px solid var(--primary-color, #ff4081)',
                       transition: 'all 0.2s ease'
                     }}
                   />
                 ) : (
-                  <MoreVertIcon sx={{ fontSize: { xs: 22, sm: 24, md: 26 } }} />
+                  <Avatar sx={{ width: { xs: 34, sm: 38 }, height: { xs: 34, sm: 38 }, bgcolor: 'var(--primary-color, #ff4081)', color: '#fff', fontWeight: 'bold' }}>
+                    {user?.username?.charAt(0).toUpperCase() || 'U'}
+                  </Avatar>
                 )}
               </IconButton>
 
@@ -4578,21 +6550,27 @@ const ChatPage = () => {
                 onClose={() => setAnchorEl(null)}
                 PaperProps={{
                   sx: {
-                    bgcolor: 'var(--surface-color, #fff)',
-                    color: 'var(--text-color, #000)',
+                    bgcolor: isDarkTheme ? 'rgba(26, 20, 36, 0.96)' : 'var(--surface-color, rgba(255, 255, 255, 0.96))',
+                    backdropFilter: 'blur(20px)',
+                    color: 'var(--text-color, #1e293b)',
                     mt: 1.5,
-                    borderRadius: 2,
-                    boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
-                    minWidth: 180,
+                    borderRadius: '20px',
+                    border: isDarkTheme ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(125, 125, 125, 0.2)',
+                    boxShadow: isDarkTheme ? '0 12px 36px rgba(0, 0, 0, 0.5)' : '0 12px 36px rgba(0, 0, 0, 0.15)',
+                    minWidth: 190,
+                    p: 0.5,
                     overflow: 'hidden',
                     '& .MuiMenuItem-root': {
-                      fontSize: { xs: '0.875rem', sm: '0.9375rem', md: '1rem' },
-                      py: { xs: 1.25, sm: 1.5, md: 1.75 },
-                      px: { xs: 2, sm: 2.5, md: 3 },
+                      fontSize: { xs: '0.875rem', sm: '0.9375rem' },
+                      py: 1.25,
+                      px: 2,
+                      borderRadius: '12px',
                       gap: 1.5,
+                      fontWeight: 600,
                       transition: 'all 0.15s ease',
                       '&:hover': {
-                        bgcolor: 'rgba(240, 98, 146, 0.06)'
+                        bgcolor: isDarkTheme ? 'rgba(255, 255, 255, 0.08)' : 'rgba(125, 125, 125, 0.08)',
+                        color: 'var(--primary-color, #ff4081)'
                       }
                     }
                   }
@@ -4604,145 +6582,161 @@ const ChatPage = () => {
                 <MenuItem
                   key="account-menu"
                   onClick={() => { setAnchorEl(null); setIsNotificationView(false); setBottomNav(4); }}
-                  sx={{ color: 'var(--text-color, #000)' }}
+                  sx={{ color: 'var(--text-color, #1e293b)' }}
                 >
-                  <AccountCircleIcon sx={{ fontSize: 20, color: 'var(--primary-color, #f06292)', opacity: 0.8 }} />
+                  <AccountCircleIcon sx={{ fontSize: 20, color: 'var(--primary-color, #ff4081)' }} />
                   Account
                 </MenuItem>
                 <MenuItem
                   key="scanner-menu"
                   onClick={() => { setAnchorEl(null); setScannerOpen(true); }}
-                  sx={{ color: 'var(--text-color, #000)' }}
+                  sx={{ color: 'var(--text-color, #1e293b)' }}
                 >
-                  <QrCodeScannerIcon sx={{ fontSize: 20, color: 'var(--primary-color, #f06292)', opacity: 0.8 }} />
+                  <QrCodeScannerIcon sx={{ fontSize: 20, color: 'var(--primary-color, #ff4081)' }} />
                   Linked Devices
                 </MenuItem>
                 <MenuItem
                   key="signout-menu"
                   onClick={() => { setAnchorEl(null); setSignOutDialogOpen(true); }}
-                  sx={{ color: 'var(--text-color, #000)' }}
+                  sx={{ color: 'var(--text-color, #1e293b)' }}
                 >
-                  <LogoutIcon sx={{ fontSize: 20, color: 'var(--primary-color, #f06292)', opacity: 0.8 }} />
+                  <LogoutIcon sx={{ fontSize: 20, color: 'var(--primary-color, #ff4081)' }} />
                   Sign Out
                 </MenuItem>
               </Menu>
             </Box>
           </Toolbar>
 
-          {/* Divider */}
-          <Box sx={{
-            height: '1px',
-            bgcolor: 'rgba(241,220,220,0.4)',
-            mx: { xs: 1.5, sm: 2, md: 3 }
-          }} />
-
-          {/* Tab Navigation - WhatsApp Style (No Box wrapper, direct in AppBar) */}
-          <Tabs
-            value={bottomNav}
-            onChange={(event, newValue) => { setBottomNav(newValue); }}
-            textColor="primary"
-            indicatorColor="primary"
-            variant="fullWidth"
-            sx={{
-              minHeight: { xs: 44, sm: 48, md: 52 },
-              px: { xs: 0.5, sm: 1, md: 2 },
-              '& .MuiTabs-flexContainer': {
-                justifyContent: 'space-around',
-                gap: { xs: 0, sm: 0.5, md: 1 }
-              },
-              '& .MuiTabs-indicator': {
-                height: { xs: 2.5, sm: 3, md: 3 },
-                borderRadius: '3px 3px 0 0',
-                bgcolor: 'var(--primary-color, #f06292)'
-              },
-              '& .MuiTab-root': {
-                minHeight: { xs: 44, sm: 48, md: 52 },
-                textTransform: 'none',
-                fontSize: { xs: '0.8rem', sm: '0.875rem', md: '0.9375rem' },
-                fontWeight: 500,
-                color: 'var(--text-color, #666)',
-                px: { xs: 1, sm: 1.5, md: 2 },
-                py: { xs: 1, sm: 1.25, md: 1.5 },
-                borderRadius: '8px 8px 0 0',
-                transition: 'all 0.2s ease',
-                '&:hover': {
-                  bgcolor: 'rgba(240, 98, 146, 0.04)',
-                  color: 'var(--primary-color, #f06292)'
+          {/* Tab Navigation - 3D Rounded Pill Buttons */}
+          <Box sx={{ px: { xs: 0.75, sm: 1.5, md: 2 }, pb: 1.2, pt: 0.5, width: '100%', boxSizing: 'border-box' }}>
+            <Tabs
+              value={[0, 5, 1, 3].includes(bottomNav) ? bottomNav : false}
+              onChange={(event, newValue) => { setBottomNav(newValue); }}
+              textColor="primary"
+              variant="fullWidth"
+              sx={{
+                minHeight: { xs: 36, sm: 40, md: 42 },
+                '& .MuiTabs-scroller': {
+                  overflow: 'visible !important'
                 },
-                '&.Mui-selected': {
-                  fontWeight: 700,
-                  color: 'var(--primary-color, #f06292)'
+                '& .MuiTabs-flexContainer': {
+                  gap: { xs: 0.5, sm: 0.85, md: 1.25 },
+                  width: '100%'
+                },
+                '& .MuiTabs-indicator': {
+                  display: 'none'
+                },
+                '& .MuiTab-root': {
+                  minWidth: '0 !important',
+                  maxWidth: 'none !important',
+                  flex: '1 1 0 !important',
+                  minHeight: { xs: 36, sm: 40, md: 42 },
+                  textTransform: 'none',
+                  fontSize: { xs: '0.78rem', sm: '0.86rem', md: '0.9rem' },
+                  fontWeight: 600,
+                  borderRadius: '20px',
+                  px: { xs: 0.5, sm: 1.2, md: 2 },
+                  py: 0.5,
+                  letterSpacing: { xs: '-0.2px', sm: 'normal' },
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+                  bgcolor: isDarkTheme ? 'rgba(255, 255, 255, 0.06)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))',
+                  color: isDarkTheme ? '#94a3b8' : '#64748b',
+                  border: isDarkTheme ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(125, 125, 125, 0.2)',
+                  boxShadow: '0 2px 6px rgba(0, 0, 0, 0.02)',
+                  '&:hover': {
+                    bgcolor: isDarkTheme ? 'rgba(255, 255, 255, 0.1)' : 'var(--background-color, rgba(255, 240, 246, 0.95))',
+                    color: 'var(--primary-color, #ff4081)'
+                  },
+                  '&.Mui-selected': {
+                    background: 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))',
+                    color: '#ffffff !important',
+                    fontWeight: 700,
+                    boxShadow: '0 4px 14px rgba(0, 0, 0, 0.25)',
+                    border: '1px solid rgba(255, 255, 255, 0.25)'
+                  }
                 }
-              }
-            }}
-          >
-            <Tab
-              value={0}
-              key="chats-tab"
-              label={
-                <Box sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: { xs: 0.4, sm: 0.5, md: 0.75 }
-                }}>
-                  <Typography
-                    component="span"
-                    sx={{
-                      textTransform: 'none',
-                      fontWeight: 'inherit',
-                      fontSize: 'inherit'
-                    }}
-                  >
-                    Chats
-                  </Typography>
-                  {totalUnreadCount > 0 && (
-                    <Box
-                      sx={{
-                        bgcolor: 'var(--primary-color, #f06292)',
-                        color: '#fff',
-                        borderRadius: totalUnreadCount > 99 ? '10px' : '50%',
-                        width: totalUnreadCount > 99 ? 'auto' : { xs: 18, sm: 20, md: 22 },
-                        height: { xs: 18, sm: 20, md: 22 },
-                        px: totalUnreadCount > 99 ? 0.6 : 0,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: { xs: '0.65rem', sm: '0.7rem', md: '0.75rem' },
-                        fontWeight: 700,
-                        minWidth: { xs: 18, sm: 20, md: 22 },
-                        boxShadow: '0 2px 4px rgba(240, 98, 146, 0.3)',
-                        animation: 'pulse 2s infinite'
-                      }}
-                    >
-                      {totalUnreadCount > 99 ? '99+' : totalUnreadCount}
-                    </Box>
-                  )}
-                </Box>
-              }
-              onClick={() => { setBottomNav(0); handleBackToList(); }}
-            />
+              }}
+            >
+              <Tab
+                value={0}
+                key="chats-tab"
+                label={
+                  <Box sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    position: 'relative',
+                    minWidth: 0
+                  }}>
+                    <SidebarChatIcon sx={{ fontSize: { xs: 18, sm: 20 }, flexShrink: 0 }} />
+                    {totalUnreadCount > 0 && (
+                      <Box
+                        sx={{
+                          position: 'absolute',
+                          top: -6,
+                          right: -12,
+                          bgcolor: bottomNav === 0 ? '#ffffff' : 'var(--primary-color, #ff4081)',
+                          color: bottomNav === 0 ? 'var(--primary-color, #ff2d6c)' : '#ffffff',
+                          borderRadius: totalUnreadCount > 99 ? '10px' : '50%',
+                          width: totalUnreadCount > 99 ? 'auto' : 16,
+                          height: 16,
+                          px: totalUnreadCount > 99 ? 0.5 : 0,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '0.62rem',
+                          fontWeight: 700,
+                          minWidth: 16,
+                          flexShrink: 0,
+                          boxShadow: '0 2px 4px rgba(0,0,0,0.15)',
+                          animation: 'pulse 2s infinite'
+                        }}
+                      >
+                        {totalUnreadCount > 99 ? '99+' : totalUnreadCount}
+                      </Box>
+                    )}
+                  </Box>
+                }
+                onClick={() => { setBottomNav(0); handleBackToList(); }}
+              />
 
-            <Tab
-              value={2}
-              key="search-tab"
-              label="Search"
-              onClick={() => setBottomNav(2)}
-            />
+              <Tab
+                value={5}
+                key="moods-tab"
+                label={
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <SidebarMoodIcon sx={{ fontSize: { xs: 18, sm: 20 }, flexShrink: 0 }} />
+                  </Box>
+                }
+                onClick={() => { setBottomNav(5); setSelectedUser(null); }}
+              />
 
-            <Tab
-              value={1}
-              key="calls-tab"
-              label="Calls"
-              onClick={() => { setBottomNav(1); setSelectedUser(null); }}
-            />
+              <Tab
+                value={1}
+                key="calls-tab"
+                label={
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <SidebarPhoneIcon sx={{ fontSize: { xs: 18, sm: 20 }, flexShrink: 0 }} />
+                  </Box>
+                }
+                onClick={() => { setBottomNav(1); setSelectedUser(null); }}
+              />
 
-            <Tab
-              value={3}
-              key="settings-tab"
-              label="Settings"
-              onClick={() => { setBottomNav(3); setSelectedUser(null); }}
-            />
-          </Tabs>
+              <Tab
+                value={3}
+                key="settings-tab"
+                label={
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <SidebarSettingsIcon sx={{ fontSize: { xs: 18, sm: 20 }, flexShrink: 0 }} />
+                  </Box>
+                }
+                onClick={() => { setBottomNav(3); setSelectedUser(null); }}
+              />
+            </Tabs>
+          </Box>
 
           {/* Add pulse animation */}
           <Box
@@ -4780,10 +6774,9 @@ const ChatPage = () => {
           <Button key="cancel-btn" onClick={() => setSignOutDialogOpen(false)} variant="outlined" sx={{ textTransform: 'none', borderRadius: 2, borderColor: 'var(--primary-color)', color: 'var(--primary-color)' }}>Cancel</Button>
           <Button key="signout-btn" onClick={async () => {
             setSignOutDialogOpen(false);
-            localStorage.removeItem("userId");
-            localStorage.removeItem("token");
-            localStorage.removeItem("username");
-            localStorage.removeItem("profileImage");
+            const currentUserId = user?._id || localStorage.getItem('userId');
+
+            // 1. Clear native AudioRoute session
             if (typeof window !== 'undefined' && window.Capacitor) {
               const { AudioRoute } = window.Capacitor.Plugins || {};
               if (AudioRoute && typeof AudioRoute.clearSession === 'function') {
@@ -4794,8 +6787,45 @@ const ChatPage = () => {
                 }
               }
             }
-            if (socket) socket.disconnect();
-            window.location.href = "/signin";
+
+            // 2. Disconnect socket session immediately
+            if (socket) {
+              try {
+                if (currentUserId) socket.emit('logout', { userId: currentUserId });
+                socket.disconnect();
+              } catch (e) {
+                console.warn('Socket disconnect error:', e);
+              }
+            }
+
+            // 3. Clear all user localstorage & localmemory (sessionStorage)
+            try {
+              const savedTheme = localStorage.getItem('appTheme');
+              localStorage.clear();
+              if (savedTheme) {
+                localStorage.setItem('appTheme', savedTheme);
+              }
+            } catch (e) {
+              console.warn('LocalStorage clear error:', e);
+            }
+
+            try {
+              sessionStorage.clear();
+            } catch (e) { }
+
+            // 4. Dispatch logout events
+            try {
+              window.dispatchEvent(new CustomEvent('juicy_user_logged_out', { detail: { userId: currentUserId } }));
+              window.dispatchEvent(new Event('storage'));
+            } catch (e) { }
+
+            // 5. Instantly navigate to SignInPage
+            navigate('/signin', { replace: true });
+            setTimeout(() => {
+              if (window.location.pathname !== '/signin') {
+                window.location.replace('/signin');
+              }
+            }, 150);
           }} variant="contained" sx={{ bgcolor: '#d32f2f', color: '#ffffff', textTransform: 'none', borderRadius: 2, '&:hover': { bgcolor: '#b71c1c' } }}>Yes, Sign Out</Button>
         </DialogActions>
       </Dialog>
@@ -4818,16 +6848,34 @@ const ChatPage = () => {
           display: 'flex',
           flexDirection: 'column',
           pt: (isMobile && !isInChat) ? {
-            xs: 'calc(101px + env(safe-area-inset-top, 24px))',
-            sm: 'calc(109px + env(safe-area-inset-top, 24px))',
-            md: 'calc(125px + env(safe-area-inset-top, 24px))'
+            xs: 'calc(114px + env(safe-area-inset-top, 24px))',
+            sm: 'calc(118px + env(safe-area-inset-top, 24px))',
+            md: 'calc(128px + env(safe-area-inset-top, 24px))'
           } : 0,
           // merge computed background style from theme portion
         }}
       >
-        {/* Audio elements for ringtones - always mounted */}
+        {/* Audio elements for call audio - always mounted */}
         <audio ref={videoCall.callerAudioRef} src={callerAudioFile} loop />
-        <audio ref={videoCall.receiverAudioRef} src={receiverAudioFile} loop />
+        <audio ref={videoCall.receiverAudioRef} src={receiverRingtoneSrc || receiverAudioFile} loop id="juicy-receiver-audio" />
+        <audio
+          ref={videoCall.remoteAudioRef}
+          id="juicy-remote-audio-element"
+          autoPlay={true}
+          playsInline={true}
+          muted={false}
+          controls={false}
+          crossOrigin="anonymous"
+          style={{
+            position: 'fixed',
+            top: -9999,
+            left: -9999,
+            width: 1,
+            height: 1,
+            opacity: 0.01,
+            pointerEvents: 'none'
+          }}
+        />
 
         <Box
           sx={{
@@ -4838,13 +6886,14 @@ const ChatPage = () => {
         >
           {!isMobile && (
             <Box sx={{
-              width: 64,
-              bgcolor: isDarkTheme ? '#202c33' : '#f0f2f5',
-              borderRight: isDarkTheme ? '1px solid rgba(255,255,255,0.05)' : '1px solid rgba(0,0,0,0.08)',
+              width: 68,
+              background: isDarkTheme ? 'rgba(20, 16, 25, 0.95)' : 'var(--surface-color, #fff)',
+              borderRight: isDarkTheme ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)',
+              boxShadow: isDarkTheme ? 'none' : '2px 0 12px rgba(0, 0, 0, 0.04)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              py: 2,
+              py: 2.5,
               gap: 2,
               height: '100%',
               boxSizing: 'border-box'
@@ -4854,12 +6903,16 @@ const ChatPage = () => {
                 key="nav-chats"
                 onClick={() => { setBottomNav(0); handleBackToList(); }}
                 sx={{
-                  color: bottomNav === 0 ? (isDarkTheme ? '#00a884' : '#008069') : (isDarkTheme ? '#aeacb4' : '#54656f'),
-                  bgcolor: bottomNav === 0 ? (isDarkTheme ? 'rgba(0, 168, 132, 0.1)' : 'rgba(0, 128, 105, 0.1)') : 'transparent',
-                  borderRadius: '12px',
+                  color: bottomNav === 0 ? '#ffffff' : (isDarkTheme ? '#94a3b8' : '#64748b'),
+                  background: bottomNav === 0 ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))' : 'transparent',
+                  boxShadow: bottomNav === 0 ? '0 4px 14px rgba(0, 0, 0, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.4)' : 'none',
+                  borderRadius: '16px',
                   p: 1.25,
+                  transition: 'all 0.2s ease',
                   '&:hover': {
-                    bgcolor: isDarkTheme ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'
+                    background: bottomNav === 0 ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))' : (isDarkTheme ? 'rgba(255, 255, 255, 0.08)' : 'rgba(125, 125, 125, 0.08)'),
+                    color: bottomNav === 0 ? '#ffffff' : 'var(--primary-color, #ff4081)',
+                    transform: 'translateY(-1px)'
                   }
                 }}
               >
@@ -4871,7 +6924,7 @@ const ChatPage = () => {
                       fontSize: '0.65rem',
                       minWidth: 16,
                       height: 16,
-                      bgcolor: '#00a884',
+                      bgcolor: 'var(--primary-color, #ff2d6c)',
                       color: '#fff'
                     }
                   }}
@@ -4881,15 +6934,39 @@ const ChatPage = () => {
               </IconButton>
 
               <IconButton
+                key="nav-moods"
+                onClick={() => { setBottomNav(5); setSelectedUser(null); }}
+                sx={{
+                  color: bottomNav === 5 ? '#ffffff' : (isDarkTheme ? '#94a3b8' : '#64748b'),
+                  background: bottomNav === 5 ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))' : 'transparent',
+                  boxShadow: bottomNav === 5 ? '0 4px 14px rgba(0, 0, 0, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.4)' : 'none',
+                  borderRadius: '16px',
+                  p: 1.25,
+                  transition: 'all 0.2s ease',
+                  '&:hover': {
+                    background: bottomNav === 5 ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))' : (isDarkTheme ? 'rgba(255, 255, 255, 0.08)' : 'rgba(125, 125, 125, 0.08)'),
+                    color: bottomNav === 5 ? '#ffffff' : 'var(--primary-color, #ff4081)',
+                    transform: 'translateY(-1px)'
+                  }
+                }}
+              >
+                <SidebarMoodIcon />
+              </IconButton>
+
+              <IconButton
                 key="nav-phone"
                 onClick={() => { setBottomNav(1); setSelectedUser(null); }}
                 sx={{
-                  color: bottomNav === 1 ? (isDarkTheme ? '#00a884' : '#008069') : (isDarkTheme ? '#aeacb4' : '#54656f'),
-                  bgcolor: bottomNav === 1 ? (isDarkTheme ? 'rgba(0, 168, 132, 0.1)' : 'rgba(0, 128, 105, 0.1)') : 'transparent',
-                  borderRadius: '12px',
+                  color: bottomNav === 1 ? '#ffffff' : (isDarkTheme ? '#94a3b8' : '#64748b'),
+                  background: bottomNav === 1 ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))' : 'transparent',
+                  boxShadow: bottomNav === 1 ? '0 4px 14px rgba(0, 0, 0, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.4)' : 'none',
+                  borderRadius: '16px',
                   p: 1.25,
+                  transition: 'all 0.2s ease',
                   '&:hover': {
-                    bgcolor: isDarkTheme ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'
+                    background: bottomNav === 1 ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))' : (isDarkTheme ? 'rgba(255, 255, 255, 0.08)' : 'rgba(125, 125, 125, 0.08)'),
+                    color: bottomNav === 1 ? '#ffffff' : 'var(--primary-color, #ff4081)',
+                    transform: 'translateY(-1px)'
                   }
                 }}
               >
@@ -4897,31 +6974,19 @@ const ChatPage = () => {
               </IconButton>
 
               <IconButton
-                key="nav-search"
-                onClick={() => setBottomNav(2)}
-                sx={{
-                  color: bottomNav === 2 ? (isDarkTheme ? '#00a884' : '#008069') : (isDarkTheme ? '#aeacb4' : '#54656f'),
-                  bgcolor: bottomNav === 2 ? (isDarkTheme ? 'rgba(0, 168, 132, 0.1)' : 'rgba(0, 128, 105, 0.1)') : 'transparent',
-                  borderRadius: '12px',
-                  p: 1.25,
-                  '&:hover': {
-                    bgcolor: isDarkTheme ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'
-                  }
-                }}
-              >
-                <SidebarSearchIcon />
-              </IconButton>
-
-              <IconButton
                 key="nav-settings"
-                onClick={() => setBottomNav(3)}
+                onClick={() => { setBottomNav(3); setSelectedUser(null); }}
                 sx={{
-                  color: bottomNav === 3 ? (isDarkTheme ? '#00a884' : '#008069') : (isDarkTheme ? '#aeacb4' : '#54656f'),
-                  bgcolor: bottomNav === 3 ? (isDarkTheme ? 'rgba(0, 168, 132, 0.1)' : 'rgba(0, 128, 105, 0.1)') : 'transparent',
-                  borderRadius: '12px',
+                  color: bottomNav === 3 ? '#ffffff' : (isDarkTheme ? '#94a3b8' : '#64748b'),
+                  background: bottomNav === 3 ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))' : 'transparent',
+                  boxShadow: bottomNav === 3 ? '0 4px 14px rgba(0, 0, 0, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.4)' : 'none',
+                  borderRadius: '16px',
                   p: 1.25,
+                  transition: 'all 0.2s ease',
                   '&:hover': {
-                    bgcolor: isDarkTheme ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'
+                    background: bottomNav === 3 ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))' : (isDarkTheme ? 'rgba(255, 255, 255, 0.08)' : 'rgba(125, 125, 125, 0.08)'),
+                    color: bottomNav === 3 ? '#ffffff' : 'var(--primary-color, #ff4081)',
+                    transform: 'translateY(-1px)'
                   }
                 }}
               >
@@ -4937,20 +7002,21 @@ const ChatPage = () => {
                 onClick={() => { setIsNotificationView(false); setBottomNav(4); setSelectedUser(null); }}
                 sx={{
                   p: 0.5,
-                  border: bottomNav === 4 ? `2px solid ${isDarkTheme ? '#00a884' : '#008069'}` : '2px solid transparent',
+                  border: bottomNav === 4 ? '2.5px solid var(--primary-color, #ff4081)' : '2.5px solid transparent',
+                  borderRadius: '50%',
                   transition: 'all 0.2s ease',
                   '&:hover': {
-                    transform: 'scale(1.05)'
+                    transform: 'scale(1.08)'
                   }
                 }}
               >
                 {user && (user.profileImage || user.profilePic) ? (
                   <Avatar
                     src={getProfileSrc(user)}
-                    sx={{ width: 34, height: 34 }}
+                    sx={{ width: 36, height: 36, border: '1.5px solid #fff' }}
                   />
                 ) : (
-                  <Avatar sx={{ width: 34, height: 34, bgcolor: 'var(--primary-color, #f06292)' }}>
+                  <Avatar sx={{ width: 36, height: 36, bgcolor: 'var(--primary-color, #ff4081)', color: '#fff', fontWeight: 'bold' }}>
                     {user?.username?.charAt(0).toUpperCase() || 'U'}
                   </Avatar>
                 )}
@@ -5004,6 +7070,7 @@ const ChatPage = () => {
                   setShowFinder={setShowFinder}
                   handleDeleteChats={handleDeleteChats}
                   onSignOut={() => setSignOutDialogOpen(true)}
+                  hideJerryBot={showCatalog || showUserGuide}
                 />
               ) : (
                 // Desktop always displays ChatList in this column
@@ -5035,6 +7102,7 @@ const ChatPage = () => {
                   setShowFinder={setShowFinder}
                   handleDeleteChats={handleDeleteChats}
                   onSignOut={() => setSignOutDialogOpen(true)}
+                  hideJerryBot={showCatalog || showUserGuide}
                 />
               )}
             </Box>
@@ -5063,7 +7131,7 @@ const ChatPage = () => {
 
           {/* Mobile-only page targets (SearchPage, Settings, UserProfile, Call) if bottomNav is not 0 */}
           {isMobile && bottomNav === 1 && (
-            <Box sx={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', marginTop: 0 }}>
+            <Box sx={{ width: '100%', height: '100%', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'stretch', overflow: 'hidden' }}>
               <Call callLogs={callLogs} onInitiateCall={handleInitiateCall} onSelectUser={handleSelectUser} />
             </Box>
           )}
@@ -5073,22 +7141,49 @@ const ChatPage = () => {
             </Box>
           )}
           {isMobile && bottomNav === 3 && (
-            <Settings onBack={() => setBottomNav(0)} />
+            <Box sx={{ width: '100%', height: '100%', flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+              <Settings onBack={() => setBottomNav(0)} />
+            </Box>
           )}
-          {isMobile && bottomNav === 4 && (
-            <UserProfile
-              friendRequestsList={pendingIncomingRequests}
-              onAcceptFriend={handleAcceptFriend}
-              onBlockChange={fetchBlockedStatus}
-              hideProfileCard={isNotificationView}
-              initialTab={isNotificationView ? 1 : 0}
-            />
+          {isMobile && bottomNav === 5 && (
+            <Box sx={{ width: '100%', height: '100%', flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', bgcolor: 'var(--surface-color, #fff)' }}>
+              <Box sx={{ px: 2, py: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(125,125,125,0.12)' }}>
+                <Typography variant="h6" sx={{ fontWeight: 700, color: 'var(--text-color, #1e293b)', fontSize: '1.1rem' }}>
+                  Daily Moods & Notes
+                </Typography>
+              </Box>
+              <Box sx={{ px: 1, py: 2, flex: 1, overflowY: 'auto' }}>
+                <Yourmood
+                  user={user}
+                  dbFriends={dbFriends.filter((f) => f && !lockedSet.has(String(f._id)))}
+                  onlineUserIds={onlineUserIds}
+                  socket={socket}
+                  handleSelectUser={handleSelectUser}
+                  setReplyMetadata={setReplyMetadata}
+                  setMessage={setMessage}
+                  isMobile={isMobile}
+                />
+
+            </Box>
+          </Box>
+          )}
+          {isMobile && (
+            <Box sx={{ display: bottomNav === 4 ? 'flex' : 'none', width: '100%', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
+              <UserProfile
+                friendRequestsList={pendingIncomingRequests}
+                onAcceptFriend={handleAcceptFriend}
+                onBlockChange={fetchBlockedStatus}
+                hideProfileCard={isNotificationView}
+                initialTab={isNotificationView ? 1 : 0}
+                onMessageFriend={handleSelectUser}
+              />
+            </Box>
           )}
 
           {/* Chat details pane (for active chat) or desktop splash screen */}
           {showChatPane && selectedUser ? (
             <Box
-              className="chat-pane-container"
+              className="chat-pane-container juicy-chat-ambient-bg"
               sx={{
                 flex: 1,
                 display: 'flex',
@@ -5096,7 +7191,10 @@ const ChatPage = () => {
                 height: '100%',
                 overflow: 'hidden',
                 position: 'relative',
-                bgcolor: 'var(--background-color, #fff)',
+                bgcolor: isDarkTheme ? '#120f17' : '#fff5f8',
+                background: isDarkTheme
+                  ? 'radial-gradient(circle at 50% 8%, rgba(255, 45, 108, 0.08) 0%, transparent 65%), #120f17'
+                  : 'radial-gradient(circle at 50% 8%, rgba(255, 92, 141, 0.12) 0%, rgba(255, 245, 248, 0.6) 60%), #fff7f9',
                 paddingBottom: isMobile ? `${keyboardHeight}px` : 0,
                 '&::before': {
                   content: '""',
@@ -5106,7 +7204,7 @@ const ChatPage = () => {
                   backgroundSize: 'var(--pattern-size, 20px 20px)',
                   backgroundRepeat: 'var(--pattern-repeat, repeat)',
                   backgroundPosition: 'var(--pattern-position, center)',
-                  opacity: 'var(--pattern-opacity, 0.05)',
+                  opacity: 'var(--pattern-opacity, 0.035)',
                   pointerEvents: 'none',
                   zIndex: 0,
                 }
@@ -5145,16 +7243,19 @@ const ChatPage = () => {
                 } : {
                   display: 'flex',
                   alignItems: 'center',
-                  bgcolor: 'var(--surface-color, #fff)',
-                  borderBottom: '1px solid #f1dcdc',
+                  bgcolor: isDarkTheme ? 'rgba(28, 22, 32, 0.92)' : 'rgba(255, 255, 255, 0.92)',
+                  backdropFilter: 'blur(20px)',
+                  WebkitBackdropFilter: 'blur(20px)',
+                  borderBottom: isDarkTheme ? '1px solid rgba(255, 92, 141, 0.15)' : '1px solid rgba(255, 92, 141, 0.14)',
+                  boxShadow: '0 4px 20px rgba(255, 45, 108, 0.06)',
                   justifyContent: 'space-between',
-                  p: 1,
+                  px: 2,
                   position: 'sticky !important',
                   top: '0 !important',
                   left: 'auto !important',
                   right: 'auto !important',
                   width: '100% !important',
-                  height: '56px !important',
+                  height: '60px !important',
                   zIndex: 1200,
                   flexShrink: 0,
                   boxSizing: 'border-box'
@@ -5166,23 +7267,25 @@ const ChatPage = () => {
                     <IconButton
                       onClick={handleBackToList}
                       sx={{
-                        width: 52,
-                        height: 52,
+                        width: 48,
+                        height: 48,
                         borderRadius: '50%',
                         backdropFilter: 'blur(20px)',
                         WebkitBackdropFilter: 'blur(20px)',
-                        background: 'var(--surface-color, #fff) !important',
-                        border: '1px solid var(--border-color, rgba(0,0,0,0.08))',
-                        boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+                        background: isDarkTheme ? 'rgba(30, 24, 34, 0.88) !important' : 'rgba(255, 255, 255, 0.92) !important',
+                        border: isDarkTheme ? '1px solid rgba(255, 92, 141, 0.25)' : '1.5px solid rgba(255, 92, 141, 0.2)',
+                        boxShadow: '0 8px 24px rgba(255, 45, 108, 0.12), inset 0 1px 0 rgba(255,255,255,0.8)',
                         color: 'var(--text-color, #000) !important',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         p: 0,
-                        flexShrink: 0
+                        flexShrink: 0,
+                        transition: 'transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                        '&:active': { transform: 'scale(0.92)' }
                       }}
                     >
-                      <ArrowBackIcon sx={{ color: 'var(--text-color, #000)', fontSize: 24 }} />
+                      <ArrowBackIcon sx={{ color: 'var(--text-color, #000)', fontSize: 22 }} />
                     </IconButton>
 
                     {/* User Card Pill */}
@@ -5190,29 +7293,42 @@ const ChatPage = () => {
                       sx={{
                         flex: 1,
                         minWidth: 0,
-                        height: 52,
-                        borderRadius: '26px',
+                        height: 48,
+                        borderRadius: '24px',
                         backdropFilter: 'blur(20px)',
                         WebkitBackdropFilter: 'blur(20px)',
-                        background: 'var(--surface-color, #fff)',
-                        border: '1px solid var(--border-color, rgba(0,0,0,0.08))',
-                        boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+                        background: isDarkTheme ? 'rgba(30, 24, 34, 0.88)' : 'rgba(255, 255, 255, 0.92)',
+                        border: isDarkTheme ? '1px solid rgba(255, 92, 141, 0.25)' : '1.5px solid rgba(255, 92, 141, 0.2)',
+                        boxShadow: '0 8px 24px rgba(255, 45, 108, 0.12), inset 0 1px 0 rgba(255,255,255,0.8)',
                         display: 'flex',
                         alignItems: 'center',
                         px: 1.5,
-                        gap: 1.5
+                        gap: 1.25
                       }}
                     >
-                      <Box sx={{ position: 'relative', flexShrink: 0 }}>
+                      <Box
+                        sx={{ position: 'relative', flexShrink: 0, cursor: 'pointer' }}
+                        onClick={() => {
+                          if (selectedUser) {
+                            setQuickProfileToggleAbout(false);
+                            setQuickProfileUser(selectedUser);
+                          }
+                        }}
+                      >
                         <Avatar
-                          src={selectedUser.profilePic || selectedUser.image || undefined}
+                          src={getProfileSrc(selectedUser) || undefined}
                           sx={{
                             width: 36,
                             height: 36,
-                            bgcolor: (!selectedUser.profilePic && !selectedUser.image) ? 'var(--primary-color, #ff4d86)' : 'transparent',
+                            background: !getProfileSrc(selectedUser) ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))' : 'transparent',
                             color: '#fff',
                             fontWeight: 'bold',
-                            fontSize: '1rem'
+                            fontSize: '1rem',
+                            boxShadow: '0 2px 8px var(--primary-color-glow, rgba(255, 45, 108, 0.25))',
+                            '& .MuiAvatar-img': (selectedUser.isBot || selectedUser._id === 'lovebot') ? {
+                              objectPosition: 'center 35%',
+                              transform: 'scale(1.25)'
+                            } : {}
                           }}
                         >
                           {(selectedUser.username || selectedUser.name || '?')[0].toUpperCase()}
@@ -5226,15 +7342,15 @@ const ChatPage = () => {
                             height: 10,
                             borderRadius: '50%',
                             backgroundColor: selectedUser.isBot ? '#31a24c' : (isUserOnline(selectedUser._id) ? '#31a24c' : '#bdbdbd'),
-                            border: '2px solid var(--surface-color, #fff)',
-                            boxShadow: '0 0 4px rgba(0,0,0,0.2)'
+                            border: isDarkTheme ? '2px solid #1e1822' : '2px solid #ffffff',
+                            boxShadow: selectedUser.isBot || isUserOnline(selectedUser._id) ? '0 0 6px #31a24c' : 'none'
                           }}
                         />
                       </Box>
                       <Box sx={{ minWidth: 0, flex: 1 }}>
                         <Typography
                           sx={{
-                            fontWeight: 'bold',
+                            fontWeight: 700,
                             color: 'var(--text-color, #000)',
                             fontSize: '15px',
                             lineHeight: 1.2,
@@ -5254,7 +7370,8 @@ const ChatPage = () => {
                                 className={`lastseen-scroll-text ${isLong ? 'marquee-active' : ''}`}
                                 style={{
                                   fontSize: '11px',
-                                  color: selectedUser.isBot ? '#ff4d86' : (isUserOnline(selectedUser._id) ? '#31a24c' : 'var(--text-color, #666)'),
+                                  fontWeight: 500,
+                                  color: selectedUser.isBot ? '#ff2d6c' : (isUserOnline(selectedUser._id) ? '#31a24c' : 'var(--text-color, #666)'),
                                   opacity: selectedUser.isBot || isUserOnline(selectedUser._id) ? 1 : 0.7,
                                 }}
                               >
@@ -5270,16 +7387,16 @@ const ChatPage = () => {
                     {!selectedUser.isBot && (
                       <Box
                         sx={{
-                          height: 52,
-                          borderRadius: '26px',
+                          height: 48,
+                          borderRadius: '24px',
                           backdropFilter: 'blur(20px)',
                           WebkitBackdropFilter: 'blur(20px)',
-                          background: 'var(--surface-color, #fff)',
-                          border: '1px solid var(--border-color, rgba(0,0,0,0.08))',
-                          boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+                          background: isDarkTheme ? 'rgba(30, 24, 34, 0.88)' : 'rgba(255, 255, 255, 0.92)',
+                          border: isDarkTheme ? '1px solid rgba(255, 92, 141, 0.25)' : '1.5px solid rgba(255, 92, 141, 0.2)',
+                          boxShadow: '0 8px 24px rgba(255, 45, 108, 0.12), inset 0 1px 0 rgba(255,255,255,0.8)',
                           display: 'flex',
                           alignItems: 'center',
-                          px: 1,
+                          px: 0.75,
                           gap: 0.5,
                           flexShrink: 0
                         }}
@@ -5293,12 +7410,14 @@ const ChatPage = () => {
                             color: '#34c759 !important',
                             width: 36,
                             height: 36,
+                            borderRadius: '50%',
+                            transition: 'all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
                             '&:hover': {
-                              background: 'rgba(52, 199, 89, 0.1)',
-                              transform: 'scale(1.08)'
+                              background: 'rgba(52, 199, 89, 0.12)',
+                              transform: 'scale(1.1)'
                             },
                             '&:active': {
-                              transform: 'scale(0.95)'
+                              transform: 'scale(0.92)'
                             }
                           }}
                         >
@@ -5310,19 +7429,21 @@ const ChatPage = () => {
                           disabled={videoCall.switchingCamera}
                           title="Video call"
                           sx={{
-                            color: 'var(--primary-color, #ff4d86) !important',
+                            color: '#ff2d6c !important',
                             width: 36,
                             height: 36,
+                            borderRadius: '50%',
+                            transition: 'all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
                             '&:hover': {
-                              background: 'rgba(255, 77, 134, 0.1)',
-                              transform: 'scale(1.08)'
+                              background: 'rgba(255, 45, 108, 0.12)',
+                              transform: 'scale(1.1)'
                             },
                             '&:active': {
-                              transform: 'scale(0.95)'
+                              transform: 'scale(0.92)'
                             }
                           }}
                         >
-                          <VideoCallIcon sx={{ fontSize: 20 }} />
+                          <VideoCallIcon sx={{ fontSize: 22 }} />
                         </IconButton>
                       </Box>
                     )}
@@ -5332,20 +7453,38 @@ const ChatPage = () => {
                     <Box sx={{ display: 'flex', alignItems: 'center' }}>
                       <IconButton
                         onClick={handleBackToList}
-                        sx={{ mr: 1 }}
+                        sx={{
+                          mr: 1,
+                          color: 'var(--text-color, #000)',
+                          borderRadius: '50%',
+                          '&:hover': { bgcolor: 'rgba(255, 77, 134, 0.08)' }
+                        }}
                       >
                         <ArrowBackIcon sx={{ color: 'var(--text-color, #000)' }} />
                       </IconButton>
-                      <Box sx={{ position: 'relative', mr: 1 }}>
+                      <Box
+                        sx={{ position: 'relative', mr: 1.5, cursor: 'pointer' }}
+                        onClick={() => {
+                          if (selectedUser) {
+                            setQuickProfileToggleAbout(false);
+                            setQuickProfileUser(selectedUser);
+                          }
+                        }}
+                      >
                         <Avatar
-                          src={selectedUser.profilePic || selectedUser.image || undefined}
+                          src={getProfileSrc(selectedUser) || undefined}
                           sx={{
-                            width: 36,
-                            height: 36,
-                            bgcolor: (!selectedUser.profilePic && !selectedUser.image) ? 'var(--primary-color, #ff4d86)' : 'transparent',
+                            width: 40,
+                            height: 40,
+                            background: !getProfileSrc(selectedUser) ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))' : 'transparent',
                             color: '#fff',
                             fontWeight: 'bold',
-                            fontSize: '1rem'
+                            fontSize: '1rem',
+                            boxShadow: '0 2px 8px var(--primary-color-glow, rgba(255, 45, 108, 0.2))',
+                            '& .MuiAvatar-img': (selectedUser.isBot || selectedUser._id === 'lovebot') ? {
+                              objectPosition: 'center 35%',
+                              transform: 'scale(1.25)'
+                            } : {}
                           }}
                         >
                           {(selectedUser.username || selectedUser.name || '?')[0].toUpperCase()}
@@ -5359,25 +7498,26 @@ const ChatPage = () => {
                             height: 12,
                             borderRadius: '50%',
                             backgroundColor: selectedUser.isBot ? '#31a24c' : (isUserOnline(selectedUser._id) ? '#31a24c' : '#bdbdbd'),
-                            border: '2px solid white',
-                            boxShadow: '0 0 4px rgba(0,0,0,0.2)'
+                            border: isDarkTheme ? '2px solid #1c1620' : '2px solid white',
+                            boxShadow: selectedUser.isBot || isUserOnline(selectedUser._id) ? '0 0 6px #31a24c' : 'none'
                           }}
                         />
                       </Box>
                       <Box>
-                        <Typography sx={{ fontWeight: 500, color: 'var(--text-color, #000)' }}>
+                        <Typography sx={{ fontWeight: 700, color: 'var(--text-color, #000)', fontSize: '1rem' }}>
                           {selectedUser.username || selectedUser.name}
                         </Typography>
                         {(() => {
                           const statusText = selectedUser.isBot ? 'AI Love Assistant 🤖' : (isUserOnline(selectedUser._id) ? 'Online' : formatLastSeen(lastSeenTimes[selectedUser._id?.toString()], 'whatsapp'));
                           const isLong = statusText && statusText.length > 20 && !isUserOnline(selectedUser._id);
                           return (
-                            <div className="lastseen-scroll-container" style={{ maxWidth: '180px' }}>
+                            <div className="lastseen-scroll-container" style={{ maxWidth: '220px' }}>
                               <span
                                 className={`lastseen-scroll-text ${isLong ? 'marquee-active' : ''}`}
                                 style={{
                                   fontSize: '0.75rem',
-                                  color: selectedUser.isBot ? 'var(--primary-color, #ff4d86)' : (isUserOnline(selectedUser._id) ? '#31a24c' : '#999'),
+                                  fontWeight: 500,
+                                  color: selectedUser.isBot ? '#ff2d6c' : (isUserOnline(selectedUser._id) ? '#31a24c' : '#999'),
                                 }}
                               >
                                 {isLong ? `${statusText} \u00a0\u00a0\u00a0\u00a0\u00a0\u00a0 ${statusText} \u00a0\u00a0\u00a0\u00a0\u00a0\u00a0` : statusText}
@@ -5398,16 +7538,16 @@ const ChatPage = () => {
                           }}
                           title="Audio call"
                           sx={{
-                            background: 'linear-gradient(135deg, rgba(76, 217, 100, 0.08), rgba(52, 199, 89, 0.15))',
-                            border: '1px solid rgba(52, 199, 89, 0.25)',
-                            borderRadius: '12px',
-                            p: 1,
+                            background: 'linear-gradient(135deg, rgba(76, 217, 100, 0.1), rgba(52, 199, 89, 0.18))',
+                            border: '1px solid rgba(52, 199, 89, 0.3)',
+                            borderRadius: '14px',
+                            p: 1.1,
                             transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
                             '&:hover': {
-                              background: 'linear-gradient(135deg, rgba(76, 217, 100, 0.15), rgba(52, 199, 89, 0.25))',
+                              background: 'linear-gradient(135deg, rgba(76, 217, 100, 0.2), rgba(52, 199, 89, 0.3))',
                               transform: 'translateY(-2px) scale(1.08)',
-                              boxShadow: '0 4px 12px rgba(52, 199, 89, 0.2)',
-                              borderColor: 'rgba(52, 199, 89, 0.45)',
+                              boxShadow: '0 4px 14px rgba(52, 199, 89, 0.25)',
+                              borderColor: 'rgba(52, 199, 89, 0.5)',
                             },
                             '&:active': {
                               transform: 'translateY(0) scale(0.95)',
@@ -5424,23 +7564,23 @@ const ChatPage = () => {
                           }}
                           title="Video call"
                           sx={{
-                            background: 'linear-gradient(135deg, rgba(255, 77, 134, 0.08), rgba(240, 98, 146, 0.15))',
-                            border: '1px solid rgba(255, 77, 134, 0.25)',
-                            borderRadius: '12px',
-                            p: 1,
+                            background: 'linear-gradient(135deg, rgba(255, 92, 141, 0.12), rgba(255, 45, 108, 0.2))',
+                            border: '1px solid rgba(255, 92, 141, 0.3)',
+                            borderRadius: '14px',
+                            p: 1.1,
                             transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
                             '&:hover': {
-                              background: 'linear-gradient(135deg, rgba(255, 77, 134, 0.15), rgba(240, 98, 146, 0.25))',
+                              background: 'linear-gradient(135deg, rgba(255, 92, 141, 0.22), rgba(255, 45, 108, 0.32))',
                               transform: 'translateY(-2px) scale(1.08)',
-                              boxShadow: '0 4px 12px rgba(255, 77, 134, 0.2)',
-                              borderColor: 'rgba(255, 77, 134, 0.45)',
+                              boxShadow: '0 4px 14px rgba(255, 45, 108, 0.25)',
+                              borderColor: 'rgba(255, 45, 108, 0.5)',
                             },
                             '&:active': {
                               transform: 'translateY(0) scale(0.95)',
                             }
                           }}
                         >
-                          <VideoCallIcon sx={{ color: 'var(--primary-color, #ff4d86)', fontSize: 20 }} />
+                          <VideoCallIcon sx={{ color: 'var(--primary-color, #ff2d6c)', fontSize: 22 }} />
                         </IconButton>
                       </Box>
                     )}
@@ -5492,8 +7632,24 @@ const ChatPage = () => {
                         const prev = currentConversationMessages[idx - 1];
                         const showDateSeparator = !prev || prev.date !== msg.date;
                         return showDateSeparator ? (
-                          <Box sx={{ textAlign: 'center', mb: 2, mt: 2 }}>
-                            <Typography variant="caption" sx={{ color: '#999' }}>
+                          <Box sx={{ textAlign: 'center', mb: 2.5, mt: 2 }}>
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                color: isDarkTheme ? '#e0c8d6' : '#8a6279',
+                                bgcolor: isDarkTheme ? 'rgba(38, 28, 42, 0.75)' : 'rgba(255, 255, 255, 0.82)',
+                                backdropFilter: 'blur(10px)',
+                                WebkitBackdropFilter: 'blur(10px)',
+                                px: 2,
+                                py: 0.5,
+                                borderRadius: '12px',
+                                fontSize: '0.75rem',
+                                fontWeight: 600,
+                                boxShadow: '0 2px 8px rgba(255, 45, 108, 0.08)',
+                                border: isDarkTheme ? '1px solid rgba(255, 92, 141, 0.2)' : '1px solid rgba(255, 92, 141, 0.15)',
+                                display: 'inline-block'
+                              }}
+                            >
                               {msg.date || formatDate(new Date(msg.timestamp || Date.now()))}
                             </Typography>
                           </Box>
@@ -5574,7 +7730,10 @@ const ChatPage = () => {
                           alignItems: (msg.senderId === user?._id || msg.sender === 'You') ? 'flex-end' : 'flex-start',
                           pr: (msg.senderId === user?._id || msg.sender === 'You') ? 2 : 0,
                           pl: (msg.senderId === user?._id || msg.sender === 'You') ? 0 : 2,
-                          overflow: 'visible'
+                          overflow: 'visible',
+                          userSelect: 'none',
+                          WebkitUserSelect: 'none',
+                          WebkitTouchCallout: 'none'
                         }}
                       >
                         <Paper
@@ -5589,6 +7748,10 @@ const ChatPage = () => {
                           onTouchStart={(e) => startLongPress(e, msg)}
                           onTouchEnd={cancelLongPress}
                           onTouchMove={cancelLongPress}
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            handleMessageMenuOpen(e, msg);
+                          }}
                           onClick={(e) => {
                             if (isLongPressActive.current) {
                               e.stopPropagation();
@@ -5604,36 +7767,61 @@ const ChatPage = () => {
                           }}
 
                           sx={{
-                            p: msg.type === 'sticker' ? 0.5 : '8px 12px 6px',
-                            maxWidth: msg.document ? { xs: '85%', sm: '75%' } : '75%',
-                            borderRadius: msg.type === 'sticker' ? 0 : ((msg.senderId === user?._id || msg.sender === 'You') ? '8px 0px 8px 8px' : '0px 8px 8px 8px'),
-                            bgcolor: msg.type === 'sticker' ? 'transparent' : ((msg.senderId === user?._id || msg.sender === 'You') ? (isDarkTheme ? '#005c4b' : '#d9fdd3') : (isDarkTheme ? '#202c33' : '#ffffff')),
-                            color: msg.type === 'sticker' ? 'inherit' : (isDarkTheme ? '#e9edef' : '#111b21'),
-                            boxShadow: msg.type === 'sticker' ? 'none' : '0 1px 1.5px rgba(0,0,0,0.12)',
+                            userSelect: 'none',
+                            WebkitUserSelect: 'none',
+                            MozUserSelect: 'none',
+                            msUserSelect: 'none',
+                            WebkitTouchCallout: 'none',
+                            p: msg.text?.startsWith('JUICY_GAME:') ? 0 : (msg.type === 'sticker' ? 0.5 : '10px 14px 8px'),
+                            maxWidth: msg.text?.startsWith('JUICY_GAME:')
+                              ? { xs: '78%', sm: '72%' }
+                              : (msg.document ? { xs: '85%', sm: '75%' } : '78%'),
+                            borderRadius: msg.text?.startsWith('JUICY_GAME:')
+                              ? 0
+                              : (msg.type === 'sticker'
+                                ? 0
+                                : ((msg.senderId === user?._id || msg.sender === 'You')
+                                  ? '20px 20px 4px 20px'
+                                  : '20px 20px 20px 4px')),
+                            background: msg.text?.startsWith('JUICY_GAME:')
+                              ? 'transparent'
+                              : (msg.type === 'sticker'
+                                ? 'transparent'
+                                : ((msg.senderId === user?._id || msg.sender === 'You')
+                                  ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))'
+                                  : (isDarkTheme ? 'rgba(32, 26, 36, 0.95)' : '#ffffff'))),
+                            color: msg.text?.startsWith('JUICY_GAME:')
+                              ? 'inherit'
+                              : (msg.type === 'sticker'
+                                ? 'inherit'
+                                : ((msg.senderId === user?._id || msg.sender === 'You')
+                                  ? '#ffffff'
+                                  : (isDarkTheme ? '#f3e8ee' : '#1e1a24'))),
+                            border: msg.text?.startsWith('JUICY_GAME:')
+                              ? 'none'
+                              : (msg.type === 'sticker'
+                                ? 'none'
+                                : ((msg.senderId === user?._id || msg.sender === 'You')
+                                  ? '1px solid rgba(255, 255, 255, 0.18)'
+                                  : (isDarkTheme ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'))),
+                            boxShadow: msg.text?.startsWith('JUICY_GAME:')
+                              ? 'none'
+                              : (msg.type === 'sticker'
+                                ? 'none'
+                                : ((msg.senderId === user?._id || msg.sender === 'You')
+                                  ? '0 6px 18px var(--primary-color-glow, rgba(255, 45, 108, 0.22)), 0 2px 6px var(--primary-color-alpha, rgba(255, 45, 108, 0.12))'
+                                  : (isDarkTheme ? '0 4px 16px rgba(0, 0, 0, 0.35)' : '0 4px 16px rgba(0, 0, 0, 0.06), 0 2px 4px rgba(0,0,0,0.03)'))),
                             position: 'relative',
-                            overflow: 'visible',
+                            overflow: msg.text?.startsWith('JUICY_GAME:') ? 'hidden' : 'visible',
                             cursor: (detectWishType(msg.text) || detectHeartKeyword(msg.text)) ? 'pointer' : 'default',
                             transition: 'transform 0.15s ease-in-out, box-shadow 0.15s ease-in-out',
                             '&:hover': (detectWishType(msg.text) || detectHeartKeyword(msg.text)) ? {
                               transform: 'scale(1.03)',
-                              boxShadow: '0 4px 10px rgba(0,0,0,0.15)',
+                              boxShadow: '0 8px 20px rgba(255, 45, 108, 0.25)',
                             } : {},
                             '&:active': (detectWishType(msg.text) || detectHeartKeyword(msg.text)) ? {
                               transform: 'scale(0.98)',
                             } : {},
-                            // WhatsApp-style bubble tail
-                            '&::after': (msg.type === 'sticker' || msg.type === 'deleted' || msg.deletedForEveryone) ? {} : {
-                              content: '""',
-                              position: 'absolute',
-                              top: 0,
-                              right: (msg.senderId === user?._id || msg.sender === 'You') ? -8 : 'auto',
-                              left: (msg.senderId === user?._id || msg.sender === 'You') ? 'auto' : -8,
-                              width: 8,
-                              height: 13,
-                              bgcolor: (msg.senderId === user?._id || msg.sender === 'You') ? (isDarkTheme ? '#005c4b' : '#d9fdd3') : (isDarkTheme ? '#202c33' : '#ffffff'),
-                              clipPath: (msg.senderId === user?._id || msg.sender === 'You') ? 'polygon(0 0, 100% 0, 0 100%)' : 'polygon(0 0, 100% 0, 100% 100%)',
-                              zIndex: 1
-                            },
                             ...(msg.replyTo && {
                               mt: 1,
                               '&::before': {
@@ -5644,7 +7832,7 @@ const ChatPage = () => {
                                 right: (msg.senderId === user?._id || msg.sender === 'You') ? 12 : 'auto',
                                 width: 2,
                                 height: 8,
-                                bgcolor: 'var(--primary-color, #ff4d86)'
+                                bgcolor: (msg.senderId === user?._id || msg.sender === 'You') ? '#ffffff' : 'var(--primary-color, #ff4d86)'
                               }
                             })
                           }}
@@ -5704,9 +7892,13 @@ const ChatPage = () => {
                                     }
                                   }}
                                   sx={{
-                                    bgcolor: 'rgba(0,0,0,0.04)',
-                                    borderLeft: '4px solid var(--primary-color, #ff4d86)',
-                                    borderRadius: '4px',
+                                    bgcolor: (msg.senderId === user?._id || msg.sender === 'You')
+                                      ? 'rgba(0, 0, 0, 0.16)'
+                                      : (isDarkTheme ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 92, 141, 0.08)'),
+                                    borderLeft: (msg.senderId === user?._id || msg.sender === 'You')
+                                      ? '4px solid #ffffff'
+                                      : '4px solid var(--primary-color, #ff4d86)',
+                                    borderRadius: '8px',
                                     p: 1,
                                     mb: 1,
                                     fontSize: '0.9em',
@@ -5714,19 +7906,23 @@ const ChatPage = () => {
                                     userSelect: 'none',
                                     transition: 'background-color 0.2s ease',
                                     '&:hover': {
-                                      bgcolor: 'rgba(0,0,0,0.08)'
+                                      bgcolor: (msg.senderId === user?._id || msg.sender === 'You')
+                                        ? 'rgba(0, 0, 0, 0.22)'
+                                        : 'rgba(255, 92, 141, 0.14)'
                                     },
                                     '&:active': {
-                                      bgcolor: 'rgba(0,0,0,0.12)'
+                                      bgcolor: (msg.senderId === user?._id || msg.sender === 'You')
+                                        ? 'rgba(0, 0, 0, 0.28)'
+                                        : 'rgba(255, 92, 141, 0.2)'
                                     }
                                   }}
                                 >
-                                  <Typography variant="caption" sx={{ color: 'var(--primary-color, #ff4d86)', fontWeight: 700 }}>
+                                  <Typography variant="caption" sx={{ color: (msg.senderId === user?._id || msg.sender === 'You') ? '#ffffff' : 'var(--primary-color, #ff4d86)', fontWeight: 700 }}>
                                     {((msg.replyTo || msg.replyMetadata).type === 'message_reply')
                                       ? '💬 Replying to message'
                                       : (((msg.replyTo || msg.replyMetadata).originalType === 'emoji') ? '😊 Replying to emoji' : '💬 Replying to mood')}
                                   </Typography>
-                                  <Typography sx={{ color: 'text.secondary', mt: 0.25, wordBreak: 'break-word' }}>
+                                  <Typography sx={{ color: (msg.senderId === user?._id || msg.sender === 'You') ? 'rgba(255, 255, 255, 0.9)' : 'text.secondary', mt: 0.25, wordBreak: 'break-word' }}>
                                     {formatReplyContent((msg.replyTo || msg.replyMetadata).originalContent)}
                                   </Typography>
                                 </Box>
@@ -5739,8 +7935,14 @@ const ChatPage = () => {
                                     userId={user?._id}
                                     username={user?.username}
                                     selectedUser={selectedUser}
-                                    onSendGameMessage={sendGameMoveMessage}
+                                    onSendGameMessage={handleGameMove}
                                     isDarkTheme={isDarkTheme}
+                                    isLatest={latestGameMsgIds.has(String(msg.id || msg.localId || ''))}
+                                    onOpenArena={(g) => {
+                                      setActiveGameData(g);
+                                      setGameArenaOpen(true);
+                                    }}
+                                    onAcceptGame={handleAcceptGame}
                                   />
                                 ) : (
                                   <Typography
@@ -5752,7 +7954,11 @@ const ChatPage = () => {
                                       fontStyle: msg.text === "Social media links are restricted" ? 'italic' : 'normal',
                                       wordBreak: 'break-word',
                                       lineHeight: 1.4,
-                                      whiteSpace: 'pre-wrap'
+                                      whiteSpace: 'pre-wrap',
+                                      userSelect: 'none',
+                                      WebkitUserSelect: 'none',
+                                      MozUserSelect: 'none',
+                                      msUserSelect: 'none',
                                     }}
                                   >
                                     {msg.text}
@@ -6016,7 +8222,11 @@ const ChatPage = () => {
                               <Typography
                                 variant="caption"
                                 sx={{
-                                  color: isDarkTheme ? '#8696a0' : '#667781',
+                                  color: (msg.senderId === user?._id || msg.sender === 'You')
+                                    ? (msg.text?.startsWith('JUICY_GAME:')
+                                        ? (isDarkTheme ? 'rgba(255, 255, 255, 0.75)' : 'rgba(0, 0, 0, 0.55)')
+                                        : 'rgba(255, 255, 255, 0.75)')
+                                    : (isDarkTheme ? '#8696a0' : '#8e8e93'),
                                   fontSize: '0.65rem',
                                   mr: 0.5,
                                 }}
@@ -6027,7 +8237,11 @@ const ChatPage = () => {
                             <Typography
                               variant="caption"
                               sx={{
-                                color: isDarkTheme ? '#8696a0' : '#667781',
+                                color: (msg.senderId === user?._id || msg.sender === 'You')
+                                  ? (msg.text?.startsWith('JUICY_GAME:')
+                                      ? (isDarkTheme ? 'rgba(255, 255, 255, 0.85)' : 'rgba(0, 0, 0, 0.65)')
+                                      : 'rgba(255, 255, 255, 0.85)')
+                                  : (isDarkTheme ? '#8696a0' : '#8e8e93'),
                                 fontSize: '0.7rem',
                                 whiteSpace: 'nowrap',
                               }}
@@ -6035,32 +8249,32 @@ const ChatPage = () => {
                               {msg.timestamp}
                             </Typography>
                             {(msg.senderId === user?._id || msg.sender === 'You') && (() => {
-                              // WhatsApp-style read receipts
-                              // single gray tick  → sent (temp ID, not yet confirmed by server)
-                              // double gray ticks → delivered (server confirmed, not yet read)
-                              // double teal ticks → read/seen
+                              // Read receipts
                               const isTempId = msg.id && !/^[0-9a-fA-F]{24}$/.test(String(msg.id));
                               const isRead = msg.read === true;
-                              const isDelivered = !isTempId; // has a real MongoDB _id → delivered
+                              const isDelivered = !isRead && (msg.delivered === true || (!isTempId && msg.delivered !== false));
+
+                              const isJuicyGame = msg.text?.startsWith('JUICY_GAME:');
+                              const tickColorSeen = '#34B7F1'; // WhatsApp Vibrant Sky Blue Tick
+                              const tickColorDelivered = isJuicyGame ? (isDarkTheme ? 'rgba(255, 255, 255, 0.75)' : 'rgba(0, 0, 0, 0.5)') : 'rgba(255, 255, 255, 0.75)';
+                              const tickColorSent = isJuicyGame ? (isDarkTheme ? 'rgba(255, 255, 255, 0.75)' : 'rgba(0, 0, 0, 0.5)') : 'rgba(255, 255, 255, 0.75)';
 
                               if (isRead) {
-                                // Double teal ticks (seen)
+                                // Double ticks (seen - Bright WhatsApp Blue)
                                 return (
                                   <Box
                                     component="span"
                                     sx={{ display: 'inline-flex', alignItems: 'center', ml: 0.3, flexShrink: 0 }}
-                                    title="Seen"
+                                    title="Read"
                                   >
                                     <svg width="18" height="11" viewBox="0 0 18 11" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                      {/* First tick */}
-                                      <path d="M1 5.5L4.5 9L10 2" stroke="#53BDEB" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                                      {/* Second tick (offset right) */}
-                                      <path d="M6 5.5L9.5 9L17 1" stroke="#53BDEB" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                                      <path d="M1 5.5L4.5 9L10 2" stroke={tickColorSeen} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+                                      <path d="M6 5.5L9.5 9L17 1" stroke={tickColorSeen} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
                                     </svg>
                                   </Box>
                                 );
                               } else if (isDelivered) {
-                                // Double gray ticks (delivered, not yet read)
+                                // Double ticks (delivered, not yet read - Grey)
                                 return (
                                   <Box
                                     component="span"
@@ -6068,13 +8282,13 @@ const ChatPage = () => {
                                     title="Delivered"
                                   >
                                     <svg width="18" height="11" viewBox="0 0 18 11" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                      <path d="M1 5.5L4.5 9L10 2" stroke={isDarkTheme ? '#8696a0' : '#92A8B4'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                                      <path d="M6 5.5L9.5 9L17 1" stroke={isDarkTheme ? '#8696a0' : '#92A8B4'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                                      <path d="M1 5.5L4.5 9L10 2" stroke={tickColorDelivered} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                                      <path d="M6 5.5L9.5 9L17 1" stroke={tickColorDelivered} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                                     </svg>
                                   </Box>
                                 );
                               } else {
-                                // Single gray tick (sent, pending server confirmation)
+                                // Single tick (sent, pending delivery - Grey)
                                 return (
                                   <Box
                                     component="span"
@@ -6082,7 +8296,7 @@ const ChatPage = () => {
                                     title="Sent"
                                   >
                                     <svg width="12" height="11" viewBox="0 0 12 11" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                      <path d="M1 5.5L4.5 9L11 1" stroke={isDarkTheme ? '#8696a0' : '#92A8B4'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                                      <path d="M1 5.5L4.5 9L11 1" stroke={tickColorSent} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                                     </svg>
                                   </Box>
                                 );
@@ -6106,19 +8320,19 @@ const ChatPage = () => {
                                 display: 'flex',
                                 alignItems: 'center',
                                 gap: '2px',
-                                bgcolor: 'var(--surface-color, #fff)',
-                                border: '1px solid rgba(0, 0, 0, 0.08)',
-                                borderRadius: '12px',
-                                px: '6px',
-                                py: '1.5px',
-                                boxShadow: '0 2px 5px rgba(0,0,0,0.12)',
+                                bgcolor: isDarkTheme ? '#2a222f' : '#ffffff',
+                                border: isDarkTheme ? '1px solid rgba(255, 92, 141, 0.3)' : '1px solid rgba(255, 92, 141, 0.2)',
+                                borderRadius: '14px',
+                                px: '7px',
+                                py: '2px',
+                                boxShadow: '0 4px 12px rgba(255, 45, 108, 0.15)',
                                 zIndex: 3,
                                 cursor: 'pointer',
                                 userSelect: 'none',
                                 transition: 'all 0.2s ease',
                                 '&:hover': {
                                   transform: 'scale(1.08)',
-                                  boxShadow: '0 3px 8px rgba(0,0,0,0.18)'
+                                  boxShadow: '0 6px 16px rgba(255, 45, 108, 0.25)'
                                 }
                               }}
                               onClick={(e) => {
@@ -6191,17 +8405,43 @@ const ChatPage = () => {
                 )}
                 {/* Reply Badge (when active, show above input) */}
                 {replyMetadata && (
-                  <Paper sx={{ p: 1, bgcolor: '#fff0f4', borderRadius: 1, display: 'flex', alignItems: 'center', gap: 1, mx: 1, mt: 1 }}>
+                  <Paper
+                    sx={{
+                      p: 1.25,
+                      bgcolor: isDarkTheme ? 'rgba(38, 28, 42, 0.92)' : 'rgba(255, 240, 246, 0.95)',
+                      backdropFilter: 'blur(16px)',
+                      WebkitBackdropFilter: 'blur(16px)',
+                      borderRadius: '16px',
+                      border: isDarkTheme ? '1px solid rgba(255, 92, 141, 0.25)' : '1px solid rgba(255, 92, 141, 0.2)',
+                      borderLeft: '4px solid var(--primary-color, #ff2d6c)',
+                      boxShadow: '0 4px 14px var(--primary-color-alpha, rgba(255, 45, 108, 0.1))',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1.25,
+                      mx: 1.5,
+                      mt: 1
+                    }}
+                  >
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography variant="caption" sx={{ color: '#ff4d86', fontWeight: 700 }}>
+                      <Typography variant="caption" sx={{ color: 'var(--primary-color, #ff2d6c)', fontWeight: 700, fontSize: '0.75rem' }}>
                         Replying to
                       </Typography>
-                      <Typography sx={{ fontSize: 12, color: '#333', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <Typography sx={{ fontSize: 13, color: isDarkTheme ? '#e0c8d6' : '#333', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {formatReplyContent(replyMetadata.originalContent)}
                       </Typography>
                     </Box>
-                    <IconButton size="small" onClick={() => setReplyMetadata(null)} sx={{ bgcolor: '#fff', flexShrink: 0, p: 0.5 }}>
-                      <CloseIcon sx={{ fontSize: 16 }} />
+                    <IconButton
+                      size="small"
+                      onClick={() => setReplyMetadata(null)}
+                      sx={{
+                        bgcolor: isDarkTheme ? 'rgba(255, 255, 255, 0.1)' : '#ffffff',
+                        border: '1px solid rgba(255, 92, 141, 0.2)',
+                        flexShrink: 0,
+                        p: 0.5,
+                        '&:hover': { bgcolor: 'rgba(255, 77, 134, 0.1)' }
+                      }}
+                    >
+                      <CloseIcon sx={{ fontSize: 16, color: 'var(--text-color, #000)' }} />
                     </IconButton>
                   </Paper>
                 )}
@@ -6214,12 +8454,13 @@ const ChatPage = () => {
                     alignItems: 'center',
                     py: 1.5,
                     px: 3,
-                    bgcolor: 'rgba(255, 145, 0, 0.08)',
-                    borderRadius: '18px',
+                    bgcolor: isDarkTheme ? 'rgba(255, 145, 0, 0.12)' : 'rgba(255, 145, 0, 0.08)',
+                    borderRadius: '20px',
                     mx: 1.5,
                     my: 1,
-                    border: '1px solid rgba(255, 145, 0, 0.2)',
-                    width: '100%'
+                    border: '1px solid rgba(255, 145, 0, 0.25)',
+                    width: 'calc(100% - 24px)',
+                    boxSizing: 'border-box'
                   }}>
                     <Typography sx={{ color: '#ff9100', fontWeight: 600, fontSize: '0.9rem', textAlign: 'center' }}>
                       You blocked this contact.{' '}
@@ -6238,24 +8479,35 @@ const ChatPage = () => {
                   <Box sx={{
                     position: 'relative',
                     display: 'flex',
-                    gap: 1.5,
+                    gap: 1.25,
                     alignItems: 'center',
-                    px: 1.5,
+                    px: { xs: 1.25, sm: 2 },
                     py: 1,
                     bgcolor: 'transparent',
                     width: '100%',
+                    boxSizing: 'border-box'
                   }}>
                     {/* Input Pill */}
-                    <Box sx={{
+                    <Box
+                      onClick={() => setShowJerryBubble(true)}
+                      sx={{
                       display: 'flex',
                       alignItems: 'center',
                       flex: 1,
-                      bgcolor: 'var(--surface-color, #fff)',
-                      borderRadius: '24px',
+                      bgcolor: isDarkTheme ? 'rgba(30, 24, 34, 0.9)' : 'rgba(255, 255, 255, 0.92)',
+                      backdropFilter: 'blur(20px)',
+                      WebkitBackdropFilter: 'blur(20px)',
+                      borderRadius: '28px',
                       px: 1,
                       py: 0.5,
-                      boxShadow: '0 1px 2px rgba(0,0,0,0.1)',
+                      border: isDarkTheme ? '1px solid rgba(255, 92, 141, 0.25)' : '1.5px solid rgba(255, 92, 141, 0.2)',
+                      boxShadow: isDarkTheme ? '0 4px 18px rgba(0, 0, 0, 0.3)' : '0 6px 20px rgba(255, 45, 108, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
                       position: 'relative',
+                      transition: 'border-color 0.2s, box-shadow 0.2s',
+                      '&:focus-within': {
+                        borderColor: 'var(--primary-color, #ff2d6c)',
+                        boxShadow: '0 8px 24px var(--primary-color-glow, rgba(255, 45, 108, 0.16))',
+                      }
                     }}>
                       {/* Attach button */}
                       {!selectedUser.isBot && (
@@ -6266,8 +8518,12 @@ const ChatPage = () => {
                             setShowEmojiPicker(false);
                           }}
                           sx={{
-                            color: 'var(--primary-color, #ff4d4d)',
-                            '&:hover': { bgcolor: 'rgba(255, 77, 77, 0.08)' },
+                            color: 'var(--primary-color, #ff2d6c)',
+                            transition: 'all 0.2s ease',
+                            '&:hover': {
+                              bgcolor: 'rgba(255, 77, 134, 0.12)',
+                              transform: 'scale(1.08)'
+                            },
                             flexShrink: 0,
                             p: 0.75,
                           }}
@@ -6281,96 +8537,198 @@ const ChatPage = () => {
                           ref={attachMenuRef}
                           sx={{
                             position: 'absolute',
-                            bottom: '100%',
-                            left: 8,
-                            bgcolor: 'var(--surface-color, #fff)',
-                            borderRadius: 2,
-                            boxShadow: 3,
-                            p: 2,
+                            bottom: 'calc(100% + 12px)',
+                            left: 4,
+                            bgcolor: isDarkTheme ? 'rgba(28, 20, 34, 0.96)' : 'rgba(255, 255, 255, 0.97)',
+                            backdropFilter: 'blur(24px)',
+                            WebkitBackdropFilter: 'blur(24px)',
+                            borderRadius: '24px',
+                            border: isDarkTheme ? '1.5px solid rgba(255, 92, 141, 0.3)' : '1.5px solid rgba(255, 92, 141, 0.22)',
+                            boxShadow: isDarkTheme
+                              ? '0 16px 40px rgba(0, 0, 0, 0.6), 0 4px 16px rgba(255, 45, 108, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.15)'
+                              : '0 16px 40px rgba(255, 45, 108, 0.2), 0 4px 12px rgba(0, 0, 0, 0.04), inset 0 1px 2px rgba(255, 255, 255, 0.95)',
+                            p: 1.25,
                             display: 'flex',
-                            gap: 2,
+                            flexDirection: 'column',
+                            gap: 0.75,
+                            minWidth: 155,
                             zIndex: 2001,
-                            mb: 1.5
+                            animation: 'attachMenuVerticalPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                            '@keyframes attachMenuVerticalPop': {
+                              '0%': { opacity: 0, transform: 'scale(0.85) translateY(14px)' },
+                              '100%': { opacity: 1, transform: 'scale(1) translateY(0)' },
+                            },
+                            '@keyframes icon3dFloat': {
+                              '0%, 100%': { transform: 'translateY(0) scale(1)' },
+                              '50%': { transform: 'translateY(-3px) scale(1.05)' },
+                            }
                           }}>
+                          {/* File Option */}
                           <Box
                             sx={{
                               display: 'flex',
-                              flexDirection: 'column',
                               alignItems: 'center',
-                              cursor: 'pointer'
+                              gap: 1.5,
+                              px: 1.25,
+                              py: 0.85,
+                              borderRadius: '16px',
+                              cursor: 'pointer',
+                              transition: 'all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                              '&:hover': {
+                                bgcolor: isDarkTheme ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 92, 141, 0.1)',
+                                transform: 'translateX(3px)'
+                              },
+                              '&:active': { transform: 'scale(0.96)' }
                             }}
-                            onClick={() => fileInputRef.current?.click()}
+                            onClick={() => {
+                              fileInputRef.current?.click();
+                              setShowAttachMenu(false);
+                            }}
                           >
-                            <ImageIcon sx={{ color: 'var(--primary-color, #ff4d4d)', fontSize: 28 }} />
-                            <Typography variant="caption" sx={{ color: 'var(--text-color, #000)' }}>File</Typography>
+                            <Box
+                              sx={{
+                                width: 38,
+                                height: 38,
+                                borderRadius: '12px',
+                                background: 'linear-gradient(135deg, #ff6b9d 0%, #ff2d6c 60%, #c2185b 100%)',
+                                boxShadow: '0 6px 14px rgba(255, 45, 108, 0.38), inset 0 2px 2px rgba(255, 255, 255, 0.75), inset 0 -2px 3px rgba(136, 14, 79, 0.35)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                                animation: 'icon3dFloat 2.6s ease-in-out infinite',
+                                transition: 'transform 0.2s ease',
+                              }}
+                            >
+                              <ImageIcon sx={{ color: '#ffffff', fontSize: 20, filter: 'drop-shadow(0 2px 3px rgba(0,0,0,0.25))' }} />
+                            </Box>
+                            <Typography sx={{ color: 'var(--text-color, #1e293b)', fontWeight: 700, fontSize: '0.88rem' }}>File</Typography>
                           </Box>
 
+                          {/* Camera Option */}
                           <Box
                             sx={{
                               display: 'flex',
-                              flexDirection: 'column',
                               alignItems: 'center',
+                              gap: 1.5,
+                              px: 1.25,
+                              py: 0.85,
+                              borderRadius: '16px',
                               cursor: 'pointer',
-                              '&:hover': { opacity: 0.8 }
+                              transition: 'all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                              '&:hover': {
+                                bgcolor: isDarkTheme ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 92, 141, 0.1)',
+                                transform: 'translateX(3px)'
+                              },
+                              '&:active': { transform: 'scale(0.96)' }
                             }}
                             onClick={() => {
                               handleCaptureClick();
                               setShowAttachMenu(false);
                             }}
                           >
-                            <CameraAltIcon sx={{ color: '#1976d2', fontSize: 28 }} />
-                            <Typography variant="caption" sx={{ color: 'var(--text-color, #000)' }}>Camera</Typography>
+                            <Box
+                              sx={{
+                                width: 38,
+                                height: 38,
+                                borderRadius: '12px',
+                                background: 'linear-gradient(135deg, #4fc3f7 0%, #0288d1 60%, #01579b 100%)',
+                                boxShadow: '0 6px 14px rgba(2, 136, 209, 0.38), inset 0 2px 2px rgba(255, 255, 255, 0.75), inset 0 -2px 3px rgba(1, 87, 155, 0.35)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                                animation: 'icon3dFloat 2.6s ease-in-out 0.25s infinite',
+                                transition: 'transform 0.2s ease',
+                              }}
+                            >
+                              <CameraAltIcon sx={{ color: '#ffffff', fontSize: 20, filter: 'drop-shadow(0 2px 3px rgba(0,0,0,0.25))' }} />
+                            </Box>
+                            <Typography sx={{ color: 'var(--text-color, #1e293b)', fontWeight: 700, fontSize: '0.88rem' }}>Camera</Typography>
                           </Box>
 
+                          {/* Sticker Option */}
                           <Box
                             sx={{
                               display: 'flex',
-                              flexDirection: 'column',
                               alignItems: 'center',
+                              gap: 1.5,
+                              px: 1.25,
+                              py: 0.85,
+                              borderRadius: '16px',
                               cursor: 'pointer',
-                              '&:hover': { opacity: 0.8 }
+                              transition: 'all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                              '&:hover': {
+                                bgcolor: isDarkTheme ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 92, 141, 0.1)',
+                                transform: 'translateX(3px)'
+                              },
+                              '&:active': { transform: 'scale(0.96)' }
                             }}
                             onClick={() => {
                               setShowStickerDialog(true);
                               setShowAttachMenu(false);
                             }}
                           >
-                            <EmojiEmotionsIcon sx={{ color: '#2e7d32', fontSize: 28 }} />
-                            <Typography variant="caption" sx={{ color: 'var(--text-color, #000)' }}>Sticker</Typography>
+                            <Box
+                              sx={{
+                                width: 38,
+                                height: 38,
+                                borderRadius: '12px',
+                                background: 'linear-gradient(135deg, #81c784 0%, #2e7d32 60%, #1b5e20 100%)',
+                                boxShadow: '0 6px 14px rgba(46, 125, 50, 0.38), inset 0 2px 2px rgba(255, 255, 255, 0.75), inset 0 -2px 3px rgba(27, 94, 32, 0.35)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                                animation: 'icon3dFloat 2.6s ease-in-out 0.5s infinite',
+                                transition: 'transform 0.2s ease',
+                              }}
+                            >
+                              <EmojiEmotionsIcon sx={{ color: '#ffffff', fontSize: 20, filter: 'drop-shadow(0 2px 3px rgba(0,0,0,0.25))' }} />
+                            </Box>
+                            <Typography sx={{ color: 'var(--text-color, #1e293b)', fontWeight: 700, fontSize: '0.88rem' }}>Sticker</Typography>
                           </Box>
 
+                          {/* Draw Option */}
                           <Box
                             sx={{
                               display: 'flex',
-                              flexDirection: 'column',
                               alignItems: 'center',
+                              gap: 1.5,
+                              px: 1.25,
+                              py: 0.85,
+                              borderRadius: '16px',
                               cursor: 'pointer',
-                              '&:hover': { opacity: 0.8 }
+                              transition: 'all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                              '&:hover': {
+                                bgcolor: isDarkTheme ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 92, 141, 0.1)',
+                                transform: 'translateX(3px)'
+                              },
+                              '&:active': { transform: 'scale(0.96)' }
                             }}
                             onClick={() => {
                               setDoodleMode(true);
                               setShowAttachMenu(false);
                             }}
                           >
-                            <BrushIcon sx={{ color: '#6b21a8', fontSize: 28 }} />
-                            <Typography variant="caption" sx={{ color: 'var(--text-color, #000)' }}>Draw</Typography>
-                          </Box>
-
-                          <Box
-                            sx={{
-                              display: 'flex',
-                              flexDirection: 'column',
-                              alignItems: 'center',
-                              cursor: 'pointer',
-                              '&:hover': { opacity: 0.8 }
-                            }}
-                            onClick={() => {
-                              setGameSelectorOpen(true);
-                              setShowAttachMenu(false);
-                            }}
-                          >
-                            <SportsEsportsIcon sx={{ color: '#ff9800', fontSize: 28 }} />
-                            <Typography variant="caption" sx={{ color: 'var(--text-color, #000)' }}>Games</Typography>
+                            <Box
+                              sx={{
+                                width: 38,
+                                height: 38,
+                                borderRadius: '12px',
+                                background: 'linear-gradient(135deg, #ba68c8 0%, #7b1fa2 60%, #4a148c 100%)',
+                                boxShadow: '0 6px 14px rgba(123, 31, 162, 0.38), inset 0 2px 2px rgba(255, 255, 255, 0.75), inset 0 -2px 3px rgba(74, 20, 140, 0.35)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                                animation: 'icon3dFloat 2.6s ease-in-out 0.75s infinite',
+                                transition: 'transform 0.2s ease',
+                              }}
+                            >
+                              <BrushIcon sx={{ color: '#ffffff', fontSize: 20, filter: 'drop-shadow(0 2px 3px rgba(0,0,0,0.25))' }} />
+                            </Box>
+                            <Typography sx={{ color: 'var(--text-color, #1e293b)', fontWeight: 700, fontSize: '0.88rem' }}>Draw</Typography>
                           </Box>
                         </Box>
                       )}
@@ -6381,10 +8739,16 @@ const ChatPage = () => {
                         value={message}
                         onChange={handleTyping}
                         onKeyPress={handleKeyPress}
+                        onClick={() => {
+                          setShowJerryBubble(true);
+                        }}
                         onFocus={() => {
+                          setShowJerryBubble(true);
                           setShowEmojiPicker(false);
                           setShowAttachMenu(false);
+                          window.scrollTo(0, 0);
                           setTimeout(() => {
+                            window.scrollTo(0, 0);
                             if (messagesContainerRef.current) {
                               messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
                             }
@@ -6420,8 +8784,12 @@ const ChatPage = () => {
                           setShowAttachMenu(false);
                         }}
                         sx={{
-                          color: 'var(--primary-color, #ff4d4d)',
-                          '&:hover': { bgcolor: 'rgba(255, 77, 77, 0.08)' },
+                          color: 'var(--primary-color, #ff2d6c)',
+                          transition: 'all 0.2s ease',
+                          '&:hover': {
+                            bgcolor: 'rgba(255, 77, 134, 0.12)',
+                            transform: 'scale(1.08)'
+                          },
                           flexShrink: 0,
                           p: 0.75,
                         }}
@@ -6459,52 +8827,220 @@ const ChatPage = () => {
                       </Box>
                     )}
 
-                    {/* Circular Action Button */}
-                    {message.trim() || selectedUser.isBot ? (
-                      <IconButton
-                        onClick={handleSendMessage}
-                        disabled={!message.trim()}
-                        sx={{
-                          bgcolor: 'var(--primary-color, #ff4d4d)',
-                          color: '#ffffff',
-                          width: 46,
-                          height: 46,
-                          '&:hover': {
-                            bgcolor: 'var(--primary-color, #ff4d4d)',
-                            opacity: 0.9,
-                          },
-                          '&.Mui-disabled': {
-                            bgcolor: isDarkTheme ? 'rgba(255, 255, 255, 0.16)' : 'rgba(0, 0, 0, 0.12)',
-                            color: isDarkTheme ? 'rgba(255, 255, 255, 0.5)' : 'rgba(0, 0, 0, 0.35)',
-                            border: isDarkTheme ? '1px solid rgba(255, 255, 255, 0.25)' : '1px solid rgba(0, 0, 0, 0.08)',
-                          },
-                          flexShrink: 0,
-                          boxShadow: '0 1px 3px rgba(0,0,0,0.15)',
-                          transition: 'all 0.2s ease',
-                        }}
-                      >
-                        <SendIcon sx={{ fontSize: 22 }} />
-                      </IconButton>
-                    ) : (
-                      <IconButton
-                        onClick={handleMicClick}
-                        sx={{
-                          bgcolor: 'var(--primary-color, #ff4d4d)',
-                          color: '#fff',
-                          width: 46,
-                          height: 46,
-                          '&:hover': {
-                            bgcolor: 'var(--primary-color, #ff4d4d)',
-                            opacity: 0.9,
-                          },
-                          flexShrink: 0,
-                          boxShadow: '0 1px 3px rgba(0,0,0,0.15)',
-                          transition: 'all 0.2s ease',
-                        }}
-                      >
-                        <MicIcon sx={{ fontSize: 22 }} />
-                      </IconButton>
-                    )}
+                    {/* ── Jerry Bot Assist Bubble ─────────────────────────── */}
+                    {showJerryBubble && selectedUser && !selectedUser.isBot && selectedUser._id !== 'lovebot' && (() => {
+                      const chatMsgs = messages[String(selectedUser._id)] || [];
+                      const lastReceived = [...chatMsgs].reverse().find(m =>
+                        String(m.senderId || m.sender) !== String(user?._id) &&
+                        !m.deletedForEveryone &&
+                        m.text &&
+                        m.text !== 'This message was deleted' &&
+                        !m.text.startsWith('JUICY_GAME:')
+                      );
+                      return (
+                        <Box
+                          id="jerry-assist-bubble-btn"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (!showJerryPanel) {
+                              setShowJerryPanel(true);
+                              fetchJerrySuggestions(lastReceived?.text || '');
+                            } else {
+                              setShowJerryPanel(false);
+                            }
+                          }}
+                          sx={{
+                            position: 'absolute',
+                            bottom: 'calc(100% + 8px)',
+                            right: { xs: 58, sm: 64 },
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 0.75,
+                            bgcolor: isDarkTheme ? 'rgba(22,16,30,0.95)' : 'rgba(255,255,255,0.97)',
+                            border: '1.5px solid rgba(255,92,141,0.35)',
+                            borderRadius: '20px',
+                            px: 1.2,
+                            py: 0.5,
+                            boxShadow: '0 4px 18px rgba(255,45,108,0.2)',
+                            cursor: 'pointer',
+                            zIndex: 2010,
+                            animation: 'jerryBubblePop 0.28s cubic-bezier(0.34,1.56,0.64,1)',
+                            '@keyframes jerryBubblePop': {
+                              '0%': { transform: 'scale(0.6) translateY(8px)', opacity: 0 },
+                              '100%': { transform: 'scale(1) translateY(0)', opacity: 1 }
+                            },
+                            '&:hover': { boxShadow: '0 6px 22px rgba(255,45,108,0.32)', transform: 'translateY(-1px)' },
+                            transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+                          }}
+                        >
+                          <img
+                            src={jerryBotGif}
+                            alt="Jerry"
+                            style={{ width: 28, height: 28, borderRadius: '50%', objectFit: 'cover', pointerEvents: 'none' }}
+                          />
+                          <Typography sx={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--primary-color,#ff2d6c)', whiteSpace: 'nowrap', userSelect: 'none' }}>
+                            ✨ How can I assist?
+                          </Typography>
+                        </Box>
+                      );
+                    })()}
+                    {/* ── End Jerry Bot Bubble ─────────────────────────────── */}
+
+                    {/* Action Button Area (Voice / Send) with Game Assistive Ball on Top */}
+                    <Box sx={{
+                      position: 'relative',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      flexShrink: 0
+                    }}>
+                      {/* 🎮 Game Assistive Ball (Positioned directly on top of Voice icon, draggable) */}
+                      {!selectedUser?.isBot && selectedUser?._id !== 'lovebot' && (
+                        <Tooltip title="Play Games 🎮" placement="left" arrow disableTouchListener>
+                          <Box
+                            component="button"
+                            type="button"
+                            aria-label="Open Games"
+                            onPointerDown={onGameBallPointerDown}
+                            onPointerMove={onGameBallPointerMove}
+                            onPointerUp={onGameBallPointerUp}
+                            onPointerCancel={onGameBallPointerCancel}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              // onClick fires after pointerUp; only open here on non-pointer devices (mouse fallback)
+                              // On touch, pointerUp already handles open — skip if a drag just finished
+                              if (!gameBallDragRef.current.hasDragged && !gameBallMoved.current) {
+                                setGameSelectorOpen(true);
+                              }
+                            }}
+                            sx={{
+                              ...(gameBallPos && typeof gameBallPos.x === 'number' && typeof gameBallPos.y === 'number' ? {
+                                position: 'fixed',
+                                left: gameBallPos.x,
+                                top: gameBallPos.y,
+                                transform: 'none',
+                              } : {
+                                position: 'absolute',
+                                bottom: 'calc(100% + 10px)',
+                                left: '50%',
+                                transform: 'translateX(-50%)',
+                              }),
+                              width: 44,
+                              height: 44,
+                              borderRadius: '50%',
+                              bgcolor: 'transparent',
+                              background: 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 50%, #e52e71 100%))',
+                              border: '2px solid rgba(255, 255, 255, 0.95)',
+                              boxShadow: isDarkTheme
+                                ? '0 4px 18px rgba(var(--primary-rgb, 229, 46, 113), 0.6), 0 0 0 1px rgba(255, 255, 255, 0.2)'
+                                : '0 4px 16px rgba(var(--primary-rgb, 229, 46, 113), 0.45), 0 0 0 1px rgba(0, 0, 0, 0.05)',
+                              outline: 'none',
+                              boxSizing: 'border-box',
+                              p: '2px',
+                              m: 0,
+                              cursor: gameBallDragRef.current?.dragging ? 'grabbing' : 'pointer',
+                              zIndex: 2050,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              WebkitTapHighlightColor: 'transparent',
+                              touchAction: 'none',
+                              userSelect: 'none',
+                              transition: gameBallDragRef.current?.dragging ? 'none' : 'left 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), top 0.1s ease, transform 0.2s ease',
+                              animation: gameBallDragRef.current?.dragging ? 'none' : 'gameAssistiveBallFloat 3s ease-in-out infinite',
+                              '@keyframes gameAssistiveBallFloat': {
+                                '0%, 100%': {
+                                  transform: (gameBallPos && typeof gameBallPos.x === 'number')
+                                    ? 'translateY(0) scale(1)'
+                                    : 'translateX(-50%) translateY(0) scale(1)'
+                                },
+                                '50%': {
+                                  transform: (gameBallPos && typeof gameBallPos.x === 'number')
+                                    ? 'translateY(-5px) scale(1.06)'
+                                    : 'translateX(-50%) translateY(-5px) scale(1.06)'
+                                },
+                              },
+                              '&:hover': {
+                                transform: (gameBallPos && typeof gameBallPos.x === 'number') ? 'scale(1.08)' : 'translateX(-50%) scale(1.08)',
+                              },
+                              '&:active': {
+                                transform: (gameBallPos && typeof gameBallPos.x === 'number') ? 'scale(0.94)' : 'translateX(-50%) scale(0.94)',
+                              }
+                            }}
+                          >
+                            <img
+                              src={juicyGameImg}
+                              alt="Games"
+                              draggable={false}
+                              style={{
+                                width: '100%',
+                                height: '100%',
+                                borderRadius: '50%',
+                                objectFit: 'cover',
+                                pointerEvents: 'none',
+                                filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.25))'
+                              }}
+                            />
+                          </Box>
+                        </Tooltip>
+                      )}
+
+                      {/* Circular Action Button */}
+                      {message.trim() || selectedUser.isBot ? (
+                        <IconButton
+                          onClick={handleSendMessage}
+                          disabled={!message.trim()}
+                          sx={{
+                            background: 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%)) !important',
+                            color: '#ffffff !important',
+                            width: 48,
+                            height: 48,
+                            borderRadius: '50%',
+                            flexShrink: 0,
+                            boxShadow: '0 8px 20px var(--primary-color-glow, rgba(255, 45, 108, 0.35)), inset 0 1px 1px rgba(255, 255, 255, 0.4)',
+                            transition: 'all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                            '&:hover': {
+                              transform: 'translateY(-2px) scale(1.05)',
+                              boxShadow: '0 12px 26px var(--primary-color-glow, rgba(255, 45, 108, 0.45))',
+                            },
+                            '&:active': {
+                              transform: 'scale(0.92)',
+                            },
+                            '&.Mui-disabled': {
+                              background: isDarkTheme ? 'rgba(255, 255, 255, 0.12) !important' : 'rgba(0, 0, 0, 0.12) !important',
+                              color: isDarkTheme ? 'rgba(255, 255, 255, 0.35) !important' : 'rgba(0, 0, 0, 0.25) !important',
+                              boxShadow: 'none',
+                            },
+                          }}
+                        >
+                          <SendIcon sx={{ fontSize: 22 }} />
+                        </IconButton>
+                      ) : (
+                        <IconButton
+                          onClick={handleMicClick}
+                          sx={{
+                            background: 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%)) !important',
+                            color: '#ffffff !important',
+                            width: 48,
+                            height: 48,
+                            borderRadius: '50%',
+                            flexShrink: 0,
+                            boxShadow: '0 8px 20px rgba(255, 45, 108, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.4)',
+                            transition: 'all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                            '&:hover': {
+                              transform: 'translateY(-2px) scale(1.05)',
+                              boxShadow: '0 12px 26px rgba(255, 45, 108, 0.45)',
+                            },
+                            '&:active': {
+                              transform: 'scale(0.92)',
+                            },
+                          }}
+                        >
+                          <MicIcon sx={{ fontSize: 22 }} />
+                        </IconButton>
+                      )}
+                    </Box>
                   </Box>
                 ) : (
                   <VoiceMessageRecorder
@@ -6553,8 +9089,137 @@ const ChatPage = () => {
                   onChange={handleFileSelect}
                 />
 
-              </Box>
+              {/* ── Jerry Bot Reply Suggestions Panel (fixed, never clipped) ── */}
+              {showJerryPanel && selectedUser && !selectedUser.isBot && selectedUser._id !== 'lovebot' && (() => {
+                const chatMsgs = messages[String(selectedUser._id)] || [];
+                const lastReceived = [...chatMsgs].reverse().find(m =>
+                  String(m.senderId || m.sender) !== String(user?._id) &&
+                  !m.deletedForEveryone &&
+                  m.text &&
+                  m.text !== 'This message was deleted' &&
+                  !m.text.startsWith('JUICY_GAME:')
+                );
+                return (
+                  <Box
+                    ref={jerryPanelRef}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    sx={{
+                      position: 'fixed',
+                      bottom: isMobile ? 85 : 75,
+                      left: isMobile ? 12 : 'auto',
+                      right: isMobile ? 12 : 24,
+                      width: isMobile ? 'calc(100% - 24px)' : 340,
+                      maxWidth: 360,
+                      bgcolor: isDarkTheme ? 'rgba(18,12,26,0.98)' : 'rgba(255,255,255,0.99)',
+                      backdropFilter: 'blur(24px)',
+                      WebkitBackdropFilter: 'blur(24px)',
+                      borderRadius: '22px',
+                      border: `1.5px solid ${isDarkTheme ? 'rgba(255,92,141,0.3)' : 'rgba(255,92,141,0.25)'}`,
+                      boxShadow: '0 16px 50px rgba(255,45,108,0.22)',
+                      p: 2,
+                      zIndex: 9999,
+                      animation: 'jerryPanelSlide 0.25s cubic-bezier(0.34,1.56,0.64,1)',
+                      '@keyframes jerryPanelSlide': {
+                        '0%': { opacity: 0, transform: 'translateY(16px) scale(0.95)' },
+                        '100%': { opacity: 1, transform: 'translateY(0) scale(1)' }
+                      }
+                    }}
+                  >
+                    {/* Header */}
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
+                      <img src={jerryBotGif} alt="Jerry" style={{ width: 28, height: 28, borderRadius: '50%', objectFit: 'cover' }} />
+                      <Typography sx={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--primary-color,#ff2d6c)', flex: 1 }}>
+                        Jerry's Reply Suggestions
+                      </Typography>
+                      <IconButton size="small" onClick={() => setShowJerryPanel(false)} sx={{ color: 'text.secondary', p: 0.4 }}>
+                        <CloseIcon sx={{ fontSize: 17 }} />
+                      </IconButton>
+                    </Box>
+
+                    <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', mb: 1.2 }}>
+                      Tap a reply to send instantly ✨
+                    </Typography>
+
+                    {/* Context preview */}
+                    {lastReceived?.text ? (
+                      <Box sx={{
+                        bgcolor: isDarkTheme ? 'rgba(255,92,141,0.1)' : 'rgba(255,92,141,0.07)',
+                        borderRadius: '12px',
+                        px: 1.4,
+                        py: 0.7,
+                        mb: 1.4,
+                        border: '1px solid rgba(255,92,141,0.18)'
+                      }}>
+                        <Typography sx={{ fontSize: '0.73rem', color: 'text.secondary', fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          💬 Replying to: "{lastReceived.text.slice(0, 65)}{lastReceived.text.length > 65 ? '…' : ''}"
+                        </Typography>
+                      </Box>
+                    ) : (
+                      <Box sx={{
+                        bgcolor: isDarkTheme ? 'rgba(255,92,141,0.1)' : 'rgba(255,92,141,0.07)',
+                        borderRadius: '12px',
+                        px: 1.4,
+                        py: 0.7,
+                        mb: 1.4,
+                        border: '1px solid rgba(255,92,141,0.18)'
+                      }}>
+                        <Typography sx={{ fontSize: '0.73rem', color: 'text.secondary', fontStyle: 'italic' }}>
+                          ✨ Conversation starters
+                        </Typography>
+                      </Box>
+                    )}
+
+                    {/* Suggestions */}
+                    {jerryLoading ? (
+                      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.5, py: 2.5 }}>
+                        <CircularProgress size={20} sx={{ color: 'var(--primary-color,#ff2d6c)' }} />
+                        <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary' }}>Analyzing message...</Typography>
+                      </Box>
+                    ) : (
+                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.8 }}>
+                        {jerrySuggestions.map((s, i) => (
+                          <Box
+                            key={i}
+                            onClick={() => {
+                              handleSendMessage(s);
+                              setShowJerryPanel(false);
+                              setShowJerryBubble(false);
+                            }}
+                            sx={{
+                              px: 1.6,
+                              py: 1,
+                              borderRadius: '14px',
+                              bgcolor: isDarkTheme ? 'rgba(255,92,141,0.07)' : 'rgba(255,92,141,0.055)',
+                              border: '1px solid rgba(255,92,141,0.14)',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 1,
+                              transition: 'all 0.15s ease',
+                              '&:hover': {
+                                bgcolor: isDarkTheme ? 'rgba(255,92,141,0.17)' : 'rgba(255,92,141,0.11)',
+                                borderColor: 'var(--primary-color,#ff2d6c)',
+                                transform: 'translateX(4px)'
+                              },
+                              '&:active': { transform: 'scale(0.97)' }
+                            }}
+                          >
+                            <Typography sx={{ fontSize: '0.88rem', color: isDarkTheme ? 'rgba(255,255,255,0.9)' : '#1e293b', fontWeight: 500, lineHeight: 1.4 }}>
+                              {s}
+                            </Typography>
+                            <SendIcon sx={{ fontSize: 16, color: 'var(--primary-color,#ff2d6c)', opacity: 0.7, flexShrink: 0 }} />
+                          </Box>
+                        ))}
+                      </Box>
+                    )}
+                  </Box>
+                );
+              })()}
+              {/* ── End Jerry Bot Panel ─────────────────────────────────────── */}
+
             </Box>
+          </Box>
           ) : (
             !isMobile && (
               bottomNav === 1 ? (
@@ -6599,7 +9264,7 @@ const ChatPage = () => {
                 >
                   <Settings onBack={() => setBottomNav(0)} />
                 </Box>
-              ) : bottomNav === 4 ? (
+              ) : bottomNav === 5 ? (
                 <Box
                   sx={{
                     flex: 1,
@@ -6609,68 +9274,140 @@ const ChatPage = () => {
                     overflow: 'hidden',
                     bgcolor: 'var(--background-color, #fff6f8)',
                     borderLeft: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(241,220,220,0.5)',
+                    p: 3
                   }}
                 >
-                  <UserProfile
-                    friendRequestsList={pendingIncomingRequests}
-                    onAcceptFriend={handleAcceptFriend}
-                    onBlockChange={fetchBlockedStatus}
-                    hideProfileCard={isNotificationView}
-                    initialTab={isNotificationView ? 1 : 0}
-                  />
+                  <Typography variant="h5" sx={{ fontWeight: 700, color: 'var(--text-color, #1e293b)', mb: 2 }}>
+                    Daily Moods & Notes
+                  </Typography>
+                  <Paper sx={{ p: 2.5, borderRadius: '24px', bgcolor: 'var(--surface-color, #fff)', border: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(125,125,125,0.15)' }}>
+                    <Yourmood
+                      user={user}
+                      dbFriends={dbFriends.filter((f) => f && !lockedSet.has(String(f._id)))}
+                      onlineUserIds={onlineUserIds}
+                      socket={socket}
+                      handleSelectUser={handleSelectUser}
+                      setReplyMetadata={setReplyMetadata}
+                      setMessage={setMessage}
+                      isMobile={false}
+                    />
+                  </Paper>
                 </Box>
               ) : (
-                <Box
-                  sx={{
-                    flex: 1,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    bgcolor: isDarkTheme ? '#222e35' : '#f8f9fa',
-                    position: 'relative',
-                    px: 4,
-                    textAlign: 'center',
-                    borderLeft: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(241,220,220,0.5)',
-                    '&::before': {
-                      content: '""',
-                      position: 'absolute',
-                      inset: 0,
-                      background: 'var(--background-pattern, none)',
-                      backgroundSize: 'var(--pattern-size, 20px 20px)',
-                      opacity: 0.03,
-                      pointerEvents: 'none'
-                    }
-                  }}
-                >
-                  <Box sx={{ maxWidth: 460, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                    <Box
-                      component="img"
-                      src={newJuicyLogo}
-                      alt="Juicy Web"
-                      sx={{
-                        width: 120,
-                        height: 'auto',
-                        mb: 3,
-                        opacity: 0.8,
-                        filter: isDarkTheme ? 'drop-shadow(0 0 12px rgba(236, 64, 122, 0.2))' : 'none'
-                      }}
+                <>
+                  {/* UserProfile — always mounted, hidden/shown instantly via CSS */}
+                  <Box
+                    sx={{
+                      display: bottomNav === 4 ? 'flex' : 'none',
+                      flex: 1,
+                      flexDirection: 'column',
+                      height: '100%',
+                      overflow: 'hidden',
+                      bgcolor: 'var(--background-color, #fff6f8)',
+                      borderLeft: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(241,220,220,0.5)',
+                    }}
+                  >
+                    <UserProfile
+                      friendRequestsList={pendingIncomingRequests}
+                      onAcceptFriend={handleAcceptFriend}
+                      onBlockChange={fetchBlockedStatus}
+                      hideProfileCard={isNotificationView}
+                      initialTab={isNotificationView ? 1 : 0}
+                      onMessageFriend={handleSelectUser}
                     />
-                    <Typography variant="h5" sx={{ fontWeight: 300, color: 'var(--text-color, #000)', mb: 1 }}>
-                      Juicy for Web
-                    </Typography>
-                    <Typography sx={{ color: 'var(--text-color, #666)', fontSize: '0.875rem', mb: 4, lineHeight: 1.6 }}>
-                      Send and receive messages without keeping your phone online.<br />
-                      Use Juicy on up to 4 linked devices and 1 phone at the same time.
-                    </Typography>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 4, color: 'var(--text-color, #999)', fontSize: '0.75rem' }}>
-                      <Box component="span" sx={{ fontSize: '0.85rem' }}>🔒</Box>
-                      <Typography variant="caption" sx={{ color: 'inherit' }}>
-                        End-to-end encrypted
-                      </Typography>
-                    </Box>
                   </Box>
-                </Box>
+                  {bottomNav !== 4 && (
+                    <Box
+                      sx={{
+                        flex: 1,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        bgcolor: isDarkTheme ? '#120f17' : '#fff5f8',
+                        background: isDarkTheme
+                          ? 'radial-gradient(circle at 50% 40%, rgba(255, 45, 108, 0.08) 0%, transparent 70%), #120f17'
+                          : 'radial-gradient(circle at 50% 40%, rgba(255, 92, 141, 0.12) 0%, rgba(255, 245, 248, 0.6) 65%), #fff7f9',
+                        position: 'relative',
+                        px: 4,
+                        textAlign: 'center',
+                        borderLeft: isDarkTheme ? '1px solid rgba(255, 92, 141, 0.15)' : '1px solid rgba(255, 92, 141, 0.12)',
+                        '&::before': {
+                          content: '""',
+                          position: 'absolute',
+                          inset: 0,
+                          background: 'var(--background-pattern, none)',
+                          backgroundSize: 'var(--pattern-size, 20px 20px)',
+                          opacity: 0.03,
+                          pointerEvents: 'none'
+                        }
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          maxWidth: 440,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          p: 4,
+                          borderRadius: '28px',
+                          bgcolor: isDarkTheme ? 'rgba(30, 24, 34, 0.8)' : 'rgba(255, 255, 255, 0.85)',
+                          backdropFilter: 'blur(20px)',
+                          WebkitBackdropFilter: 'blur(20px)',
+                          border: isDarkTheme ? '1px solid rgba(255, 92, 141, 0.25)' : '1px solid rgba(255, 92, 141, 0.18)',
+                          boxShadow: '0 16px 40px rgba(255, 45, 108, 0.1), inset 0 1px 0 rgba(255,255,255,0.8)'
+                        }}
+                      >
+                        <Box
+                          component="img"
+                          src={newJuicyLogo}
+                          alt="Juicy Web"
+                          sx={{
+                            width: 110,
+                            height: 'auto',
+                            mb: 2.5,
+                            filter: 'drop-shadow(0 8px 16px rgba(255, 45, 108, 0.25))'
+                          }}
+                        />
+                        <Typography
+                          variant="h5"
+                          sx={{
+                            fontWeight: 700,
+                            color: 'var(--text-color, #000)',
+                            mb: 1,
+                            background: 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))',
+                            WebkitBackgroundClip: 'text',
+                            WebkitTextFillColor: 'transparent'
+                          }}
+                        >
+                          Juicy for Web
+                        </Typography>
+                        <Typography sx={{ color: isDarkTheme ? '#c8b6c0' : '#6b5360', fontSize: '0.9rem', mb: 3, lineHeight: 1.6 }}>
+                          Send and receive messages with rich 3D style and vibrant vibes.<br />
+                          Smooth connection on all your devices.
+                        </Typography>
+                        <Box sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 1,
+                          px: 2,
+                          py: 0.75,
+                          borderRadius: '16px',
+                          bgcolor: isDarkTheme ? 'rgba(255, 92, 141, 0.12)' : 'rgba(255, 92, 141, 0.08)',
+                          border: '1px solid rgba(255, 92, 141, 0.2)',
+                          color: isDarkTheme ? '#ff759f' : '#ff2d6c',
+                          fontSize: '0.78rem',
+                          fontWeight: 600
+                        }}>
+                          <Box component="span" sx={{ fontSize: '0.85rem' }}>🔒</Box>
+                          <Typography variant="caption" sx={{ color: 'inherit', fontWeight: 600 }}>
+                            End-to-end encrypted
+                          </Typography>
+                        </Box>
+                      </Box>
+                    </Box>
+                  )}
+                </>
               )
             )
           )}
@@ -6681,62 +9418,272 @@ const ChatPage = () => {
       {/* WhatsApp-style Quick Profile Dialog */}
       <Dialog
         open={Boolean(quickProfileUser)}
-        onClose={() => setQuickProfileUser(null)}
+        onClose={() => {
+          setQuickProfileUser(null);
+          setQuickProfileToggleAbout(false);
+        }}
         PaperProps={{
           sx: {
-            width: 250,
-            borderRadius: 3,
+            width: { xs: 260, sm: 280 },
+            borderRadius: 3.5,
             overflow: 'hidden',
-            boxShadow: '0 8px 30px rgba(0,0,0,0.25)',
+            boxShadow: isDarkTheme ? '0 16px 48px rgba(0,0,0,0.7)' : '0 16px 48px rgba(255, 45, 108, 0.22)',
             p: 0,
             m: 0,
-            bgcolor: 'var(--surface-color, #fff)'
+            bgcolor: isDarkTheme ? '#181220' : 'var(--surface-color, #fff)',
+            border: isDarkTheme ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(255, 45, 108, 0.15)'
           }
         }}
       >
         {quickProfileUser && (
-          <Box sx={{ position: 'relative', width: '100%', height: 250 }}>
-            {/* Overlay contact name */}
-            <Box
-              sx={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                width: '100%',
-                background: 'linear-gradient(to bottom, rgba(0,0,0,0.65) 0%, rgba(0,0,0,0) 100%)',
-                color: '#fff',
-                px: 2,
-                py: 1.5,
-                zIndex: 2,
-              }}
-            >
-              <Typography sx={{ fontWeight: 600, fontSize: '1rem', textShadow: '1px 1px 3px rgba(0,0,0,0.6)' }}>
-                {quickProfileUser.username || quickProfileUser.name}
-              </Typography>
-            </Box>
+          <Box sx={{ position: 'relative', width: '100%', height: 260, overflow: 'hidden' }}>
+            {!quickProfileToggleAbout ? (
+              // 🖼️ Profile Photo View (Click to toggle to About)
+              <Box
+                sx={{
+                  position: 'relative',
+                  width: '100%',
+                  height: '100%',
+                  cursor: 'pointer',
+                  overflow: 'hidden'
+                }}
+                onClick={() => setQuickProfileToggleAbout(true)}
+              >
+                {/* Overlay contact name */}
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    background: 'linear-gradient(to bottom, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0) 100%)',
+                    color: '#fff',
+                    px: 2,
+                    pt: 1.5,
+                    pb: 3,
+                    zIndex: 2,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    boxSizing: 'border-box'
+                  }}
+                >
+                  <Typography sx={{ fontWeight: 700, fontSize: '1.02rem', textShadow: '1px 1px 4px rgba(0,0,0,0.7)', maxWidth: '65%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {quickProfileUser.username || quickProfileUser.name}
+                  </Typography>
 
-            {/* Profile Image */}
-            <Box
-              component="img"
-              src={getProfileSrc(quickProfileUser) || 'https://via.placeholder.com/250'}
-              alt={quickProfileUser.username || quickProfileUser.name}
-              sx={{
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                cursor: 'pointer',
-                transition: 'transform 0.3s ease',
-                '&:hover': { transform: 'scale(1.03)' }
-              }}
-              onClick={() => {
-                // Open the full-screen image viewer for the profile picture
-                const imgSrc = getProfileSrc(quickProfileUser);
-                if (imgSrc) {
-                  setFullScreenImage({ src: imgSrc, isProfileImage: true });
-                }
-                setQuickProfileUser(null);
-              }}
-            />
+                  {/* About Pill Toggle */}
+                  <Box
+                    component="span"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setQuickProfileToggleAbout(true);
+                    }}
+                    sx={{
+                      bgcolor: 'rgba(255, 45, 108, 0.85)',
+                      backdropFilter: 'blur(8px)',
+                      color: '#fff',
+                      borderRadius: '16px',
+                      px: 1.2,
+                      py: 0.35,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 0.5,
+                      cursor: 'pointer',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      border: '1px solid rgba(255, 255, 255, 0.35)',
+                      boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+                      transition: 'all 0.2s ease',
+                      '&:hover': {
+                        transform: 'scale(1.06)',
+                        bgcolor: 'var(--primary-color, #ff2d6c)'
+                      }
+                    }}
+                  >
+                    <InfoIcon sx={{ fontSize: 13 }} />
+                    About
+                  </Box>
+                </Box>
+
+                {/* Profile Image */}
+                <Box
+                  component="img"
+                  src={getProfileSrc(quickProfileUser) || 'https://via.placeholder.com/260'}
+                  alt={quickProfileUser.username || quickProfileUser.name}
+                  sx={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    objectPosition: (quickProfileUser?.isBot || quickProfileUser?._id === 'lovebot') ? 'center 35%' : 'center',
+                    transform: (quickProfileUser?.isBot || quickProfileUser?._id === 'lovebot') ? 'scale(1.15)' : 'none',
+                    transition: 'transform 0.3s ease',
+                    '&:hover': { transform: (quickProfileUser?.isBot || quickProfileUser?._id === 'lovebot') ? 'scale(1.18)' : 'scale(1.03)' }
+                  }}
+                />
+
+                {/* Fullscreen Expand Icon Button at bottom-right */}
+                <Tooltip title="View full image" arrow>
+                  <IconButton
+                    size="small"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const imgSrc = getProfileSrc(quickProfileUser);
+                      if (imgSrc) {
+                        setFullScreenImage({ src: imgSrc, isProfileImage: true });
+                      }
+                      setQuickProfileUser(null);
+                    }}
+                    sx={{
+                      position: 'absolute',
+                      bottom: 10,
+                      right: 10,
+                      zIndex: 3,
+                      bgcolor: 'rgba(0, 0, 0, 0.55)',
+                      color: '#fff',
+                      backdropFilter: 'blur(8px)',
+                      border: '1px solid rgba(255,255,255,0.25)',
+                      p: 0.6,
+                      '&:hover': { bgcolor: 'rgba(0,0,0,0.85)', transform: 'scale(1.1)' }
+                    }}
+                  >
+                    <OpenInNewIcon sx={{ fontSize: 15 }} />
+                  </IconButton>
+                </Tooltip>
+              </Box>
+            ) : (
+              // 💬 About View (Click to toggle back to Photo)
+              <Box
+                onClick={() => setQuickProfileToggleAbout(false)}
+                sx={{
+                  width: '100%',
+                  height: '100%',
+                  p: 2.2,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  cursor: 'pointer',
+                  background: isDarkTheme
+                    ? 'linear-gradient(145deg, #1f1827 0%, #15101c 100%)'
+                    : 'linear-gradient(145deg, #fff7f9 0%, #ffeef3 100%)',
+                  color: isDarkTheme ? '#f1f5f9' : 'var(--text-color, #1e293b)',
+                  boxSizing: 'border-box',
+                  animation: 'fadeInAbout 0.25s ease-out',
+                  '@keyframes fadeInAbout': {
+                    from: { opacity: 0, transform: 'scale(0.97)' },
+                    to: { opacity: 1, transform: 'scale(1)' }
+                  }
+                }}
+              >
+                {/* Header row: Thumbnail Avatar + Username + Toggle back to photo */}
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, minWidth: 0 }}>
+                    <Avatar
+                      src={getProfileSrc(quickProfileUser)}
+                      sx={{
+                        width: 38,
+                        height: 38,
+                        border: '2px solid var(--primary-color, #ff4081)',
+                        boxShadow: '0 2px 8px rgba(255, 64, 129, 0.3)'
+                      }}
+                    >
+                      {(quickProfileUser.username || quickProfileUser.name || '?')[0].toUpperCase()}
+                    </Avatar>
+                    <Box sx={{ minWidth: 0, maxWidth: 130 }}>
+                      <Typography sx={{ fontWeight: 700, fontSize: '0.94rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {quickProfileUser.username || quickProfileUser.name}
+                      </Typography>
+                      <Typography sx={{ fontSize: '0.72rem', color: quickProfileUser.online ? '#10b981' : (isDarkTheme ? '#94a3b8' : '#64748b'), fontWeight: 600 }}>
+                        {quickProfileUser.online ? '● Online' : '● Offline'}
+                      </Typography>
+                    </Box>
+                  </Box>
+
+                  {/* Photo Toggle Badge */}
+                  <Box
+                    component="span"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setQuickProfileToggleAbout(false);
+                    }}
+                    sx={{
+                      bgcolor: 'var(--primary-gradient, linear-gradient(135deg, #ff6595 0%, #ff2d6c 100%))',
+                      color: '#fff',
+                      borderRadius: '14px',
+                      px: 1.1,
+                      py: 0.35,
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 0.4,
+                      boxShadow: '0 2px 8px rgba(255, 45, 108, 0.3)',
+                      transition: 'transform 0.2s ease',
+                      '&:hover': { transform: 'scale(1.05)' }
+                    }}
+                  >
+                    <ImageIcon sx={{ fontSize: 13 }} />
+                    Photo
+                  </Box>
+                </Box>
+
+                {/* About Content Card */}
+                <Box
+                  sx={{
+                    bgcolor: isDarkTheme ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.85)',
+                    borderRadius: '16px',
+                    p: 1.8,
+                    my: 'auto',
+                    border: isDarkTheme ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(255, 92, 141, 0.25)',
+                    boxShadow: isDarkTheme ? '0 4px 16px rgba(0,0,0,0.3)' : '0 4px 16px rgba(255, 45, 108, 0.08)'
+                  }}
+                >
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.6 }}>
+                    <Typography sx={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', color: 'var(--primary-color, #ff4081)', letterSpacing: 0.8 }}>
+                      About
+                    </Typography>
+                    {quickProfileLoadingAbout && (
+                      <CircularProgress size={12} sx={{ color: 'var(--primary-color, #ff4081)' }} />
+                    )}
+                  </Box>
+
+                  {quickProfileLoadingAbout && !quickProfileUser.about ? (
+                    <Box sx={{ py: 1 }}>
+                      <Typography sx={{ fontSize: '0.84rem', color: isDarkTheme ? '#94a3b8' : '#64748b', fontStyle: 'italic' }}>
+                        Fetching about...
+                      </Typography>
+                    </Box>
+                  ) : (
+                    <Typography
+                      sx={{
+                        fontSize: '0.9rem',
+                        fontWeight: 500,
+                        lineHeight: 1.45,
+                        color: isDarkTheme ? '#f1f5f9' : '#1e293b',
+                        wordBreak: 'break-word',
+                        maxHeight: '90px',
+                        overflowY: 'auto',
+                        scrollbarWidth: 'none',
+                        '&::-webkit-scrollbar': { display: 'none' }
+                      }}
+                    >
+                      {quickProfileUser.about || (quickProfileUser.isBot ? 'Your friendly AI companion & love assistant ✨' : 'Hey there! I am using Juicy.')}
+                    </Typography>
+                  )}
+
+                  {quickProfileUser.city && (
+                    <Typography sx={{ fontSize: '0.74rem', color: isDarkTheme ? '#94a3b8' : '#64748b', mt: 0.8, fontWeight: 500 }}>
+                      📍 {quickProfileUser.city}
+                    </Typography>
+                  )}
+                </Box>
+
+                {/* Footer hint */}
+                <Typography sx={{ fontSize: '0.7rem', color: isDarkTheme ? '#64748b' : '#94a3b8', textAlign: 'center', fontWeight: 500 }}>
+                  Tap anywhere to toggle back to photo
+                </Typography>
+              </Box>
+            )}
           </Box>
         )}
 
@@ -6746,71 +9693,82 @@ const ChatPage = () => {
             display: 'flex',
             justifyContent: 'space-around',
             alignItems: 'center',
-            bgcolor: 'var(--surface-color, #fff)',
+            bgcolor: isDarkTheme ? '#15101c' : 'var(--surface-color, #fff)',
             py: 1,
-            borderTop: '1px solid rgba(0,0,0,0.06)'
+            borderTop: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(0,0,0,0.06)'
           }}
         >
           {/* Chat Icon */}
-          <IconButton
-            onClick={() => {
-              if (quickProfileUser) {
-                handleSelectUser(quickProfileUser);
-              }
-              setQuickProfileUser(null);
-            }}
-            sx={{ color: 'var(--primary-color, #ec407a)', '&:hover': { bgcolor: 'var(--background-color, #ffecec)' } }}
-          >
-            <ChatIcon />
-          </IconButton>
+          <Tooltip title="Message" arrow>
+            <IconButton
+              onClick={() => {
+                if (quickProfileUser) {
+                  handleSelectUser(quickProfileUser);
+                }
+                setQuickProfileUser(null);
+                setQuickProfileToggleAbout(false);
+              }}
+              sx={{ color: 'var(--primary-color, #ec407a)', '&:hover': { bgcolor: isDarkTheme ? 'rgba(255,255,255,0.08)' : 'var(--background-color, #ffecec)' } }}
+            >
+              <ChatIcon />
+            </IconButton>
+          </Tooltip>
 
           {/* Voice Call Icon */}
-          <IconButton
-            onClick={async () => {
-              if (quickProfileUser) {
-                handleSelectUser(quickProfileUser);
-                setTimeout(() => {
-                  handleInitiateCall(quickProfileUser._id, 'audio');
-                }, 100);
-              }
-              setQuickProfileUser(null);
-            }}
-            sx={{ color: 'var(--primary-color, #ec407a)', '&:hover': { bgcolor: 'var(--background-color, #ffecec)' } }}
-          >
-            <PhoneIcon />
-          </IconButton>
+          <Tooltip title="Voice Call" arrow>
+            <IconButton
+              onClick={async () => {
+                if (quickProfileUser) {
+                  handleSelectUser(quickProfileUser);
+                  setTimeout(() => {
+                    handleInitiateCall(quickProfileUser._id, 'audio');
+                  }, 100);
+                }
+                setQuickProfileUser(null);
+                setQuickProfileToggleAbout(false);
+              }}
+              sx={{ color: 'var(--primary-color, #ec407a)', '&:hover': { bgcolor: isDarkTheme ? 'rgba(255,255,255,0.08)' : 'var(--background-color, #ffecec)' } }}
+            >
+              <PhoneIcon />
+            </IconButton>
+          </Tooltip>
 
           {/* Video Call Icon */}
-          <IconButton
-            onClick={async () => {
-              if (quickProfileUser) {
-                handleSelectUser(quickProfileUser);
-                setTimeout(() => {
-                  handleInitiateCall(quickProfileUser._id, 'video');
-                }, 100);
-              }
-              setQuickProfileUser(null);
-            }}
-            sx={{ color: 'var(--primary-color, #ec407a)', '&:hover': { bgcolor: 'var(--background-color, #ffecec)' } }}
-          >
-            <VideocamIcon />
-          </IconButton>
-
-          {/* Info Icon */}
-          <IconButton
-            onClick={() => {
-              if (quickProfileUser) {
-                const imgSrc = getProfileSrc(quickProfileUser);
-                if (imgSrc) {
-                  setFullScreenImage({ src: imgSrc, isProfileImage: true });
+          <Tooltip title="Video Call" arrow>
+            <IconButton
+              onClick={async () => {
+                if (quickProfileUser) {
+                  handleSelectUser(quickProfileUser);
+                  setTimeout(() => {
+                    handleInitiateCall(quickProfileUser._id, 'video');
+                  }, 100);
                 }
-              }
-              setQuickProfileUser(null);
-            }}
-            sx={{ color: 'var(--primary-color, #ec407a)', '&:hover': { bgcolor: 'var(--background-color, #ffecec)' } }}
-          >
-            <InfoIcon />
-          </IconButton>
+                setQuickProfileUser(null);
+                setQuickProfileToggleAbout(false);
+              }}
+              sx={{ color: 'var(--primary-color, #ec407a)', '&:hover': { bgcolor: isDarkTheme ? 'rgba(255,255,255,0.08)' : 'var(--background-color, #ffecec)' } }}
+            >
+              <VideocamIcon />
+            </IconButton>
+          </Tooltip>
+
+          {/* Info Icon (Toggles About / Photo) */}
+          <Tooltip title={quickProfileToggleAbout ? "Show Photo" : "Show About"} arrow>
+            <IconButton
+              onClick={() => {
+                setQuickProfileToggleAbout(prev => !prev);
+              }}
+              sx={{
+                color: quickProfileToggleAbout ? '#fff' : 'var(--primary-color, #ec407a)',
+                bgcolor: quickProfileToggleAbout ? 'var(--primary-color, #ec407a)' : 'transparent',
+                '&:hover': {
+                  bgcolor: quickProfileToggleAbout ? 'var(--primary-color, #d81b60)' : (isDarkTheme ? 'rgba(255,255,255,0.08)' : 'var(--background-color, #ffecec)')
+                }
+              }}
+            >
+              <InfoIcon />
+            </IconButton>
+          </Tooltip>
         </Box>
       </Dialog>
 
@@ -6829,7 +9787,11 @@ const ChatPage = () => {
             src={getProfileSrc(profileDialogUser)}
             sx={{
               width: 100, height: 100, mb: 2, bgcolor: 'var(--primary-color, #f8bbd0)',
-              border: '3px solid var(--primary-color, #ec407a)', fontSize: 40
+              border: '3px solid var(--primary-color, #ec407a)', fontSize: 40,
+              '& .MuiAvatar-img': (profileDialogUser?.isBot || profileDialogUser?._id === 'lovebot') ? {
+                objectPosition: 'center 35%',
+                transform: 'scale(1.25)'
+              } : {}
             }}
           />
           {profileDialogUser?.about && (
@@ -7080,164 +10042,8 @@ const ChatPage = () => {
 
       <div>
         {/* Other UI components like chat list, messages, etc. */}
-        {videoCall.calling && !videoCall.callAccepted && (
-          <Dialog
-            open={videoCall.calling && !videoCall.callAccepted}
-            onClose={() => { }}
-            fullScreen
-            PaperProps={{
-              sx: {
-                background: 'linear-gradient(135deg, var(--primary-color, #ff4d86) 0%, #0f0507 100%)',
-                backdropFilter: 'blur(10px)'
-              }
-            }}
-            BackdropProps={{ sx: { backgroundColor: 'rgba(0,0,0,0.45)' } }}
-          >
-            <Box sx={{
-              height: '100dvh',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              position: 'relative',
-              color: '#fff',
-              overflow: 'hidden',
-              p: 3
-            }}>
-              {/* Status bar (top) */}
-              <Box sx={{
-                position: 'absolute', top: 0, left: 0, right: 0, height: 40,
-                display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10
-              }}>
-                <Typography sx={{ fontSize: '0.9rem', fontWeight: 600 }}>
-                  {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
-                </Typography>
-              </Box>
 
-              {/* Animated background circles */}
-              <Box sx={{
-                position: 'absolute',
-                width: 400,
-                height: 400,
-                borderRadius: '50%',
-                bgcolor: 'rgba(255,255,255,0.06)',
-                top: '-100px',
-                left: '-100px',
-                animation: 'float 6s ease-in-out infinite',
-                '@keyframes float': {
-                  '0%': { transform: 'translate(0, 0)' },
-                  '50%': { transform: 'translate(20px, 20px)' },
-                  '100%': { transform: 'translate(0, 0)' }
-                }
-              }} />
-              <Box sx={{
-                position: 'absolute',
-                width: 300,
-                height: 300,
-                borderRadius: '50%',
-                bgcolor: 'rgba(255,255,255,0.04)',
-                bottom: '-80px',
-                right: '-80px',
-                animation: 'float 8s ease-in-out infinite reverse'
-              }} />
-
-              {/* Receiver Avatar with pulsing ring (same as incoming) */}
-              <Box sx={{
-                position: 'relative',
-                mt: { xs: 8, sm: 10 },
-                animation: 'slideDown 0.8s cubic-bezier(0.34,1.56,0.64,1)',
-                '@keyframes slideDown': {
-                  '0%': { transform: 'translateY(-80px)', opacity: 0 },
-                  '100%': { transform: 'translateY(0)', opacity: 1 }
-                }
-              }}>
-                <Avatar
-                  src={selectedUser?.profilePic || selectedUser?.image}
-                  sx={{
-                    width: { xs: 120, sm: 140 },
-                    height: { xs: 120, sm: 140 },
-                    border: '6px solid rgba(255,255,255,0.35)',
-                    boxShadow: '0 30px 80px rgba(0,0,0,0.35)'
-                  }}
-                />
-                <Box sx={{
-                  position: 'absolute',
-                  inset: -16,
-                  borderRadius: '50%',
-                  border: '3px solid rgba(255,255,255,0.38)',
-                  animation: 'ringing 2s ease-out infinite',
-                  '@keyframes ringing': {
-                    '0%': { transform: 'scale(1)', opacity: 1 },
-                    '100%': { transform: 'scale(1.45)', opacity: 0 }
-                  }
-                }} />
-              </Box>
-
-              {/* Local video preview for video calls */}
-              {videoCall.callType === 'video' && (
-                <Box sx={{
-                  position: 'absolute',
-                  top: 40,
-                  right: 0,
-                  width: { xs: '100%', sm: '100%' },
-                  height: { xs: '100%', sm: '100%' },
-                  zIndex: 1
-                }}>
-                  <video
-                    ref={videoCall.myVideo}
-                    autoPlay
-                    playsInline
-                    muted
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'cover',
-                      transform: 'scaleX(-1)'
-                    }}
-                  />
-                </Box>
-              )}
-
-              {/* Calling info (center) */}
-              <Box sx={{ textAlign: 'center', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', zIndex: 5 }}>
-                <Typography sx={{ fontSize: { xs: '0.95rem', sm: '1.1rem' }, opacity: 0.9, mb: 1.5, fontWeight: 500 }}>
-                  {videoCall.callType === 'video' ? 'VIDEO CALLING' : 'CALLING'}
-                </Typography>
-                <Typography sx={{ fontSize: { xs: 28, sm: 36 }, fontWeight: 700, mb: 2 }}>
-                  {selectedUser?.username || selectedUser?.name || 'Unknown'}
-                </Typography>
-
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.5, animation: 'pulse 2s ease-in-out infinite' }}>
-                  <Box sx={{
-                    width: 10, height: 10, borderRadius: '50%', bgcolor: '#4fc3f7',
-                    animation: 'blink 1s ease-in-out infinite',
-                    '@keyframes blink': {
-                      '0%,100%': { opacity: 1 }, '50%': { opacity: 0.3 }
-                    }
-                  }} />
-                  <Typography sx={{ fontSize: '1rem', opacity: 0.95 }}>{videoCall.callType === 'video' ? 'Video calling…' : 'Calling…'}</Typography>
-                </Box>
-              </Box>
-
-
-
-              {/* Cancel button (bottom) */}
-              <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5, pb: { xs: 6, sm: 8 }, zIndex: 5 }}>
-                <IconButton
-                  onClick={() => {
-                    handleCallEnd();
-                  }}
-                  sx={{ width: { xs: 72, sm: 80 }, height: { xs: 72, sm: 80 }, borderRadius: '50%', bgcolor: '#ff3b30', color: '#fff' }}
-                >
-                  <PhoneIcon sx={{ transform: 'rotate(135deg)', fontSize: 34 }} />
-                </IconButton>
-                <Typography variant="body2" sx={{ color: '#fff', opacity: 0.85, fontWeight: 600 }}>Cancel</Typography>
-              </Box>
-            </Box>
-          </Dialog>
-        )}
-
-        {/* ✅ CALLING DIALOG - Show "Calling..." with 30-second timeout */}
+        {/* ✅ CALLING DIALOG - 3D Glassmorphic Outgoing Call Screen */}
         {videoCall.calling && !videoCall.callAccepted && !videoCall.callBusy && (
           <Dialog
             open={videoCall.calling && !videoCall.callAccepted && !videoCall.callBusy}
@@ -7245,208 +10051,399 @@ const ChatPage = () => {
             fullScreen
             PaperProps={{
               sx: {
-                background: 'linear-gradient(135deg, var(--primary-color, #ff4d86) 0%, #0f0507 100%)',
-                backdropFilter: 'blur(10px)'
+                background: 'radial-gradient(ellipse at 50% 18%, #4a0026 0%, #290015 40%, #14000a 75%, #080004 100%)',
+                backdropFilter: 'blur(20px)'
               }
             }}
-            BackdropProps={{ sx: { backgroundColor: 'rgba(0,0,0,0.5)' } }}
+            BackdropProps={{ sx: { backgroundColor: 'rgba(0,0,0,0.6)' } }}
           >
             <Box sx={{
               height: '100dvh',
+              maxHeight: '100dvh',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'space-between',
               position: 'relative',
               color: '#fff',
-              background: 'linear-gradient(135deg, var(--primary-color, #ff4d86) 0%, #0f0507 100%)',
-              overflow: 'hidden'
+              background: 'radial-gradient(ellipse at 50% 18%, #4a0026 0%, #290015 40%, #14000a 75%, #080004 100%)',
+              overflow: 'hidden',
+              py: { xs: 2, sm: 3.5 },
+              px: 2
             }}>
-              {/* Status bar simulation (top) */}
+              {/* Ambient Radial Glow Behind Avatar */}
               <Box sx={{
                 position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
+                top: { xs: '32%', sm: '30%' },
+                left: '50%',
+                transform: 'translate(-50%, -50%)',
+                width: { xs: 360, sm: 440 },
+                height: { xs: 360, sm: 440 },
+                borderRadius: '50%',
+                background: 'radial-gradient(circle, rgba(255, 45, 108, 0.45) 0%, rgba(255, 45, 108, 0.15) 50%, transparent 70%)',
+                filter: 'blur(45px)',
+                pointerEvents: 'none',
+                zIndex: 1,
+                animation: 'juicyAuraGlow 4s ease-in-out infinite alternate'
+              }} />
+
+              {/* Ambient Floating Orbs */}
+              <Box sx={{
+                position: 'absolute',
+                width: { xs: 260, sm: 340 },
+                height: { xs: 260, sm: 340 },
+                borderRadius: '50%',
+                background: 'radial-gradient(circle, rgba(255, 105, 180, 0.25) 0%, transparent 70%)',
+                top: '-60px',
+                left: '-60px',
+                filter: 'blur(40px)',
+                pointerEvents: 'none',
+                animation: 'juicyFloatSlow 7s ease-in-out infinite'
+              }} />
+              <Box sx={{
+                position: 'absolute',
+                width: { xs: 280, sm: 360 },
+                height: { xs: 280, sm: 360 },
+                borderRadius: '50%',
+                background: 'radial-gradient(circle, rgba(168, 85, 247, 0.2) 0%, transparent 70%)',
+                bottom: '-70px',
+                right: '-70px',
+                filter: 'blur(50px)',
+                pointerEvents: 'none',
+                animation: 'juicyFloatSlow 9s ease-in-out infinite reverse'
+              }} />
+
+              {/* Subtle Glowing Particles */}
+              {[
+                { top: '15%', left: '20%', size: 4, delay: '0s' },
+                { top: '22%', right: '18%', size: 5, delay: '1.2s' },
+                { top: '48%', left: '12%', size: 3, delay: '2s' },
+                { top: '52%', right: '14%', size: 4, delay: '0.6s' },
+                { top: '72%', left: '22%', size: 3, delay: '1.8s' }
+              ].map((p, idx) => (
+                <Box
+                  key={idx}
+                  sx={{
+                    position: 'absolute',
+                    top: p.top,
+                    left: p.left,
+                    right: p.right,
+                    width: p.size,
+                    height: p.size,
+                    borderRadius: '50%',
+                    bgcolor: 'rgba(255, 182, 193, 0.7)',
+                    boxShadow: '0 0 8px rgba(255, 105, 180, 0.9)',
+                    pointerEvents: 'none',
+                    zIndex: 2,
+                    animation: `particleTwinkle 3s ease-in-out ${p.delay} infinite`
+                  }}
+                />
+              ))}
+
+              {/* Top Status Area with Time & Encrypted Badge */}
+              <Box sx={{
+                width: '100%',
+                maxWidth: 480,
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                px: 3,
-                pt: 1.5,
-                color: '#fff',
-                fontSize: '0.9rem',
-                fontWeight: 600,
-                zIndex: 10,
-                height: 40
+                px: { xs: 1.5, sm: 2 },
+                pt: { xs: 0.5, sm: 1 },
+                zIndex: 10
               }}>
-                <Typography sx={{ fontSize: '0.9rem', fontWeight: 600 }}>
+                <Typography sx={{ fontSize: '0.9rem', fontWeight: 600, color: 'rgba(255,255,255,0.92)' }}>
                   {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
                 </Typography>
-              </Box>
-
-              {/* Animated background circles */}
-              <Box sx={{
-                position: 'absolute',
-                width: 400,
-                height: 400,
-                borderRadius: '50%',
-                bgcolor: 'rgba(255,255,255,0.08)',
-                top: '-100px',
-                left: '-100px',
-                animation: 'float 6s ease-in-out infinite',
-                '@keyframes float': {
-                  '0%': { transform: 'translate(0, 0)' },
-                  '50%': { transform: 'translate(20px, 20px)' },
-                  '100%': { transform: 'translate(0, 0)' }
-                }
-              }} />
-              <Box sx={{
-                position: 'absolute',
-                width: 300,
-                height: 300,
-                borderRadius: '50%',
-                bgcolor: 'rgba(255,255,255,0.05)',
-                bottom: '-80px',
-                right: '-80px',
-                animation: 'float 8s ease-in-out infinite reverse'
-              }} />
-
-              {/* Recipient Avatar - Large centered */}
-              <Box sx={{
-                position: 'relative',
-                mt: { xs: 8, sm: 10 },
-                animation: 'slideDown 0.8s cubic-bezier(0.34, 1.56, 0.64, 1)',
-                '@keyframes slideDown': {
-                  '0%': { transform: 'translateY(-80px)', opacity: 0 },
-                  '100%': { transform: 'translateY(0)', opacity: 1 }
-                }
-              }}>
-                <Avatar
-                  src={selectedUser?.profilePic}
-                  sx={{
-                    width: { xs: 100, sm: 130 },
-                    height: { xs: 100, sm: 130 },
-                    border: '4px solid rgba(255,255,255,0.3)',
-                    boxShadow: '0 8px 32px rgba(0,0,0,0.1)'
-                  }}
-                />
-              </Box>
-
-              {/* Name */}
-              <Box sx={{ textAlign: 'center', mt: 4 }}>
-                <Typography variant="h5" sx={{
-                  fontWeight: 700,
-                  fontSize: { xs: '1.5rem', sm: '1.8rem' },
-                  mb: 0.5
-                }}>
-                  {selectedUser?.username}
-                </Typography>
-                <Typography sx={{
-                  fontSize: '1rem',
-                  opacity: 0.9,
-                  mb: 2
-                }}>
-                  {videoCall.callType === 'video' ? '📹 Video Call' : '📞 Audio Call'}
-                </Typography>
-
-                {/* Calling... with timeout indicator */}
-                <Typography sx={{
-                  fontSize: '0.95rem',
-                  opacity: 0.8,
-                  mb: 1,
-                  animation: 'pulse 1.5s ease-in-out infinite',
-                  '@keyframes pulse': {
-                    '0%': { opacity: 0.8 },
-                    '50%': { opacity: 1 },
-                    '100%': { opacity: 0.8 }
-                  }
-                }}>
-                  {videoCall.callingTimeout ? '❌ Call not answered' : '📞 Calling...'}
-                </Typography>
-
-                {/* 30-second countdown timer display */}
-                <Typography sx={{
-                  fontSize: '0.85rem',
-                  opacity: 0.7,
-                  mt: 1
-                }}>
-                  Waiting for response... (up to 30 seconds)
-                </Typography>
-              </Box>
-
-              {/* Animated calling pulses */}
-              <Box sx={{
-                position: 'relative',
-                my: 3,
-                height: 120,
-                width: 120,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}>
-                {/* Outer pulse ring */}
                 <Box sx={{
-                  position: 'absolute',
-                  width: '100%',
-                  height: '100%',
-                  borderRadius: '50%',
-                  border: '2px solid rgba(76, 175, 80, 0.3)',
-                  animation: 'ring 2s ease-out infinite',
-                  '@keyframes ring': {
-                    '0%': { transform: 'scale(0.5)', opacity: 1 },
-                    '100%': { transform: 'scale(1.3)', opacity: 0 }
-                  }
-                }} />
-
-                {/* Middle pulse ring */}
-                <Box sx={{
-                  position: 'absolute',
-                  width: '80%',
-                  height: '80%',
-                  borderRadius: '50%',
-                  border: '2px solid rgba(76, 175, 80, 0.5)',
-                  animation: 'ring 2s ease-out 0.4s infinite',
-                  '@keyframes ring': {
-                    '0%': { transform: 'scale(0.5)', opacity: 1 },
-                    '100%': { transform: 'scale(1.3)', opacity: 0 }
-                  }
-                }} />
-
-                {/* Inner call icon */}
-                <Box sx={{
-                  position: 'relative',
-                  zIndex: 1,
-                  fontSize: '2.5rem'
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 0.6,
+                  bgcolor: 'rgba(255, 255, 255, 0.1)',
+                  border: '1px solid rgba(255, 255, 255, 0.22)',
+                  backdropFilter: 'blur(12px)',
+                  px: 1.4,
+                  py: 0.45,
+                  borderRadius: '16px',
+                  fontSize: '0.72rem',
+                  fontWeight: 500,
+                  color: 'rgba(255, 255, 255, 0.9)'
                 }}>
-                  📞
+                  <LockIcon sx={{ fontSize: 13, color: 'rgba(255,255,255,0.85)' }} />
+                  End-to-end Encrypted
                 </Box>
               </Box>
 
-              {/* End Call Button */}
-              <Box sx={{ mb: 4, width: '100%', px: 3 }}>
-                <Button
-                  fullWidth
-                  variant="contained"
-                  onClick={handleCallEnd}
-                  sx={{
-                    height: 56,
-                    borderRadius: 50,
-                    bgcolor: '#f44336',
-                    color: '#fff',
-                    fontSize: '1rem',
+              {/* Upper-Middle & Middle Section: 3D Avatar, Orbit Rings, Name, Status Pill */}
+              <Box sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                my: 'auto',
+                zIndex: 5,
+                width: '100%',
+                maxWidth: 380,
+                px: 2
+              }}>
+                {/* 3D Glass Avatar Container + Orbit Rings */}
+                <Box sx={{
+                  width: { xs: 160, sm: 180 },
+                  height: { xs: 160, sm: 180 },
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  position: 'relative',
+                  mb: 2.5
+                }}>
+                  {/* Floating Orbit Ring 1 */}
+                  <Box sx={{
+                    position: 'absolute',
+                    inset: -18,
+                    borderRadius: '50%',
+                    border: '1.5px dashed rgba(255, 105, 180, 0.35)',
+                    boxShadow: '0 0 25px rgba(255, 77, 134, 0.2)',
+                    animation: 'juicyOrbitSpin 20s linear infinite',
+                    pointerEvents: 'none'
+                  }}>
+                    <Box sx={{
+                      position: 'absolute',
+                      top: '12%',
+                      right: '12%',
+                      width: 6,
+                      height: 6,
+                      borderRadius: '50%',
+                      bgcolor: '#ff6595',
+                      boxShadow: '0 0 10px #ff2d6c'
+                    }} />
+                  </Box>
+
+                  {/* Floating Orbit Ring 2 */}
+                  <Box sx={{
+                    position: 'absolute',
+                    inset: -9,
+                    borderRadius: '50%',
+                    border: '1.5px solid rgba(255, 182, 193, 0.4)',
+                    boxShadow: '0 0 20px rgba(255, 105, 180, 0.25)',
+                    animation: 'juicyOrbitCounterSpin 25s linear infinite',
+                    pointerEvents: 'none'
+                  }}>
+                    <Box sx={{
+                      position: 'absolute',
+                      bottom: '15%',
+                      left: '12%',
+                      width: 5,
+                      height: 5,
+                      borderRadius: '50%',
+                      bgcolor: '#00f2fe',
+                      boxShadow: '0 0 8px #00f2fe'
+                    }} />
+                  </Box>
+
+                  {/* Inner 3D Glass Pedestal Rim */}
+                  <Box sx={{
+                    position: 'absolute',
+                    inset: 0,
+                    borderRadius: '50%',
+                    background: 'radial-gradient(circle, rgba(255, 255, 255, 0.22) 0%, rgba(255, 77, 134, 0.22) 100%)',
+                    border: '3px solid rgba(255, 255, 255, 0.75)',
+                    boxShadow: '0 0 35px rgba(255, 45, 108, 0.65), inset 0 0 16px rgba(255, 255, 255, 0.5), 0 15px 35px rgba(0, 0, 0, 0.45)',
+                    animation: 'juicyRipple1 3s ease-in-out infinite'
+                  }} />
+
+                  {/* 3D Elevated Avatar */}
+                  <Avatar
+                    src={selectedUser?.profilePic || selectedUser?.image}
+                    sx={{
+                      width: { xs: 115, sm: 125 },
+                      height: { xs: 115, sm: 125 },
+                      borderRadius: '50%',
+                      border: '3px solid rgba(255, 255, 255, 0.95)',
+                      boxShadow: '0 12px 30px rgba(0, 0, 0, 0.5), inset 0 2px 4px rgba(255,255,255,0.4)',
+                      fontSize: { xs: 46, sm: 52 },
+                      fontWeight: 700,
+                      bgcolor: '#ff2d6c'
+                    }}
+                  >
+                    {selectedUser?.username ? selectedUser.username.charAt(0).toUpperCase() : (selectedUser?.name ? selectedUser.name.charAt(0).toUpperCase() : 'J')}
+                  </Avatar>
+
+                  {/* Call Type Floating Badge */}
+                  <Box sx={{
+                    position: 'absolute',
+                    bottom: 4,
+                    right: 4,
+                    width: 38,
+                    height: 38,
+                    borderRadius: '50%',
+                    bgcolor: 'rgba(255, 45, 108, 0.95)',
+                    border: '2px solid rgba(255, 255, 255, 0.9)',
+                    boxShadow: '0 4px 16px rgba(255, 45, 108, 0.7), inset 0 1px 2px rgba(255,255,255,0.6)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    zIndex: 4
+                  }}>
+                    {videoCall.callType === 'video'
+                      ? <VideocamIcon sx={{ fontSize: 20, color: '#fff' }} />
+                      : <PhoneIcon sx={{ fontSize: 18, color: '#fff' }} />}
+                  </Box>
+                </Box>
+
+                {/* Recipient Name */}
+                <Typography sx={{
+                  fontSize: { xs: '1.75rem', sm: '2.1rem' },
+                  fontWeight: 800,
+                  color: '#fff',
+                  textAlign: 'center',
+                  mb: 1,
+                  letterSpacing: '-0.02em',
+                  textShadow: '0 2px 10px rgba(0,0,0,0.6), 0 0 25px rgba(255, 77, 134, 0.4)'
+                }}>
+                  {selectedUser?.username || selectedUser?.name || 'Juicy Call'}
+                </Typography>
+
+                {/* Status Capsule Pill */}
+                <Box sx={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 1,
+                  px: 2.2,
+                  py: 0.75,
+                  borderRadius: '24px',
+                  bgcolor: 'rgba(255, 255, 255, 0.12)',
+                  border: '1px solid rgba(255, 255, 255, 0.25)',
+                  backdropFilter: 'blur(16px)',
+                  WebkitBackdropFilter: 'blur(16px)',
+                  boxShadow: '0 4px 18px rgba(0,0,0,0.25), inset 0 1px 1px rgba(255,255,255,0.3)',
+                  mb: 1
+                }}>
+                  <Box sx={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    bgcolor: videoCall.callingTimeout ? '#ef4444' : (videoCall.isRinging ? '#34d399' : '#00f2fe'),
+                    boxShadow: videoCall.callingTimeout ? '0 0 10px #ef4444' : (videoCall.isRinging ? '0 0 10px #34d399' : '0 0 10px #00f2fe'),
+                    animation: 'callBlink 1.2s ease-in-out infinite'
+                  }} />
+                  <Typography sx={{
+                    fontSize: { xs: '0.85rem', sm: '0.92rem' },
                     fontWeight: 600,
-                    '&:hover': { bgcolor: '#d32f2f' },
-                    boxShadow: '0 4px 20px rgba(244, 67, 54, 0.4)'
+                    color: 'rgba(255,255,255,0.95)',
+                    letterSpacing: '0.03em'
+                  }}>
+                    {videoCall.callingTimeout
+                      ? 'Call not answered'
+                      : videoCall.isRinging
+                        ? 'Ringing...'
+                        : 'Calling...'}
+                  </Typography>
+                </Box>
+
+                {/* Subtext info */}
+                <Typography sx={{
+                  fontSize: '0.82rem',
+                  color: 'rgba(255, 255, 255, 0.7)',
+                  textAlign: 'center',
+                  fontWeight: 500,
+                  letterSpacing: 0.3,
+                  mb: 2
+                }}>
+                  {videoCall.isRinging ? 'Ringing user phone...' : 'Waiting for response... (up to 30s)'}
+                </Typography>
+
+                {/* Soundwave Visualizer */}
+                <Box sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 0.8,
+                  height: 36,
+                  my: 0.5
+                }}>
+                  {[0, 1, 2, 3, 4].map(i => (
+                    <Box
+                      key={i}
+                      sx={{
+                        width: 3.5,
+                        bgcolor: 'rgba(255, 255, 255, 0.85)',
+                        borderRadius: 2,
+                        boxShadow: '0 0 8px rgba(255,255,255,0.5)',
+                        animation: `wave 0.8s ease-in-out ${i * 0.15}s infinite`
+                      }}
+                    />
+                  ))}
+                </Box>
+              </Box>
+
+              {/* Bottom: 3D Red End Call Button */}
+              <Box sx={{
+                width: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 1.2,
+                pb: { xs: 3, sm: 4.5 },
+                zIndex: 5
+              }}>
+                <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Box
+                    sx={{
+                      position: 'absolute',
+                      inset: -8,
+                      borderRadius: '50%',
+                      bgcolor: 'rgba(248, 113, 113, 0.25)',
+                      filter: 'blur(10px)',
+                      pointerEvents: 'none',
+                      animation: 'juicyRipple1 2.2s infinite ease-in-out'
+                    }}
+                  />
+                  <IconButton
+                    onClick={handleCallEnd}
+                    sx={{
+                      width: { xs: 72, sm: 78 },
+                      height: { xs: 72, sm: 78 },
+                      borderRadius: '50%',
+                      bgcolor: '#ef4444',
+                      backgroundImage: 'linear-gradient(145deg, #f87171 0%, #ef4444 50%, #b91c1c 100%)',
+                      color: '#fff',
+                      border: '2.5px solid rgba(255, 255, 255, 0.75)',
+                      boxShadow: '0 14px 34px rgba(239, 68, 68, 0.6), 0 0 35px rgba(248, 113, 113, 0.45), inset 0 2.5px 4px rgba(255, 255, 255, 0.75), inset 0 -3px 6px rgba(0, 0, 0, 0.35)',
+                      transition: 'all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                      position: 'relative',
+                      zIndex: 2,
+                      animation: 'declineGlowPulse 2.2s infinite ease-in-out',
+                      '&:hover': {
+                        transform: 'scale(1.12) translateY(-2px)',
+                        boxShadow: '0 18px 44px rgba(239, 68, 68, 0.8), 0 0 50px rgba(248, 113, 113, 0.65)'
+                      },
+                      '&:active': {
+                        transform: 'scale(0.94)'
+                      }
+                    }}
+                  >
+                    <PhoneIcon sx={{ fontSize: { xs: 32, sm: 36 }, transform: 'rotate(135deg)' }} />
+                  </IconButton>
+                </Box>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: '#fff',
+                    opacity: 0.95,
+                    fontWeight: 700,
+                    fontSize: '0.92rem',
+                    letterSpacing: 0.5,
+                    textShadow: '0 2px 6px rgba(0,0,0,0.6)'
                   }}
                 >
                   End Call
-                </Button>
-              </Box>
+                </Typography>
+
             </Box>
+          </Box>
           </Dialog>
         )}
 
-        {/* ✅ BUSY SIGNAL DIALOG - Show when simultaneous calls detected */}
+        {/* ✅ BUSY SIGNAL DIALOG - 3D Glassmorphic Theme */}
         {videoCall.callBusy && (
           <Dialog
             open={videoCall.callBusy}
@@ -7454,127 +10451,151 @@ const ChatPage = () => {
             fullScreen
             PaperProps={{
               sx: {
-                background: 'linear-gradient(135deg, var(--primary-color, #ff4d86) 0%, #0f0507 100%)',
-                backdropFilter: 'blur(10px)'
+                background: 'radial-gradient(ellipse at 50% 18%, #4a0026 0%, #290015 40%, #14000a 75%, #080004 100%)',
+                backdropFilter: 'blur(20px)'
               }
             }}
-            BackdropProps={{ sx: { backgroundColor: 'rgba(0,0,0,0.5)' } }}
+            BackdropProps={{ sx: { backgroundColor: 'rgba(0,0,0,0.6)' } }}
           >
             <Box sx={{
               height: '100dvh',
+              maxHeight: '100dvh',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              justifyContent: 'center',
+              justifyContent: 'space-between',
               position: 'relative',
               color: '#fff',
-              background: 'linear-gradient(135deg, var(--primary-color, #ff4d86) 0%, #0f0507 100%)',
+              background: 'radial-gradient(ellipse at 50% 18%, #4a0026 0%, #290015 40%, #14000a 75%, #080004 100%)',
               overflow: 'hidden',
-              gap: 3
+              py: { xs: 2, sm: 3.5 },
+              px: 2
             }}>
-              {/* Status bar simulation (top) */}
+              {/* Status bar */}
               <Box sx={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
+                width: '100%',
+                maxWidth: 480,
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                px: 3,
-                pt: 1.5,
-                color: '#fff',
-                fontSize: '0.9rem',
-                fontWeight: 600,
-                zIndex: 10,
-                height: 40
+                px: { xs: 1.5, sm: 2 },
+                pt: { xs: 0.5, sm: 1 },
+                zIndex: 10
               }}>
-                <Typography sx={{ fontSize: '0.9rem', fontWeight: 600 }}>
+                <Typography sx={{ fontSize: '0.9rem', fontWeight: 600, color: 'rgba(255,255,255,0.92)' }}>
                   {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
                 </Typography>
+                <Box sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 0.6,
+                  bgcolor: 'rgba(255, 255, 255, 0.1)',
+                  border: '1px solid rgba(255, 255, 255, 0.22)',
+                  backdropFilter: 'blur(12px)',
+                  px: 1.4,
+                  py: 0.45,
+                  borderRadius: '16px',
+                  fontSize: '0.72rem',
+                  fontWeight: 500,
+                  color: 'rgba(255, 255, 255, 0.9)'
+                }}>
+                  <LockIcon sx={{ fontSize: 13, color: 'rgba(255,255,255,0.85)' }} />
+                  End-to-end Encrypted
+                </Box>
               </Box>
 
-              {/* Busy Icon with Pulse Animation */}
+              {/* Center Busy Card */}
               <Box sx={{
-                position: 'relative',
-                mt: 8,
-                animation: 'pulse 2s ease-in-out infinite',
-                '@keyframes pulse': {
-                  '0%': { transform: 'scale(1)', opacity: 1 },
-                  '50%': { transform: 'scale(1.1)', opacity: 0.8 },
-                  '100%': { transform: 'scale(1)', opacity: 1 }
-                }
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                my: 'auto',
+                zIndex: 5,
+                width: '100%',
+                maxWidth: 380,
+                px: 2
               }}>
+                {/* Busy Icon Pedestal */}
                 <Box sx={{
                   width: 100,
                   height: 100,
                   borderRadius: '50%',
-                  bgcolor: 'rgba(255,255,255,0.2)',
+                  background: 'linear-gradient(145deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 77, 134, 0.25) 100%)',
+                  border: '2.5px solid rgba(255, 255, 255, 0.6)',
+                  boxShadow: '0 0 35px rgba(255, 45, 108, 0.6), inset 0 0 15px rgba(255, 255, 255, 0.4)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: '3rem'
+                  fontSize: '2.5rem',
+                  mb: 2.5,
+                  animation: 'juicyRipple1 2.5s infinite ease-in-out'
                 }}>
                   📞
                 </Box>
-              </Box>
 
-              {/* Line Busy Text */}
-              <Box sx={{ textAlign: 'center', mt: 3 }}>
                 <Typography variant="h4" sx={{
-                  fontWeight: 700,
+                  fontWeight: 800,
                   fontSize: { xs: '1.8rem', sm: '2.2rem' },
                   mb: 1,
-                  textShadow: '0 2px 10px rgba(0,0,0,0.3)'
+                  textAlign: 'center',
+                  textShadow: '0 2px 10px rgba(0,0,0,0.6)'
                 }}>
                   Line Busy
                 </Typography>
-                <Typography sx={{
-                  fontSize: '1rem',
-                  opacity: 0.9,
-                  textShadow: '0 1px 5px rgba(0,0,0,0.2)'
+
+                <Box sx={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 1,
+                  px: 2,
+                  py: 0.75,
+                  borderRadius: '24px',
+                  bgcolor: 'rgba(255, 255, 255, 0.12)',
+                  border: '1px solid rgba(255, 255, 255, 0.25)',
+                  backdropFilter: 'blur(12px)',
+                  mb: 1.5
                 }}>
-                  Simultaneous calls detected
-                </Typography>
+                  <Typography sx={{ fontSize: '0.9rem', color: 'rgba(255,255,255,0.95)', fontWeight: 600 }}>
+                    Simultaneous calls detected
+                  </Typography>
+                </Box>
+
                 <Typography sx={{
                   fontSize: '0.85rem',
-                  opacity: 0.8,
-                  mt: 2,
-                  textShadow: '0 1px 5px rgba(0,0,0,0.2)'
+                  color: 'rgba(255, 255, 255, 0.75)',
+                  textAlign: 'center',
+                  mb: 2
                 }}>
                   Auto-ending in 30 seconds...
                 </Typography>
+
+                {/* Sound Indicator Wave */}
+                <Box sx={{
+                  display: 'flex',
+                  gap: 0.8,
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  {[0, 1, 2, 3, 4].map(i => (
+                    <Box
+                      key={i}
+                      sx={{
+                        width: 3.5,
+                        bgcolor: '#fff',
+                        borderRadius: 2,
+                        boxShadow: '0 0 8px rgba(255,255,255,0.5)',
+                        animation: `wave 0.7s ease-in-out ${i * 0.12}s infinite`
+                      }}
+                    />
+                  ))}
+                </Box>
               </Box>
 
-              {/* Busy Sound Indicator */}
-              <Box sx={{
-                display: 'flex',
-                gap: 1,
-                alignItems: 'center',
-                justifyContent: 'center',
-                mt: 3
-              }}>
-                {[0, 1, 2, 3, 4].map(i => (
-                  <Box
-                    key={i}
-                    sx={{
-                      width: 4,
-                      height: { xs: 20 + i * 6, sm: 24 + i * 8 },
-                      bgcolor: '#fff',
-                      borderRadius: 2,
-                      animation: `wave 0.6s ease-in-out ${i * 0.1}s infinite`,
-                      '@keyframes wave': {
-                        '0%': { height: 20 + i * 6 },
-                        '50%': { height: 40 + i * 10 },
-                        '100%': { height: 20 + i * 6 }
-                      }
-                    }}
-                  />
-                ))}
-              </Box>
-
-              {/* Busy.mp3 Audio Element (plays via VideoCall.js) */}
+              {/* Busy audio */}
               <audio autoPlay loop style={{ display: 'none' }} id="busy-audio" src="/busy.mp3" />
+
+              <Box sx={{ pb: { xs: 3, sm: 4 } }} />
             </Box>
           </Dialog>
         )}
@@ -7586,435 +10607,888 @@ const ChatPage = () => {
             fullScreen
             PaperProps={{
               sx: {
-                background: 'linear-gradient(135deg, var(--primary-color, #ff4d86) 0%, #0f0507 100%)',
-                backdropFilter: 'blur(10px)'
+                background: 'radial-gradient(ellipse at 50% 18%, #4a0026 0%, #290015 40%, #14000a 75%, #080004 100%)',
+                backdropFilter: 'blur(20px)'
               }
             }}
-            BackdropProps={{ sx: { backgroundColor: 'rgba(0,0,0,0.5)' } }}
+            BackdropProps={{ sx: { backgroundColor: 'rgba(0,0,0,0.6)' } }}
           >
             <Box sx={{
               height: '100dvh',
+              maxHeight: '100dvh',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'space-between',
               position: 'relative',
               color: '#fff',
-              background: 'linear-gradient(135deg, var(--primary-color, #ff4d86) 0%, #0f0507 100%)',
-              overflow: 'hidden' // Prevent scroll
+              background: 'radial-gradient(ellipse at 50% 18%, #4a0026 0%, #290015 40%, #14000a 75%, #080004 100%)',
+              overflow: 'hidden',
+              py: { xs: 2, sm: 3.5 },
+              px: 2
             }}>
-              {/* Status bar simulation (top) */}
+              {/* Ambient Radial Glow Behind Avatar */}
               <Box sx={{
                 position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
+                top: { xs: '32%', sm: '30%' },
+                left: '50%',
+                transform: 'translate(-50%, -50%)',
+                width: { xs: 360, sm: 440 },
+                height: { xs: 360, sm: 440 },
+                borderRadius: '50%',
+                background: 'radial-gradient(circle, rgba(255, 45, 108, 0.45) 0%, rgba(255, 45, 108, 0.15) 50%, transparent 70%)',
+                filter: 'blur(45px)',
+                pointerEvents: 'none',
+                zIndex: 1,
+                animation: 'juicyAuraGlow 4s ease-in-out infinite alternate'
+              }} />
+
+              {/* Ambient Floating Orbs */}
+              <Box sx={{
+                position: 'absolute',
+                width: { xs: 260, sm: 340 },
+                height: { xs: 260, sm: 340 },
+                borderRadius: '50%',
+                background: 'radial-gradient(circle, rgba(255, 105, 180, 0.25) 0%, transparent 70%)',
+                top: '-60px',
+                left: '-60px',
+                filter: 'blur(40px)',
+                pointerEvents: 'none',
+                animation: 'juicyFloatSlow 7s ease-in-out infinite'
+              }} />
+              <Box sx={{
+                position: 'absolute',
+                width: { xs: 280, sm: 360 },
+                height: { xs: 280, sm: 360 },
+                borderRadius: '50%',
+                background: 'radial-gradient(circle, rgba(168, 85, 247, 0.2) 0%, transparent 70%)',
+                bottom: '-70px',
+                right: '-70px',
+                filter: 'blur(50px)',
+                pointerEvents: 'none',
+                animation: 'juicyFloatSlow 9s ease-in-out infinite reverse'
+              }} />
+
+              {/* Subtle Glowing Particles */}
+              {[
+                { top: '15%', left: '20%', size: 4, delay: '0s' },
+                { top: '22%', right: '18%', size: 5, delay: '1.2s' },
+                { top: '48%', left: '12%', size: 3, delay: '2s' },
+                { top: '52%', right: '14%', size: 4, delay: '0.6s' },
+                { top: '72%', left: '22%', size: 3, delay: '1.8s' }
+              ].map((p, idx) => (
+                <Box
+                  key={idx}
+                  sx={{
+                    position: 'absolute',
+                    top: p.top,
+                    left: p.left,
+                    right: p.right,
+                    width: p.size,
+                    height: p.size,
+                    borderRadius: '50%',
+                    bgcolor: 'rgba(255, 182, 193, 0.7)',
+                    boxShadow: '0 0 8px rgba(255, 105, 180, 0.9)',
+                    pointerEvents: 'none',
+                    zIndex: 2,
+                    animation: `particleTwinkle 3s ease-in-out ${p.delay} infinite`
+                  }}
+                />
+              ))}
+
+              {/* Top Status Area with Time & Encrypted Badge */}
+              <Box sx={{
+                width: '100%',
+                maxWidth: 480,
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                px: 3,
-                pt: 1.5,
-                color: '#fff',
-                fontSize: '0.9rem',
-                fontWeight: 600,
-                zIndex: 10,
-                height: 40
+                px: { xs: 1.5, sm: 2 },
+                pt: { xs: 0.5, sm: 1 },
+                zIndex: 10
               }}>
-                <Typography sx={{ fontSize: '0.9rem', fontWeight: 600 }}>
+                <Typography sx={{ fontSize: '0.9rem', fontWeight: 600, color: 'rgba(255,255,255,0.92)' }}>
                   {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
                 </Typography>
-              </Box>
-
-              {/* Animated background circles */}
-              <Box sx={{
-                position: 'absolute',
-                width: 400,
-                height: 400,
-                borderRadius: '50%',
-                bgcolor: 'rgba(255,255,255,0.08)',
-                top: '-100px',
-                left: '-100px',
-                animation: 'float 6s ease-in-out infinite',
-                '@keyframes float': {
-                  '0%': { transform: 'translate(0, 0)' },
-                  '50%': { transform: 'translate(20px, 20px)' },
-                  '100%': { transform: 'translate(0, 0)' }
-                }
-              }} />
-              <Box sx={{
-                position: 'absolute',
-                width: 300,
-                height: 300,
-                borderRadius: '50%',
-                bgcolor: 'rgba(255,255,255,0.05)',
-                bottom: '-80px',
-                right: '-80px',
-                animation: 'float 8s ease-in-out infinite reverse'
-              }} />
-
-              {/* Caller Avatar - Large centered with border */}
-              <Box sx={{
-                position: 'relative',
-                mt: { xs: 8, sm: 10 },
-                animation: 'slideDown 0.8s cubic-bezier(0.34, 1.56, 0.64, 1)',
-                '@keyframes slideDown': {
-                  '0%': { transform: 'translateY(-80px)', opacity: 0 },
-                  '100%': { transform: 'translateY(0)', opacity: 1 }
-                }
-              }}>
-                <Avatar
-                  src={videoCall.call?.from ? dbFriends.find(f => f._id === videoCall.call.from)?.profilePic : selectedUser?.profilePic}
-                  sx={{
-                    width: { xs: 120, sm: 140 },
-                    height: { xs: 120, sm: 140 },
-                    border: '6px solid rgba(255,255,255,0.4)',
-                    boxShadow: '0 30px 80px rgba(0,0,0,0.4)',
-                    fontSize: 50
-                  }}
-                />
-                {/* Pulsing ring animation */}
-                <Box sx={{
-                  position: 'absolute',
-                  inset: -16,
-                  borderRadius: '50%',
-                  border: '3px solid rgba(255,255,255,0.4)',
-                  animation: 'ringing 2s ease-out infinite',
-                  '@keyframes ringing': {
-                    '0%': {
-                      transform: 'scale(1)',
-                      opacity: 1
-                    },
-                    '100%': {
-                      transform: 'scale(1.5)',
-                      opacity: 0
-                    }
-                  }
-                }} />
-              </Box>
-
-              {/* Caller Info - Username below avatar */}
-              <Box sx={{
-                textAlign: 'center',
-                mt: { xs: 3, sm: 4 },
-                zIndex: 5
-              }}>
-                <Typography sx={{
-                  fontSize: { xs: '0.95rem', sm: '1.1rem' },
-                  opacity: 0.9,
-                  letterSpacing: 1,
-                  mb: 1.5,
-                  fontWeight: 500
-                }}>
-                  {videoCall.callType === 'video' ? 'INCOMING VIDEO CALL' : 'INCOMING CALL'}
-                </Typography>
-
-                {/* Caller Name */}
-                <Typography sx={{
-                  fontSize: { xs: 28, sm: 36 },
-                  fontWeight: 700,
-                  mb: 1,
-                  textShadow: '0 2px 8px rgba(0,0,0,0.3)'
-                }}>
-                  {videoCall.call.callerName || 'Unknown'}
-                </Typography>
-
-                {/* Ringing status with dot */}
                 <Box sx={{
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 1.5,
-                  animation: 'pulse 2s ease-in-out infinite'
+                  gap: 0.6,
+                  bgcolor: 'rgba(255, 255, 255, 0.1)',
+                  border: '1px solid rgba(255, 255, 255, 0.22)',
+                  backdropFilter: 'blur(12px)',
+                  px: 1.4,
+                  py: 0.45,
+                  borderRadius: '16px',
+                  fontSize: '0.72rem',
+                  fontWeight: 500,
+                  color: 'rgba(255, 255, 255, 0.9)'
                 }}>
-                  <Box sx={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: '50%',
-                    bgcolor: '#4fc3f7',
-                    animation: 'blink 1s ease-in-out infinite',
-                    '@keyframes blink': {
-                      '0%, 100%': { opacity: 1 },
-                      '50%': { opacity: 0.3 }
-                    }
-                  }} />
-                  <Typography sx={{
-                    fontSize: '1rem',
-                    opacity: 0.95,
-                    fontWeight: 500,
-                    letterSpacing: 0.5
-                  }}>
-                    {videoCall.callType === 'video' ? 'Incoming video call...' : 'Ringing...'}
-                  </Typography>
+                  <LockIcon sx={{ fontSize: 13, color: 'rgba(255,255,255,0.85)' }} />
+                  End-to-end Encrypted
                 </Box>
               </Box>
 
-              {/* Option Buttons: Decline & Message */}
+              {/* Upper-Middle & Middle Section: 3D Avatar, Orbit Rings, Name, Status Pill */}
               <Box sx={{
                 display: 'flex',
-                justifyContent: 'space-around',
-                width: '100%',
-                maxWidth: 290,
-                mt: { xs: 4, sm: 6 },
-                mb: 2,
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                my: 'auto',
                 zIndex: 5,
-                animation: 'slideUp 0.8s cubic-bezier(0.34, 1.56, 0.64, 1)'
+                width: '100%',
+                maxWidth: 380,
+                px: 2
               }}>
-                {/* Remind Me / Decline Option */}
-                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
+                {/* 3D Glass Avatar Container + Orbit Rings */}
+                <Box sx={{
+                  width: { xs: 160, sm: 180 },
+                  height: { xs: 160, sm: 180 },
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  position: 'relative',
+                  mb: 2.5
+                }}>
+                  {/* Floating Orbit Ring 1 */}
+                  <Box sx={{
+                    position: 'absolute',
+                    inset: -18,
+                    borderRadius: '50%',
+                    border: '1.5px dashed rgba(255, 105, 180, 0.35)',
+                    boxShadow: '0 0 25px rgba(255, 77, 134, 0.2)',
+                    animation: 'juicyOrbitSpin 20s linear infinite',
+                    pointerEvents: 'none'
+                  }}>
+                    {/* Orbit glowing particle point */}
+                    <Box sx={{
+                      position: 'absolute',
+                      top: '12%',
+                      right: '12%',
+                      width: 6,
+                      height: 6,
+                      borderRadius: '50%',
+                      bgcolor: '#ff6595',
+                      boxShadow: '0 0 10px #ff2d6c'
+                    }} />
+                  </Box>
+
+                  {/* Floating Orbit Ring 2 */}
+                  <Box sx={{
+                    position: 'absolute',
+                    inset: -9,
+                    borderRadius: '50%',
+                    border: '1.5px solid rgba(255, 182, 193, 0.4)',
+                    boxShadow: '0 0 20px rgba(255, 105, 180, 0.25)',
+                    animation: 'juicyOrbitCounterSpin 25s linear infinite',
+                    pointerEvents: 'none'
+                  }}>
+                    {/* Orbit glowing particle point */}
+                    <Box sx={{
+                      position: 'absolute',
+                      bottom: '15%',
+                      left: '12%',
+                      width: 5,
+                      height: 5,
+                      borderRadius: '50%',
+                      bgcolor: '#00f2fe',
+                      boxShadow: '0 0 8px #00f2fe'
+                    }} />
+                  </Box>
+
+                  {/* Inner 3D Glass Pedestal Rim */}
+                  <Box sx={{
+                    position: 'absolute',
+                    inset: 0,
+                    borderRadius: '50%',
+                    background: 'radial-gradient(circle, rgba(255, 255, 255, 0.22) 0%, rgba(255, 77, 134, 0.22) 100%)',
+                    border: '3px solid rgba(255, 255, 255, 0.75)',
+                    boxShadow: '0 0 35px rgba(255, 45, 108, 0.65), inset 0 0 16px rgba(255, 255, 255, 0.5), 0 15px 35px rgba(0, 0, 0, 0.45)',
+                    animation: 'juicyRipple1 3s ease-in-out infinite'
+                  }} />
+
+                  {/* 3D Elevated Avatar */}
+                  <Avatar
+                    src={videoCall.call?.from ? dbFriends.find(f => f._id === videoCall.call.from)?.profilePic : selectedUser?.profilePic}
+                    sx={{
+                      width: { xs: 115, sm: 125 },
+                      height: { xs: 115, sm: 125 },
+                      borderRadius: '50%',
+                      border: '3px solid rgba(255, 255, 255, 0.95)',
+                      boxShadow: '0 12px 30px rgba(0, 0, 0, 0.5), inset 0 2px 4px rgba(255,255,255,0.4)',
+                      fontSize: { xs: 46, sm: 52 },
+                      fontWeight: 700,
+                      bgcolor: '#ff2d6c'
+                    }}
+                  >
+                    {videoCall.call?.callerName ? videoCall.call.callerName.charAt(0).toUpperCase() : (selectedUser?.username ? selectedUser.username.charAt(0).toUpperCase() : 'J')}
+                  </Avatar>
+
+                  {/* Call Type Floating Badge */}
+                  <Box sx={{
+                    position: 'absolute',
+                    bottom: 4,
+                    right: 4,
+                    width: 38,
+                    height: 38,
+                    borderRadius: '50%',
+                    bgcolor: 'rgba(255, 45, 108, 0.95)',
+                    border: '2px solid rgba(255, 255, 255, 0.9)',
+                    boxShadow: '0 4px 16px rgba(255, 45, 108, 0.7), inset 0 1px 2px rgba(255,255,255,0.6)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    zIndex: 4
+                  }}>
+                    {videoCall.callType === 'video'
+                      ? <VideocamIcon sx={{ fontSize: 20, color: '#fff' }} />
+                      : <PhoneIcon sx={{ fontSize: 18, color: '#fff' }} />}
+                  </Box>
+                </Box>
+
+                {/* Caller Name */}
+                <Typography sx={{
+                  fontSize: { xs: '1.75rem', sm: '2.1rem' },
+                  fontWeight: 800,
+                  color: '#fff',
+                  textAlign: 'center',
+                  mb: 1,
+                  letterSpacing: '-0.02em',
+                  textShadow: '0 2px 10px rgba(0,0,0,0.6), 0 0 25px rgba(255, 77, 134, 0.4)'
+                }}>
+                  {videoCall.call?.callerName || selectedUser?.username || selectedUser?.name || 'Juicy User'}
+                </Typography>
+
+                {/* Incoming Call Glass Status Pill */}
+                <Box sx={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 1,
+                  px: 2.2,
+                  py: 0.75,
+                  borderRadius: '24px',
+                  bgcolor: 'rgba(255, 255, 255, 0.12)',
+                  border: '1px solid rgba(255, 255, 255, 0.25)',
+                  backdropFilter: 'blur(16px)',
+                  WebkitBackdropFilter: 'blur(16px)',
+                  boxShadow: '0 4px 18px rgba(0,0,0,0.25), inset 0 1px 1px rgba(255,255,255,0.3)',
+                  mb: 1
+                }}>
+                  <Box sx={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    bgcolor: '#00f2fe',
+                    boxShadow: '0 0 10px #00f2fe',
+                    animation: 'callBlink 1.2s ease-in-out infinite'
+                  }} />
+                  <Typography sx={{
+                    fontSize: { xs: '0.85rem', sm: '0.92rem' },
+                    fontWeight: 600,
+                    color: 'rgba(255,255,255,0.95)',
+                    letterSpacing: '0.03em'
+                  }}>
+                    {videoCall.callType === 'video' ? 'Incoming Video Call...' : 'Incoming Audio Call...'}
+                  </Typography>
+                </Box>
+
+                {/* Optional Subtitle / Number */}
+                <Typography sx={{
+                  fontSize: '0.82rem',
+                  color: 'rgba(255, 255, 255, 0.7)',
+                  textAlign: 'center',
+                  fontWeight: 500,
+                  letterSpacing: 0.3
+                }}>
+                  {videoCall.call?.callerPhone || videoCall.call?.phone || 'Juicy HD Encrypted Call'}
+                </Typography>
+              </Box>
+
+              {/* Lower-Middle: Action Row (Remind Me & Message) */}
+              <Box sx={{
+                display: 'flex',
+                justifyContent: 'center',
+                gap: { xs: 6, sm: 8 },
+                width: '100%',
+                maxWidth: 320,
+                my: { xs: 1.5, sm: 2 },
+                zIndex: 5
+              }}>
+                {/* Remind Me */}
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.8 }}>
                   <IconButton
                     onClick={videoCall.rejectCall}
                     sx={{
-                      width: 50,
-                      height: 50,
+                      width: { xs: 54, sm: 58 },
+                      height: { xs: 54, sm: 58 },
                       borderRadius: '50%',
-                      bgcolor: 'rgba(255, 255, 255, 0.1)',
+                      background: 'linear-gradient(145deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.06) 100%)',
+                      border: '1.2px solid rgba(255, 255, 255, 0.28)',
+                      backdropFilter: 'blur(16px)',
+                      WebkitBackdropFilter: 'blur(16px)',
+                      boxShadow: '0 8px 24px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.45)',
                       color: '#fff',
-                      border: '1px solid rgba(255, 255, 255, 0.2)',
-                      backdropFilter: 'blur(5px)',
                       transition: 'all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)',
                       '&:hover': {
-                        bgcolor: 'rgba(255, 59, 48, 0.2)',
-                        color: '#ff3b30',
-                        border: '1px solid rgba(255, 59, 48, 0.4)',
-                        transform: 'scale(1.1)'
+                        transform: 'translateY(-3px) scale(1.08)',
+                        background: 'linear-gradient(145deg, rgba(255, 59, 48, 0.3) 0%, rgba(255, 255, 255, 0.1) 100%)',
+                        border: '1.2px solid rgba(255, 59, 48, 0.5)',
+                        boxShadow: '0 12px 28px rgba(255, 59, 48, 0.35)'
+                      },
+                      '&:active': {
+                        transform: 'scale(0.94)'
                       }
                     }}
                   >
                     <AccessTimeIcon sx={{ fontSize: 24 }} />
                   </IconButton>
-                  <Typography variant="caption" sx={{ color: '#fff', opacity: 0.8, fontWeight: 500 }}>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      color: '#fff',
+                      opacity: 0.9,
+                      fontWeight: 600,
+                      fontSize: '0.82rem',
+                      letterSpacing: 0.3,
+                      textShadow: '0 1px 4px rgba(0,0,0,0.5)'
+                    }}
+                  >
                     Remind Me
                   </Typography>
                 </Box>
 
-                {/* Message Option */}
-                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
+                {/* Message */}
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.8 }}>
                   <IconButton
                     onClick={videoCall.rejectCall}
                     sx={{
-                      width: 50,
-                      height: 50,
+                      width: { xs: 54, sm: 58 },
+                      height: { xs: 54, sm: 58 },
                       borderRadius: '50%',
-                      bgcolor: 'rgba(255, 255, 255, 0.1)',
+                      background: 'linear-gradient(145deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.06) 100%)',
+                      border: '1.2px solid rgba(255, 255, 255, 0.28)',
+                      backdropFilter: 'blur(16px)',
+                      WebkitBackdropFilter: 'blur(16px)',
+                      boxShadow: '0 8px 24px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.45)',
                       color: '#fff',
-                      border: '1px solid rgba(255, 255, 255, 0.2)',
-                      backdropFilter: 'blur(5px)',
                       transition: 'all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)',
                       '&:hover': {
-                        bgcolor: 'rgba(255, 255, 255, 0.2)',
-                        transform: 'scale(1.1)'
+                        transform: 'translateY(-3px) scale(1.08)',
+                        background: 'linear-gradient(145deg, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0.1) 100%)',
+                        border: '1.2px solid rgba(255, 255, 255, 0.45)',
+                        boxShadow: '0 12px 28px rgba(0, 0, 0, 0.4)'
+                      },
+                      '&:active': {
+                        transform: 'scale(0.94)'
                       }
                     }}
                   >
                     <MessageIcon sx={{ fontSize: 24 }} />
                   </IconButton>
-                  <Typography variant="caption" sx={{ color: '#fff', opacity: 0.8, fontWeight: 500 }}>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      color: '#fff',
+                      opacity: 0.9,
+                      fontWeight: 600,
+                      fontSize: '0.82rem',
+                      letterSpacing: 0.3,
+                      textShadow: '0 1px 4px rgba(0,0,0,0.5)'
+                    }}
+                  >
                     Message
                   </Typography>
                 </Box>
               </Box>
 
-              {/* Slide to Answer component at the bottom */}
+              {/* Bottom: 3D Accept & Decline Call Buttons */}
               <Box sx={{
                 width: '100%',
                 display: 'flex',
                 justifyContent: 'center',
-                pb: { xs: 8, sm: 10 },
-                zIndex: 5,
-                animation: 'slideUp 0.8s cubic-bezier(0.34, 1.56, 0.64, 1)'
+                pb: { xs: 2.5, sm: 4 },
+                zIndex: 5
               }}>
                 <SlideToAnswer onAnswer={answerCallHandler} onReject={videoCall.rejectCall} />
-              </Box>
+
             </Box>
+          </Box>
           </Dialog>
         )}
+        {/* ✅ WhatsApp-style minimized in-app call banner — shown when call is active but user minimized the screen */}
+        {videoCall.callAccepted && videoCall.callStarted && !showCallScreen && (
+          <Box
+            onClick={() => setShowCallScreen(true)}
+            sx={{
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              zIndex: 9999,
+              bgcolor: videoCall.callType === 'video' ? '#1a1a2e' : '#128C7E',
+              color: '#fff',
+              px: 2,
+              py: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 1.5,
+              cursor: 'pointer',
+              boxShadow: '0 4px 20px rgba(0,0,0,0.35)',
+              '&:active': { opacity: 0.9 },
+              userSelect: 'none',
+            }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flex: 1, minWidth: 0 }}>
+              {/* Pulsing green dot */}
+              <Box sx={{
+                width: 10, height: 10, borderRadius: '50%', bgcolor: '#25D366', flexShrink: 0,
+                boxShadow: '0 0 0 0 rgba(37,211,102,0.6)',
+                animation: 'juicyPulse 1.8s ease-in-out infinite',
+                '@keyframes juicyPulse': {
+                  '0%': { boxShadow: '0 0 0 0 rgba(37,211,102,0.6)' },
+                  '70%': { boxShadow: '0 0 0 8px rgba(37,211,102,0)' },
+                  '100%': { boxShadow: '0 0 0 0 rgba(37,211,102,0)' },
+                }
+              }} />
+              <Typography sx={{ fontSize: '0.85rem', fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {videoCall.callType === 'video' ? '📹' : '📞'}&nbsp;
+                {videoCall.call?.callerName || selectedUser?.username || selectedUser?.name || 'Ongoing Call'}
+              </Typography>
+              <Typography sx={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.75)', fontWeight: 500, flexShrink: 0 }}>
+                {videoCall.callDuration}
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Typography sx={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.85)', fontWeight: 600, letterSpacing: 0.3 }}>Tap to return</Typography>
+              {/* End call button in banner */}
+              <IconButton
+                size="small"
+                onClick={(e) => { e.stopPropagation(); handleCallEnd(); }}
+                sx={{
+                  bgcolor: '#ef4444', color: '#fff', width: 32, height: 32,
+                  borderRadius: '50%', flexShrink: 0,
+                  '&:hover': { bgcolor: '#dc2626' },
+                  '&:active': { transform: 'scale(0.92)' },
+                  transition: 'all 0.2s ease',
+                }}
+              >
+                <PhoneIcon sx={{ fontSize: 16, transform: 'rotate(135deg)' }} />
+              </IconButton>
+            </Box>
+          </Box>
+        )}
+
         {videoCall.callAccepted && videoCall.callStarted && (
           <Dialog
-            open={videoCall.callAccepted && videoCall.callStarted}
-            onClose={() => { }}
+            open={videoCall.callAccepted && videoCall.callStarted && showCallScreen}
+            onClose={() => setShowCallScreen(false)}
             fullScreen
             PaperProps={{
               sx: {
-                background: 'linear-gradient(135deg, var(--primary-color, #ff4d86) 0%, #0f0507 100%)',
-                backdropFilter: 'blur(10px)'
+                background: 'radial-gradient(ellipse at 50% 18%, #4a0026 0%, #290015 40%, #14000a 75%, #080004 100%)',
+                backdropFilter: 'blur(20px)'
               }
             }}
             BackdropProps={{ sx: { backgroundColor: 'transparent' } }}
           >
             <Box sx={{
               height: '100dvh',
+              maxHeight: '100dvh',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'space-between',
               position: 'relative',
               color: '#fff',
-              background: 'linear-gradient(135deg, var(--primary-color, #ff4d86) 0%, #0f0507 100%)',
+              background: 'radial-gradient(ellipse at 50% 18%, #4a0026 0%, #290015 40%, #14000a 75%, #080004 100%)',
               overflow: 'hidden'
             }}>
-              {/* Status bar */}
-              <Box sx={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                px: 3,
-                pt: 1.5,
-                color: '#fff',
-                fontSize: '0.9rem',
-                fontWeight: 600,
-                zIndex: 10,
-                height: 40
-              }}>
-                <Typography sx={{ fontSize: '0.9rem', fontWeight: 600 }}>
-                  {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
-                </Typography>
-              </Box>
-
-              {/* Animated background */}
-              <Box sx={{
-                position: 'absolute',
-                width: 400,
-                height: 400,
-                borderRadius: '50%',
-                bgcolor: 'rgba(255,255,255,0.08)',
-                top: '-100px',
-                left: '-100px',
-                animation: 'float 6s ease-in-out infinite'
-              }} />
-
-              {/* Call Header - Display correct username on top */}
-              <Box sx={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                textAlign: 'center',
-                pt: { xs: 3, sm: 4 },
-                pb: { xs: 2, sm: 3 },
-                background: 'linear-gradient(to bottom, rgba(0,0,0,0.6), transparent)',
-                zIndex: 5
-              }}>
-                {/* Display correct name */}
-                <Typography sx={{
-                  fontSize: { xs: 28, sm: 36 },
-                  fontWeight: 700,
-                  color: '#fff',
-                  textShadow: '0 2px 8px rgba(0,0,0,0.3)'
-                }}>
-                  {(() => {
-                    // If we initiated, show selectedUser name
-                    if (selectedUser) {
-                      return selectedUser?.username || selectedUser?.name || 'Unknown';
-                    }
-                    // If we received, show caller name
-                    if (videoCall.call?.callerName) {
-                      return videoCall.call.callerName;
-                    }
-                    return 'Unknown';
-                  })()}
-                </Typography>
-              </Box>
-
-              {/* Avatar & Call Info - Display profile picture with duration and status below */}
-              {/* Hidden during video call once remote stream arrives (WhatsApp style) */}
-              {!(videoCall.callType === 'video' && videoCall.remoteStream) && (
+              {/* Status bar + minimize button — hidden in Android PiP mode */}
+              {!isPipMode && (
                 <Box sx={{
                   position: 'absolute',
                   top: 0,
                   left: 0,
                   right: 0,
-                  bottom: 0,
                   display: 'flex',
-                  flexDirection: 'column',
+                  justifyContent: 'space-between',
                   alignItems: 'center',
-                  mt: { xs: 11, sm: 13 },
-                  zIndex: 10,
-                  animation: 'slideDown 0.8s cubic-bezier(0.34, 1.56, 0.64, 1)',
-                  pointerEvents: 'none',
+                  px: { xs: 2, sm: 3 },
+                  pt: { xs: 1, sm: 1.5 },
+                  color: '#fff',
+                  fontSize: '0.9rem',
+                  fontWeight: 600,
+                  zIndex: 20,
+                  height: 48
                 }}>
-                  {/* Get the correct profile picture */}
-                  {(() => {
-                    // If we initiated the call, show selectedUser (receiver)
-                    if (selectedUser) {
-                      return (
-                        <Avatar
-                          src={selectedUser?.profilePic || selectedUser?.image}
-                          sx={{
-                            width: { xs: 120, sm: 140 },
-                            height: { xs: 120, sm: 140 },
-                            border: '6px solid rgba(255,255,255,0.4)',
-                            boxShadow: '0 30px 80px rgba(0,0,0,0.4)',
-                            fontSize: 50
-                          }}
-                        />
-                      );
-                    }
-                    // If we received the call, show the caller (from dbFriends)
-                    if (videoCall.call?.from) {
-                      const callerUser = dbFriends.find(f => f._id === videoCall.call.from);
-                      return (
-                        <Avatar
-                          src={callerUser?.profilePic || callerUser?.image}
-                          sx={{
-                            width: { xs: 120, sm: 140 },
-                            height: { xs: 120, sm: 140 },
-                            border: '6px solid rgba(255,255,255,0.4)',
-                            boxShadow: '0 30px 80px rgba(0,0,0,0.4)',
-                            fontSize: 50
-                          }}
-                        />
-                      );
-                    }
-                    return null;
-                  })()}
-
-                  {/* Call Duration Timer - Moved to bottom of profile image */}
-                  <Typography sx={{
-                    fontSize: { xs: 18, sm: 22 },
-                    fontWeight: 600,
-                    fontFamily: 'monospace',
-                    color: '#fff',
-                    opacity: 0.9,
-                    mt: 2,
-                    mb: 1,
-                    textShadow: '0 2px 4px rgba(0,0,0,0.5)'
-                  }}>
-                    {videoCall.callDuration}
+                  <Typography sx={{ fontSize: '0.9rem', fontWeight: 600, color: 'rgba(255,255,255,0.92)' }}>
+                    {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
                   </Typography>
 
-                  {/* Call Status - Moved to bottom of profile image */}
+                  {/* End-to-end Encrypted Center Badge */}
                   <Box sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'center',
+                    gap: 0.6,
+                    bgcolor: 'rgba(255, 255, 255, 0.1)',
+                    border: '1px solid rgba(255, 255, 255, 0.22)',
+                    backdropFilter: 'blur(12px)',
+                    px: 1.4,
+                    py: 0.4,
+                    borderRadius: '16px',
+                    fontSize: '0.72rem',
+                    fontWeight: 500,
+                    color: 'rgba(255, 255, 255, 0.9)'
+                  }}>
+                    <LockIcon sx={{ fontSize: 13, color: 'rgba(255,255,255,0.85)' }} />
+                    End-to-end Encrypted
+                  </Box>
+
+                  {/* 3D Glass Minimize Button — hides call screen without ending the call */}
+                  <Tooltip title="Minimize call">
+                    <IconButton
+                      onClick={() => setShowCallScreen(false)}
+                      sx={{
+                        color: '#fff',
+                        background: 'linear-gradient(145deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.06) 100%)',
+                        border: '1px solid rgba(255, 255, 255, 0.25)',
+                        backdropFilter: 'blur(12px)',
+                        WebkitBackdropFilter: 'blur(12px)',
+                        width: 38,
+                        height: 38,
+                        borderRadius: '50%',
+                        boxShadow: '0 4px 14px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.4)',
+                        transition: 'all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                        '&:hover': {
+                          transform: 'scale(1.1) translateY(-2px)',
+                          background: 'linear-gradient(145deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.12) 100%)',
+                          boxShadow: '0 8px 20px rgba(0,0,0,0.4)'
+                        },
+                        '&:active': { transform: 'scale(0.92)' }
+                      }}
+                    >
+                      <ArrowDownwardIcon sx={{ fontSize: 20 }} />
+                    </IconButton>
+                  </Tooltip>
+                </Box>
+              )}
+
+              {/* Ambient Background Elements (Shown for Audio Call or Connecting) */}
+              {!(videoCall.callType === 'video' && videoCall.remoteStream) && (
+                <>
+                  <Box sx={{
+                    position: 'absolute',
+                    top: { xs: '32%', sm: '30%' },
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    width: { xs: 360, sm: 440 },
+                    height: { xs: 360, sm: 440 },
+                    borderRadius: '50%',
+                    background: 'radial-gradient(circle, rgba(255, 45, 108, 0.45) 0%, rgba(255, 45, 108, 0.15) 50%, transparent 70%)',
+                    filter: 'blur(45px)',
+                    pointerEvents: 'none',
+                    zIndex: 1,
+                    animation: 'juicyAuraGlow 4s ease-in-out infinite alternate'
+                  }} />
+                  <Box sx={{
+                    position: 'absolute',
+                    width: { xs: 260, sm: 340 },
+                    height: { xs: 260, sm: 340 },
+                    borderRadius: '50%',
+                    background: 'radial-gradient(circle, rgba(255, 105, 180, 0.25) 0%, transparent 70%)',
+                    top: '-60px',
+                    left: '-60px',
+                    filter: 'blur(40px)',
+                    pointerEvents: 'none',
+                    animation: 'juicyFloatSlow 7s ease-in-out infinite'
+                  }} />
+                  <Box sx={{
+                    position: 'absolute',
+                    width: { xs: 280, sm: 360 },
+                    height: { xs: 280, sm: 360 },
+                    borderRadius: '50%',
+                    background: 'radial-gradient(circle, rgba(168, 85, 247, 0.2) 0%, transparent 70%)',
+                    bottom: '-70px',
+                    right: '-70px',
+                    filter: 'blur(50px)',
+                    pointerEvents: 'none',
+                    animation: 'juicyFloatSlow 9s ease-in-out infinite reverse'
+                  }} />
+                  {[
+                    { top: '15%', left: '20%', size: 4, delay: '0s' },
+                    { top: '22%', right: '18%', size: 5, delay: '1.2s' },
+                    { top: '48%', left: '12%', size: 3, delay: '2s' },
+                    { top: '52%', right: '14%', size: 4, delay: '0.6s' },
+                    { top: '72%', left: '22%', size: 3, delay: '1.8s' }
+                  ].map((p, idx) => (
+                    <Box
+                      key={idx}
+                      sx={{
+                        position: 'absolute',
+                        top: p.top,
+                        left: p.left,
+                        right: p.right,
+                        width: p.size,
+                        height: p.size,
+                        borderRadius: '50%',
+                        bgcolor: 'rgba(255, 182, 193, 0.7)',
+                        boxShadow: '0 0 8px rgba(255, 105, 180, 0.9)',
+                        pointerEvents: 'none',
+                        zIndex: 2,
+                        animation: `particleTwinkle 3s ease-in-out ${p.delay} infinite`
+                      }}
+                    />
+                  ))}
+                </>
+              )}
+
+              {/* Top Call Header for Video Calls when remoteStream active */}
+              {!isPipMode && videoCall.callType === 'video' && videoCall.remoteStream && (
+                <Box
+                  className="juicy-call-header"
+                  sx={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    textAlign: 'center',
+                    pt: { xs: 6, sm: 7 },
+                    pb: { xs: 2, sm: 3 },
+                    background: 'linear-gradient(to bottom, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.3) 70%, transparent 100%)',
+                    zIndex: 10,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: 0.8
+                  }}
+                >
+                  <Typography sx={{
+                    fontSize: { xs: '1.4rem', sm: '1.75rem' },
+                    fontWeight: 800,
+                    color: '#fff',
+                    textShadow: '0 2px 10px rgba(0,0,0,0.7)'
+                  }}>
+                    {videoCall.call?.callerName || selectedUser?.username || selectedUser?.name || 'Juicy Video Call'}
+                  </Typography>
+
+                  {/* 3D Glass Duration Capsule */}
+                  <Box sx={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
                     gap: 1,
-                    animation: 'pulse 2s ease-in-out infinite'
+                    px: 2,
+                    py: 0.4,
+                    borderRadius: '20px',
+                    bgcolor: 'rgba(0, 0, 0, 0.4)',
+                    backdropFilter: 'blur(12px)',
+                    border: '1px solid rgba(255, 255, 255, 0.25)',
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.3)'
                   }}>
                     <Box sx={{
-                      width: 6,
-                      height: 6,
+                      width: 8,
+                      height: 8,
                       borderRadius: '50%',
-                      bgcolor: '#4fc3f7',
-                      animation: 'blink 1s ease-in-out infinite'
+                      bgcolor: '#10b981',
+                      boxShadow: '0 0 8px #10b981',
+                      animation: 'callBlink 1.5s ease-in-out infinite'
                     }} />
                     <Typography sx={{
-                      fontSize: '0.9rem',
+                      fontSize: '0.88rem',
+                      fontWeight: 700,
+                      fontFamily: 'monospace',
                       color: '#fff',
-                      opacity: 0.85,
-                      fontWeight: 500,
-                      textShadow: '0 1px 3px rgba(0,0,0,0.5)'
+                      letterSpacing: 0.5
                     }}>
-                      {videoCall.stream ? 'Connected' : 'Connecting...'}
+                      {videoCall.callDuration}
                     </Typography>
                   </Box>
                 </Box>
               )}
 
-              {/* Video UI - Remote fullscreen (WhatsApp style - no preview) */}
+              {/* Center 3D Glass Avatar & Call Info (Audio Call or Video Connecting) */}
+              {!(videoCall.callType === 'video' && videoCall.remoteStream) && (
+                <Box sx={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  my: 'auto',
+                  zIndex: 5,
+                  width: '100%',
+                  maxWidth: 380,
+                  px: 2
+                }}>
+                  {/* 3D Avatar Container + Rings */}
+                  <Box sx={{
+                    width: { xs: 160, sm: 180 },
+                    height: { xs: 160, sm: 180 },
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    position: 'relative',
+                    mb: 2.5
+                  }}>
+                    {/* Floating Orbit Ring 1 */}
+                    <Box sx={{
+                      position: 'absolute',
+                      inset: -18,
+                      borderRadius: '50%',
+                      border: '1.5px dashed rgba(255, 105, 180, 0.35)',
+                      boxShadow: '0 0 25px rgba(255, 77, 134, 0.2)',
+                      animation: 'juicyOrbitSpin 20s linear infinite',
+                      pointerEvents: 'none'
+                    }} />
+
+                    {/* Floating Orbit Ring 2 */}
+                    <Box sx={{
+                      position: 'absolute',
+                      inset: -9,
+                      borderRadius: '50%',
+                      border: '1.5px solid rgba(255, 182, 193, 0.4)',
+                      boxShadow: '0 0 20px rgba(255, 105, 180, 0.25)',
+                      animation: 'juicyOrbitCounterSpin 25s linear infinite',
+                      pointerEvents: 'none'
+                    }} />
+
+                    {/* Inner 3D Glass Pedestal Rim */}
+                    <Box sx={{
+                      position: 'absolute',
+                      inset: 0,
+                      borderRadius: '50%',
+                      background: 'radial-gradient(circle, rgba(255, 255, 255, 0.22) 0%, rgba(255, 77, 134, 0.22) 100%)',
+                      border: '3px solid rgba(255, 255, 255, 0.75)',
+                      boxShadow: '0 0 35px rgba(255, 45, 108, 0.65), inset 0 0 16px rgba(255, 255, 255, 0.5), 0 15px 35px rgba(0, 0, 0, 0.45)',
+                      animation: 'juicyRipple1 3s ease-in-out infinite'
+                    }} />
+
+                    {/* 3D Elevated Avatar */}
+                    {(() => {
+                      const avatarSrc = selectedUser?.profilePic || selectedUser?.image || (videoCall.call?.from ? dbFriends.find(f => f._id === videoCall.call.from)?.profilePic : null);
+                      const initial = videoCall.call?.callerName ? videoCall.call.callerName.charAt(0).toUpperCase() : (selectedUser?.username ? selectedUser.username.charAt(0).toUpperCase() : 'J');
+                      return (
+                        <Avatar
+                          src={avatarSrc}
+                          sx={{
+                            width: { xs: 115, sm: 125 },
+                            height: { xs: 115, sm: 125 },
+                            borderRadius: '50%',
+                            border: '3px solid rgba(255, 255, 255, 0.95)',
+                            boxShadow: '0 12px 30px rgba(0, 0, 0, 0.5), inset 0 2px 4px rgba(255,255,255,0.4)',
+                            fontSize: { xs: 46, sm: 52 },
+                            fontWeight: 700,
+                            bgcolor: '#ff2d6c'
+                          }}
+                        >
+                          {initial}
+                        </Avatar>
+                      );
+                    })()}
+
+                    {/* Call Type Floating Badge */}
+                    <Box sx={{
+                      position: 'absolute',
+                      bottom: 4,
+                      right: 4,
+                      width: 38,
+                      height: 38,
+                      borderRadius: '50%',
+                      bgcolor: 'rgba(255, 45, 108, 0.95)',
+                      border: '2px solid rgba(255, 255, 255, 0.9)',
+                      boxShadow: '0 4px 16px rgba(255, 45, 108, 0.7), inset 0 1px 2px rgba(255,255,255,0.6)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      zIndex: 4
+                    }}>
+                      {videoCall.callType === 'video'
+                        ? <VideocamIcon sx={{ fontSize: 20, color: '#fff' }} />
+                        : <PhoneIcon sx={{ fontSize: 18, color: '#fff' }} />}
+                    </Box>
+                  </Box>
+
+                  {/* Contact Name */}
+                  <Typography sx={{
+                    fontSize: { xs: '1.75rem', sm: '2.1rem' },
+                    fontWeight: 800,
+                    color: '#fff',
+                    textAlign: 'center',
+                    mb: 1.2,
+                    letterSpacing: '-0.02em',
+                    textShadow: '0 2px 10px rgba(0,0,0,0.6), 0 0 25px rgba(255, 77, 134, 0.4)'
+                  }}>
+                    {videoCall.call?.callerName || selectedUser?.username || selectedUser?.name || 'Juicy Call'}
+                  </Typography>
+
+                  {/* 3D Glass Call Duration & Connection Capsule Pill */}
+                  <Box sx={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 1.2,
+                    px: 2.4,
+                    py: 0.8,
+                    borderRadius: '24px',
+                    bgcolor: 'rgba(255, 255, 255, 0.12)',
+                    border: '1px solid rgba(255, 255, 255, 0.25)',
+                    backdropFilter: 'blur(16px)',
+                    WebkitBackdropFilter: 'blur(16px)',
+                    boxShadow: '0 4px 18px rgba(0,0,0,0.25), inset 0 1px 1px rgba(255,255,255,0.3)',
+                    mb: 1.5
+                  }}>
+                    <Box sx={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: '50%',
+                      bgcolor: '#10b981',
+                      boxShadow: '0 0 10px #10b981',
+                      animation: 'callBlink 1.5s ease-in-out infinite'
+                    }} />
+                    <Typography sx={{
+                      fontSize: '1rem',
+                      fontWeight: 700,
+                      fontFamily: 'monospace',
+                      color: '#fff',
+                      letterSpacing: 0.8
+                    }}>
+                      {videoCall.callDuration}
+                    </Typography>
+                    <Box sx={{ width: 1, height: 14, bgcolor: 'rgba(255,255,255,0.3)' }} />
+                    <Typography sx={{
+                      fontSize: '0.85rem',
+                      fontWeight: 600,
+                      color: 'rgba(255,255,255,0.92)'
+                    }}>
+                      {videoCall.stream ? 'Connected' : 'Connecting...'}
+                    </Typography>
+                  </Box>
+
+                  {/* Soundwave Visualizer for Audio Call */}
+                  <Box sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 0.8,
+                    height: 36,
+                    my: 0.5
+                  }}>
+                    {[0, 1, 2, 3, 4].map(i => (
+                      <Box
+                        key={i}
+                        sx={{
+                          width: 3.5,
+                          bgcolor: 'rgba(255, 255, 255, 0.85)',
+                          borderRadius: 2,
+                          boxShadow: '0 0 8px rgba(255,255,255,0.5)',
+                          animation: `wave 0.8s ease-in-out ${i * 0.15}s infinite`
+                        }}
+                      />
+                    ))}
+                  </Box>
+                </Box>
+              )}
+
+              {/* Video UI - Remote fullscreen */}
               {videoCall.callType === 'video' && videoCall.remoteStream && (
                 <>
                   <Box sx={{ position: 'absolute', inset: 0, zIndex: 1, backgroundColor: '#000' }}>
@@ -8023,22 +11497,21 @@ const ChatPage = () => {
                         if (videoCall.userVideo) {
                           videoCall.userVideo.current = el;
                         }
-                        if (el && videoCall.remoteStream) {
+                        // ⚡ FIX 5: When the React element mounts, let the single consolidated
+                        // attach path handle srcObject + play() with proper track-unmute waiting.
+                        // Do NOT set srcObject directly here — that races against the
+                        // attachRemoteVideoWhenReady path which waits for the track to unmute first.
+                        if (el && videoCall.remoteStream && videoCall.attachRemoteVideoWhenReady) {
+                          // Only kick off the attach if srcObject isn't already set (idempotent)
                           if (el.srcObject !== videoCall.remoteStream) {
-                            console.log('📺 [Callback Ref] Attaching remoteStream to remote video element');
-                            el.srcObject = videoCall.remoteStream;
-                            const playPromise = el.play();
-                            if (playPromise !== undefined) {
-                              playPromise
-                                .then(() => console.log('✅ Remote video play successful via callback ref'))
-                                .catch(err => console.warn('Remote video autoplay failed:', err));
-                            }
+                            console.log('📺 [Callback Ref] Element mounted — delegating to attachRemoteVideoWhenReady');
+                            videoCall.attachRemoteVideoWhenReady(videoCall.remoteStream, videoCall.userVideo);
                           }
                         }
                       }}
                       autoPlay={true}
                       playsInline={true}
-                      muted={false}
+                      muted={true}
                       controls={false}
                       crossOrigin="anonymous"
                       style={{
@@ -8051,18 +11524,19 @@ const ChatPage = () => {
                     />
                   </Box>
 
-                  {/* Local Self Video (PiP Style Overlay) */}
-                  {videoCall.stream && (
+                  {/* Local Self Video (3D Glass PiP Style Overlay) */}
+                  {!isPipMode && videoCall.stream && (
                     <Box
+                      className="juicy-self-video-pip"
                       sx={{
                         position: 'absolute',
                         top: { xs: 80, sm: 90 },
-                        right: 20,
-                        width: { xs: 110, sm: 140 },
-                        height: { xs: 150, sm: 190 },
-                        borderRadius: '16px',
-                        border: '2px solid rgba(255,255,255,0.3)',
-                        boxShadow: '0 12px 32px rgba(0,0,0,0.4)',
+                        right: 18,
+                        width: { xs: 115, sm: 140 },
+                        height: { xs: 160, sm: 195 },
+                        borderRadius: '20px',
+                        border: '2px solid rgba(255,255,255,0.4)',
+                        boxShadow: '0 16px 40px rgba(0,0,0,0.6)',
                         overflow: 'hidden',
                         zIndex: 4,
                         backgroundColor: '#1c1c1e',
@@ -8071,7 +11545,7 @@ const ChatPage = () => {
                         alignItems: 'center',
                         justifyContent: 'center',
                         transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                        backdropFilter: 'blur(10px)'
+                        backdropFilter: 'blur(16px)'
                       }}
                     >
                       {!videoCall.isCameraOff ? (
@@ -8097,7 +11571,7 @@ const ChatPage = () => {
                               display: 'block'
                             }}
                           />
-                          {/* Round Arrow Switch Camera Button overlayed on PiP (WhatsApp style) */}
+                          {/* Round Arrow Switch Camera Button overlayed on PiP */}
                           <IconButton
                             disabled={videoCall.switchingCamera}
                             onClick={(e) => {
@@ -8108,16 +11582,17 @@ const ChatPage = () => {
                               position: 'absolute',
                               bottom: 8,
                               right: 8,
-                              bgcolor: 'rgba(0,0,0,0.6)',
+                              background: 'rgba(0, 0, 0, 0.65)',
                               color: '#fff',
-                              width: 32,
-                              height: 32,
+                              width: 34,
+                              height: 34,
                               borderRadius: '50%',
                               zIndex: 5,
-                              boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+                              border: '1px solid rgba(255,255,255,0.3)',
+                              boxShadow: '0 4px 12px rgba(0,0,0,0.4)',
                               transition: 'all 0.2s ease',
                               '&:hover': {
-                                bgcolor: 'rgba(0,0,0,0.8)',
+                                background: 'rgba(0, 0, 0, 0.85)',
                                 transform: 'scale(1.1) rotate(180deg)'
                               },
                               '&:active': {
@@ -8139,7 +11614,7 @@ const ChatPage = () => {
                               boxShadow: '0 4px 12px rgba(0,0,0,0.2)'
                             }}
                           />
-                          <Typography variant="caption" sx={{ color: '#fff', fontSize: '0.75rem', fontWeight: 600, opacity: 0.8, textAlign: 'center' }}>
+                          <Typography variant="caption" sx={{ color: '#fff', fontSize: '0.75rem', fontWeight: 600, opacity: 0.85, textAlign: 'center' }}>
                             Camera Off
                           </Typography>
                         </Box>
@@ -8149,81 +11624,104 @@ const ChatPage = () => {
                 </>
               )}
 
-              {/* WhatsApp-style Call Control Icons - Floating at bottom */}
+              {/* 3D Glass Floating Call Control Dock — hidden in PiP mode */}
               <Box sx={{
-                display: 'flex',
-                gap: { xs: 2, sm: 3 },
+                display: isPipMode ? 'none' : 'flex',
+                gap: { xs: 1.5, sm: 2.2 },
                 justifyContent: 'center',
                 alignItems: 'center',
                 position: 'absolute',
-                bottom: { xs: 20, sm: 30 },
+                bottom: { xs: 24, sm: 34 },
                 left: '50%',
                 transform: 'translateX(-50%)',
-                zIndex: 5,
-                backdropFilter: 'blur(10px)',
-                backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                zIndex: 15,
+                bgcolor: 'rgba(25, 5, 15, 0.72)',
+                backdropFilter: 'blur(28px) saturate(180%)',
+                WebkitBackdropFilter: 'blur(28px) saturate(180%)',
+                border: '1.5px solid rgba(255, 255, 255, 0.22)',
                 borderRadius: '50px',
-                padding: { xs: '12px 24px', sm: '14px 28px' },
-                boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3)'
+                px: { xs: 2, sm: 3 },
+                py: { xs: 1.2, sm: 1.5 },
+                boxShadow: '0 20px 50px rgba(0, 0, 0, 0.6), inset 0 1px 2px rgba(255, 255, 255, 0.35)'
               }}>
                 {/* Mute/Unmute - Microphone */}
-                <IconButton
-                  onClick={videoCall.toggleMicrophone}
-                  sx={{
-                    width: { xs: 48, sm: 54 },
-                    height: { xs: 48, sm: 54 },
-                    borderRadius: '50%',
-                    bgcolor: videoCall.isMicrophoneMuted ? 'rgba(255, 100, 87, 0.3)' : 'rgba(255, 255, 255, 0.2)',
-                    color: '#fff',
-                    border: videoCall.isMicrophoneMuted ? '2px solid #ff6457' : 'none',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    transition: 'all 0.3s ease',
-                    '&:hover': {
-                      bgcolor: 'rgba(255, 255, 255, 0.3)',
-                      transform: 'scale(1.1)'
-                    },
-                    '&:active': {
-                      transform: 'scale(0.95)'
-                    }
-                  }}>
-                  {videoCall.isMicrophoneMuted ? (
-                    <MicOffIcon sx={{ fontSize: { xs: 24, sm: 26 } }} />
-                  ) : (
-                    <MicIcon sx={{ fontSize: { xs: 24, sm: 26 } }} />
-                  )}
-                </IconButton>
-
-                {/* Camera On/Off - only for video calls */}
-                {videoCall.callType === 'video' && (
+                <Tooltip title={videoCall.isMicrophoneMuted ? "Unmute Microphone" : "Mute Microphone"}>
                   <IconButton
-                    onClick={videoCall.toggleCamera}
+                    onClick={videoCall.toggleMicrophone}
                     sx={{
                       width: { xs: 48, sm: 54 },
                       height: { xs: 48, sm: 54 },
                       borderRadius: '50%',
-                      bgcolor: videoCall.isCameraOff ? 'rgba(255, 100, 87, 0.3)' : 'rgba(255, 255, 255, 0.2)',
+                      background: videoCall.isMicrophoneMuted
+                        ? 'linear-gradient(145deg, rgba(239, 68, 68, 0.4) 0%, rgba(185, 28, 28, 0.6) 100%)'
+                        : 'linear-gradient(145deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.08) 100%)',
                       color: '#fff',
-                      border: videoCall.isCameraOff ? '2px solid #ff6457' : 'none',
+                      border: videoCall.isMicrophoneMuted ? '1.5px solid #ef4444' : '1px solid rgba(255, 255, 255, 0.3)',
+                      boxShadow: videoCall.isMicrophoneMuted
+                        ? '0 0 16px rgba(239, 68, 68, 0.5), inset 0 1px 1px rgba(255,255,255,0.3)'
+                        : '0 6px 18px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.4)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      transition: 'all 0.3s ease',
+                      transition: 'all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
                       '&:hover': {
-                        bgcolor: 'rgba(255, 255, 255, 0.3)',
-                        transform: 'scale(1.1)'
+                        transform: 'scale(1.1) translateY(-2px)',
+                        boxShadow: videoCall.isMicrophoneMuted
+                          ? '0 0 22px rgba(239, 68, 68, 0.7)'
+                          : '0 8px 24px rgba(0,0,0,0.4)'
                       },
                       '&:active': {
-                        transform: 'scale(0.95)'
+                        transform: 'scale(0.94)'
                       }
-                    }}>
-                    {videoCall.isCameraOff ? (
-                      <VideocamIcon sx={{ fontSize: { xs: 24, sm: 26 }, opacity: 0.5 }} />
+                    }}
+                  >
+                    {videoCall.isMicrophoneMuted ? (
+                      <MicOffIcon sx={{ fontSize: { xs: 24, sm: 26 } }} />
                     ) : (
-                      <VideocamIcon sx={{ fontSize: { xs: 24, sm: 26 } }} />
+                      <MicIcon sx={{ fontSize: { xs: 24, sm: 26 } }} />
                     )}
                   </IconButton>
+                </Tooltip>
+
+                {/* Camera On/Off - only for video calls */}
+                {videoCall.callType === 'video' && (
+                  <Tooltip title={videoCall.isCameraOff ? "Turn Camera On" : "Turn Camera Off"}>
+                    <IconButton
+                      onClick={videoCall.toggleCamera}
+                      sx={{
+                        width: { xs: 48, sm: 54 },
+                        height: { xs: 48, sm: 54 },
+                        borderRadius: '50%',
+                        background: videoCall.isCameraOff
+                          ? 'linear-gradient(145deg, rgba(239, 68, 68, 0.4) 0%, rgba(185, 28, 28, 0.6) 100%)'
+                          : 'linear-gradient(145deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.08) 100%)',
+                        color: '#fff',
+                        border: videoCall.isCameraOff ? '1.5px solid #ef4444' : '1px solid rgba(255, 255, 255, 0.3)',
+                        boxShadow: videoCall.isCameraOff
+                          ? '0 0 16px rgba(239, 68, 68, 0.5), inset 0 1px 1px rgba(255,255,255,0.3)'
+                          : '0 6px 18px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.4)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        transition: 'all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                        '&:hover': {
+                          transform: 'scale(1.1) translateY(-2px)',
+                          boxShadow: videoCall.isCameraOff
+                            ? '0 0 22px rgba(239, 68, 68, 0.7)'
+                            : '0 8px 24px rgba(0,0,0,0.4)'
+                        },
+                        '&:active': {
+                          transform: 'scale(0.94)'
+                        }
+                      }}
+                    >
+                      {videoCall.isCameraOff ? (
+                        <VideocamIcon sx={{ fontSize: { xs: 24, sm: 26 }, opacity: 0.6 }} />
+                      ) : (
+                        <VideocamIcon sx={{ fontSize: { xs: 24, sm: 26 } }} />
+                      )}
+                    </IconButton>
+                  </Tooltip>
                 )}
 
                 {/* Switch Camera - Rotate front/back */}
@@ -8236,20 +11734,23 @@ const ChatPage = () => {
                         width: { xs: 48, sm: 54 },
                         height: { xs: 48, sm: 54 },
                         borderRadius: '50%',
-                        bgcolor: 'rgba(255, 255, 255, 0.2)',
+                        background: 'linear-gradient(145deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.08) 100%)',
+                        border: '1px solid rgba(255, 255, 255, 0.3)',
                         color: '#fff',
+                        boxShadow: '0 6px 18px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.4)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        transition: 'all 0.3s ease',
+                        transition: 'all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
                         '&:hover': {
-                          bgcolor: 'rgba(255, 255, 255, 0.3)',
-                          transform: 'scale(1.1)'
+                          transform: 'scale(1.1) translateY(-2px)',
+                          boxShadow: '0 8px 24px rgba(0,0,0,0.4)'
                         },
                         '&:active': {
-                          transform: 'scale(0.95)'
+                          transform: 'scale(0.94)'
                         }
-                      }}>
+                      }}
+                    >
                       <FlipIcon sx={{ fontSize: { xs: 24, sm: 26 } }} />
                     </IconButton>
                   </Tooltip>
@@ -8274,20 +11775,23 @@ const ChatPage = () => {
                         width: { xs: 48, sm: 54 },
                         height: { xs: 48, sm: 54 },
                         borderRadius: '50%',
-                        bgcolor: 'rgba(255, 255, 255, 0.2)',
+                        background: 'linear-gradient(145deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.08) 100%)',
+                        border: '1px solid rgba(255, 255, 255, 0.3)',
                         color: '#fff',
+                        boxShadow: '0 6px 18px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.4)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        transition: 'all 0.3s ease',
+                        transition: 'all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
                         '&:hover': {
-                          bgcolor: 'rgba(255, 255, 255, 0.3)',
-                          transform: 'scale(1.1)'
+                          transform: 'scale(1.1) translateY(-2px)',
+                          boxShadow: '0 8px 24px rgba(0,0,0,0.4)'
                         },
                         '&:active': {
-                          transform: 'scale(0.95)'
+                          transform: 'scale(0.94)'
                         }
-                      }}>
+                      }}
+                    >
                       <PictureInPictureIcon sx={{ fontSize: { xs: 24, sm: 26 } }} />
                     </IconButton>
                   </Tooltip>
@@ -8301,21 +11805,29 @@ const ChatPage = () => {
                       width: { xs: 48, sm: 54 },
                       height: { xs: 48, sm: 54 },
                       borderRadius: '50%',
-                      bgcolor: videoCall.isSpeakerOn ? 'rgba(76, 175, 80, 0.3)' : 'rgba(255, 255, 255, 0.2)',
+                      background: videoCall.isSpeakerOn
+                        ? 'linear-gradient(145deg, rgba(16, 185, 129, 0.4) 0%, rgba(5, 150, 105, 0.6) 100%)'
+                        : 'linear-gradient(145deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.08) 100%)',
                       color: '#fff',
-                      border: videoCall.isSpeakerOn ? '2px solid #4caf50' : 'none',
+                      border: videoCall.isSpeakerOn ? '1.5px solid #10b981' : '1px solid rgba(255, 255, 255, 0.3)',
+                      boxShadow: videoCall.isSpeakerOn
+                        ? '0 0 16px rgba(16, 185, 129, 0.5), inset 0 1px 1px rgba(255,255,255,0.3)'
+                        : '0 6px 18px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.4)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      transition: 'all 0.3s ease',
+                      transition: 'all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
                       '&:hover': {
-                        bgcolor: 'rgba(255, 255, 255, 0.3)',
-                        transform: 'scale(1.1)'
+                        transform: 'scale(1.1) translateY(-2px)',
+                        boxShadow: videoCall.isSpeakerOn
+                          ? '0 0 22px rgba(16, 185, 129, 0.7)'
+                          : '0 8px 24px rgba(0,0,0,0.4)'
                       },
                       '&:active': {
-                        transform: 'scale(0.95)'
+                        transform: 'scale(0.94)'
                       }
-                    }}>
+                    }}
+                  >
                     {videoCall.isSpeakerOn ? (
                       <VolumeUpIcon sx={{ fontSize: { xs: 24, sm: 26 } }} />
                     ) : (
@@ -8324,49 +11836,42 @@ const ChatPage = () => {
                   </IconButton>
                 </Tooltip>
 
-                {/* End Call - Red button */}
-                <Box sx={{ width: '1px', height: 30, bgcolor: 'rgba(255,255,255,0.2)' }} />
+                {/* Divider Line */}
+                <Box sx={{ width: '1px', height: 28, bgcolor: 'rgba(255,255,255,0.25)', mx: 0.5 }} />
 
-                <IconButton
-                  onClick={handleCallEnd}
-                  sx={{
-                    width: { xs: 48, sm: 54 },
-                    height: { xs: 48, sm: 54 },
-                    borderRadius: '50%',
-                    bgcolor: '#ef4444',
-                    color: '#fff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    transition: 'all 0.3s ease',
-                    boxShadow: '0 4px 16px rgba(239, 68, 68, 0.4)',
-                    '&:hover': {
-                      bgcolor: '#dc2626',
-                      transform: 'scale(1.1)',
-                      boxShadow: '0 6px 24px rgba(239, 68, 68, 0.6)'
-                    },
-                    '&:active': {
-                      transform: 'scale(0.95)'
-                    }
-                  }}>
-                  <PhoneIcon sx={{ fontSize: { xs: 24, sm: 26 }, transform: 'rotate(135deg)' }} />
-                </IconButton>
-              </Box>
+                {/* 3D End Call Button */}
+                <Tooltip title="End Call">
+                  <IconButton
+                    onClick={handleCallEnd}
+                    sx={{
+                      width: { xs: 52, sm: 58 },
+                      height: { xs: 52, sm: 58 },
+                      borderRadius: '50%',
+                      bgcolor: '#ef4444',
+                      backgroundImage: 'linear-gradient(145deg, #f87171 0%, #ef4444 50%, #b91c1c 100%)',
+                      color: '#fff',
+                      border: '2px solid rgba(255, 255, 255, 0.75)',
+                      boxShadow: '0 8px 25px rgba(239, 68, 68, 0.7), inset 0 2px 3px rgba(255, 255, 255, 0.7), inset 0 -2px 4px rgba(0, 0, 0, 0.35)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      transition: 'all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                      animation: 'declineGlowPulse 2.2s infinite ease-in-out',
+                      '&:hover': {
+                        transform: 'scale(1.12) translateY(-2px)',
+                        boxShadow: '0 12px 32px rgba(239, 68, 68, 0.9)'
+                      },
+                      '&:active': {
+                        transform: 'scale(0.93)'
+                      }
+                    }}
+                  >
+                    <PhoneIcon sx={{ fontSize: { xs: 26, sm: 28 }, transform: 'rotate(135deg)', color: '#fff' }} />
+                  </IconButton>
+                </Tooltip>
 
-              {/* Audio element for remote peer audio */}
-              {/* For video calls: muted (video element handles audio via speaker) */}
-              {/* For audio calls: unmuted (this is the primary audio path for earpiece/speaker routing) */}
-              <audio
-                ref={videoCall.remoteAudioRef}
-                autoPlay={true}
-                playsInline={true}
-                muted={videoCall.callType === 'video'}
-                controls={false}
-                crossOrigin="anonymous"
-                preload="auto"
-                style={{ display: 'none' }}
-              />
             </Box>
+          </Box>
           </Dialog>
         )}
       </div>
@@ -8399,6 +11904,19 @@ const ChatPage = () => {
         open={gameSelectorOpen}
         onClose={() => setGameSelectorOpen(false)}
         onSelectGame={handleSelectGame}
+      />
+
+      {/* 3D Real-time Game Arena */}
+      <GameArena3D
+        open={gameArenaOpen}
+        onClose={handleCloseGameArena}
+        gameData={activeGameData}
+        userId={user?._id}
+        username={user?.username}
+        userAvatar={user?.profilePic || user?.image}
+        opponentUser={selectedUser}
+        onSendGameMessage={handleGameMove}
+        isDarkTheme={isDarkTheme}
       />
 
 
@@ -9423,7 +12941,11 @@ const ChatPage = () => {
       {/* Share to Friends Dialog */}
       <ShareFriendsDialog
         open={shareDialogOpen}
-        onClose={() => setShareDialogOpen(false)}
+        onClose={() => {
+          setShareDialogOpen(false);
+          setForwardMessage(null);
+          setSelectedShareFriends([]);
+        }}
         dbFriends={dbFriends}
         selectedShareFriends={selectedShareFriends}
         setSelectedShareFriends={setSelectedShareFriends}
@@ -9431,7 +12953,7 @@ const ChatPage = () => {
         getProfileSrc={getProfileSrc}
       />
 
-      {/* Message Options Menu */}
+      {/* Message Options Menu – Full: Emoji Reactions + Copy, Reply, Forward, Edit, Delete */}
       <Menu
         anchorEl={messageMenuAnchor}
         open={Boolean(messageMenuAnchor)}
@@ -9444,59 +12966,59 @@ const ChatPage = () => {
             color: 'var(--text-color, #000)',
             mt: 0.5,
             borderRadius: 2,
-            boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
-            minWidth: 160,
+            boxShadow: '0 4px 20px rgba(0,0,0,0.14)',
+            minWidth: 200,
+            overflow: 'hidden',
             '& .MuiMenuItem-root': {
-              fontSize: '0.875rem',
-              py: 1,
+              fontSize: '0.9rem',
+              fontWeight: 500,
+              py: 1.2,
               px: 2.5,
               display: 'flex',
               alignItems: 'center',
               gap: 1.5,
               transition: 'all 0.15s ease',
+              userSelect: 'none',
               '&:hover': {
-                bgcolor: 'rgba(240, 98, 146, 0.06)'
+                bgcolor: 'rgba(240, 98, 146, 0.07)'
               }
             }
           }
         }}
       >
-        {/* WhatsApp Reaction Row */}
+        {/* Emoji Reactions Row */}
         <Box sx={{
           display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
+          justifyContent: 'space-around',
           px: 1.5,
-          py: 0.8,
-          borderBottom: '1px solid rgba(0, 0, 0, 0.08)',
-          bgcolor: 'rgba(0, 0, 0, 0.02)',
-          gap: 0.5
+          py: 1,
+          borderBottom: '1px solid rgba(0,0,0,0.08)'
         }}>
-          {['👍', '❤️', '😂', '😮', '😢', '🙏'].map((emoji) => {
-            const hasReacted = selectedMenuMessage?.reactions?.some(r => String(r.userId) === String(user?._id) && r.emoji === emoji);
-            return (
-              <IconButton
-                key={emoji}
-                size="small"
-                onClick={() => handleReactMessage(selectedMenuMessage, emoji)}
-                sx={{
-                  fontSize: '1.25rem',
-                  p: 0.5,
-                  transition: 'transform 0.15s ease',
-                  bgcolor: hasReacted ? 'rgba(0,0,0,0.08)' : 'transparent',
-                  border: hasReacted ? '1px solid rgba(0,0,0,0.1)' : 'none',
-                  '&:hover': {
-                    transform: 'scale(1.25)',
-                    bgcolor: 'rgba(0,0,0,0.06)'
-                  }
-                }}
-              >
-                {emoji}
-              </IconButton>
-            );
-          })}
+          {['❤️','😂','😮','😢','👍','🙏'].map((emoji) => (
+            <Box
+              key={emoji}
+              onClick={() => selectedMenuMessage && handleReactMessage(selectedMenuMessage, emoji)}
+              sx={{
+                fontSize: '1.5rem',
+                cursor: 'pointer',
+                borderRadius: '50%',
+                p: 0.5,
+                transition: 'transform 0.15s ease',
+                '&:hover': { transform: 'scale(1.3)' }
+              }}
+            >
+              {emoji}
+            </Box>
+          ))}
         </Box>
 
+        {/* Copy */}
+        <MenuItem onClick={handleCopyMessage}>
+          <Box component="span" sx={{ fontSize: '1.1rem', lineHeight: 1 }}>📋</Box>
+          Copy
+        </MenuItem>
+
+        {/* Reply */}
         <MenuItem onClick={() => {
           if (selectedMenuMessage) {
             const content = selectedMenuMessage.text || (selectedMenuMessage.image ? 'Photo' : 'Message');
@@ -9515,32 +13037,33 @@ const ChatPage = () => {
           }
           handleMessageMenuClose();
         }}>
+          <Box component="span" sx={{ fontSize: '1.1rem', lineHeight: 1 }}>↩️</Box>
           Reply
         </MenuItem>
 
-        {selectedMenuMessage && (String(selectedMenuMessage.senderId) === String(user?._id) || selectedMenuMessage.sender === 'You') && selectedMenuMessage.text && (() => {
-          const msgTime = new Date(selectedMenuMessage.createdAt || selectedMenuMessage.timestamp || 0).getTime();
-          const isWithin15Min = !isNaN(msgTime) && (Date.now() - msgTime <= 15 * 60 * 1000);
-          return isWithin15Min ? (
-            <MenuItem onClick={handleEditClick}>
-              Edit
-            </MenuItem>
-          ) : null;
-        })()}
+        {/* Forward */}
+        <MenuItem onClick={handleForwardMessage}>
+          <Box component="span" sx={{ fontSize: '1.1rem', lineHeight: 1 }}>↪️</Box>
+          Forward
+        </MenuItem>
 
-        <MenuItem onClick={handleDeleteForMe}>
+        {/* Edit */}
+        <MenuItem onClick={handleEditClick}>
+          <Box component="span" sx={{ fontSize: '1.1rem', lineHeight: 1 }}>✏️</Box>
+          Edit
+        </MenuItem>
+
+        {/* Delete for Me */}
+        <MenuItem onClick={handleDeleteForMe} sx={{ color: 'error.main' }}>
+          <Box component="span" sx={{ fontSize: '1.1rem', lineHeight: 1 }}>🗑️</Box>
           Delete for Me
         </MenuItem>
 
-        {selectedMenuMessage && (String(selectedMenuMessage.senderId) === String(user?._id) || selectedMenuMessage.sender === 'You') && (() => {
-          const msgTime = new Date(selectedMenuMessage.createdAt || selectedMenuMessage.timestamp || 0).getTime();
-          const isWithin15Min = !isNaN(msgTime) && (Date.now() - msgTime <= 15 * 60 * 1000);
-          return isWithin15Min ? (
-            <MenuItem onClick={handleDeleteForEveryone} sx={{ color: '#d32f2f' }}>
-              Delete for Everyone
-            </MenuItem>
-          ) : null;
-        })()}
+        {/* Delete for Everyone */}
+        <MenuItem onClick={handleDeleteForEveryone} sx={{ color: 'error.main' }}>
+          <Box component="span" sx={{ fontSize: '1.1rem', lineHeight: 1 }}>❌</Box>
+          Delete for Everyone
+        </MenuItem>
       </Menu>
 
       {/* Edit Message Dialog */}
@@ -9692,7 +13215,14 @@ const ChatPage = () => {
       {/* Celebration animation canvas overlay */}
       <CelebrationCanvas canvasRef={canvasRef} />
 
-      {/* User Guide Modal - shows only once for new users */}
+      {/* Feature Catalog Modal - shown only once for new users on first login */}
+      <FeatureCatalogModal
+        open={showCatalog}
+        onClose={() => setShowCatalog(false)}
+        isDarkTheme={isDarkTheme}
+      />
+
+      {/* User Guide Modal - accessible from Settings */}
       <UserGuideModal
         open={showUserGuide}
         onClose={() => setShowUserGuide(false)}

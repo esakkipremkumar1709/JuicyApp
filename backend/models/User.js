@@ -4,12 +4,24 @@ const userSchema = new mongoose.Schema({
   name: { type: String, required: true },
   username: { type: String, required: true, unique: true, lowercase: true },
   email: { type: String, required: true, unique: true, lowercase: true },
-  phone: { type: String, default: '', sparse: true, unique: true },
+  phone: {
+    type: String,
+    sparse: true,
+    index: {
+      unique: true,
+      partialFilterExpression: { phone: { $type: 'string', $gt: '' } }
+    }
+  },
   password: { type: String, required: true },
   gender: { type: String, default: '' },
   govidproof: { type: String },
   profileImage: { type: String, default: '' },
   profileVisible: { type: Boolean, default: true },
+  dob: { type: String, default: '' },
+  about: { type: String, default: '' },
+  city: { type: String, default: '' },
+  country: { type: String, default: '' },
+  countryCode: { type: String, default: '+91' },
   friendRequests: [{
     senderId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     senderUsername: String,
@@ -56,6 +68,42 @@ const userSchema = new mongoose.Schema({
     default: {}
   }
 }, { timestamps: true });
+
+// Helper method to add/update an FCM token in the user's fcmTokens array
+userSchema.methods.addFCMToken = function (token, device = 'unknown') {
+  if (!token) return Promise.resolve(this);
+  if (!this.fcmTokens) {
+    this.fcmTokens = [];
+  }
+
+  const existingIndex = this.fcmTokens.findIndex(t => t.token === token);
+  if (existingIndex > -1) {
+    this.fcmTokens[existingIndex].createdAt = new Date();
+    if (device && device !== 'unknown') {
+      this.fcmTokens[existingIndex].device = device;
+    }
+  } else {
+    this.fcmTokens.push({ token, device: device || 'unknown', createdAt: new Date() });
+  }
+
+  // Set latest token for backward compatibility
+  this.fcmToken = token;
+  return this.save();
+};
+
+// Helper method to remove an FCM token from the user's fcmTokens array
+userSchema.methods.removeFCMToken = function (token) {
+  if (!token) return Promise.resolve(this);
+  if (this.fcmTokens) {
+    this.fcmTokens = this.fcmTokens.filter(t => t.token !== token);
+  }
+  if (this.fcmToken === token) {
+    this.fcmToken = (this.fcmTokens && this.fcmTokens.length > 0)
+      ? this.fcmTokens[this.fcmTokens.length - 1].token
+      : null;
+  }
+  return this.save();
+};
 
 module.exports = mongoose.model('User', userSchema);
 {/*const mongoose = require('mongoose');

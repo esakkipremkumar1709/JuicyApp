@@ -11,6 +11,9 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import android.app.Activity;
+import android.app.PictureInPictureParams;
+import android.util.Rational;
 
 import java.util.List;
 import java.util.Set;
@@ -24,7 +27,9 @@ import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Base64;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -44,6 +49,21 @@ import androidx.core.content.FileProvider;
 @CapacitorPlugin(name = "AudioRoute")
 public class AudioRoutePlugin extends Plugin {
 
+    // Native proximity screen-off lock for audio calls
+    private PowerManager.WakeLock proximityWakeLock = null;
+    private android.media.AudioFocusRequest currentFocusRequest = null;
+
+    private synchronized void internalReleaseProximityLock() {
+        try {
+            if (proximityWakeLock != null && proximityWakeLock.isHeld()) {
+                proximityWakeLock.release();
+                Log.d("CALL_AUDIO", "📱 Proximity WakeLock released cleanly");
+            }
+        } catch (Exception e) {
+            Log.e("AudioRoute", "Error releasing proximity lock: " + e.getMessage());
+        }
+    }
+
     // Helper to apply speaker/earpiece routing configuration securely
     private void applyRoutingState(AudioManager audioManager, boolean playOnSpeaker) {
         try {
@@ -56,13 +76,23 @@ public class AudioRoutePlugin extends Plugin {
             // 3. Force mode to MODE_IN_COMMUNICATION for voice/video WebRTC routing
             audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
 
-            // 4. Set speakerphone state
-            audioManager.setSpeakerphoneOn(playOnSpeaker);
+            // 4. Ensure voice call volume is adequate for audible earpiece/speaker playback
+            try {
+                int maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL);
+                int currentVol = audioManager.getStreamVolume(AudioManager.STREAM_VOICE_CALL);
+                if (currentVol < (int) (maxVol * 0.75)) {
+                    audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, (int) (maxVol * 0.85), 0);
+                    Log.d("CALL_AUDIO", "[ANDROID-AUDIO] Elevated STREAM_VOICE_CALL volume to 85% (" + (int)(maxVol * 0.85) + "/" + maxVol + ")");
+                }
+            } catch (Exception ignored) {}
 
             // 5. Apply modern Android 12+ communication device routing
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 if (playOnSpeaker) {
-                    // Explicitly route to built-in loudspeaker for Android 12+
+                    // User explicitly wants speaker — route to built-in loudspeaker
+                    // (even if headset is connected, user tapped speaker button)
+                    stopBluetoothScoSafely(audioManager);
+                    audioManager.setSpeakerphoneOn(true);
                     List<AudioDeviceInfo> commDevices = audioManager.getAvailableCommunicationDevices();
                     AudioDeviceInfo speakerDevice = null;
                     for (AudioDeviceInfo device : commDevices) {
@@ -73,70 +103,116 @@ public class AudioRoutePlugin extends Plugin {
                     }
                     if (speakerDevice != null) {
                         boolean success = audioManager.setCommunicationDevice(speakerDevice);
-                        Log.d("CALL_AUDIO", "Routed call audio to built-in speaker via setCommunicationDevice: " + success);
+                        Log.d("CALL_AUDIO", "[AUDIO-ROUTE] Routed call audio to built-in speaker: " + success);
                     } else {
                         audioManager.clearCommunicationDevice();
                     }
                 } else {
-                    // Route to earpiece if no external headsets (Wired/Bluetooth) are connected
-                    boolean isHeadsetConnected = false;
-                    AudioDeviceInfo[] devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
-                    for (AudioDeviceInfo device : devices) {
+                    // Earpiece/Headset mode — detect connected external devices first
+                    audioManager.setSpeakerphoneOn(false);
+
+                    // Check available communication devices for BT SCO or Wired headset
+                    List<AudioDeviceInfo> commDevices = audioManager.getAvailableCommunicationDevices();
+                    AudioDeviceInfo bluetoothScoDevice = null;
+                    AudioDeviceInfo wiredHeadsetDevice = null;
+                    AudioDeviceInfo earpieceDevice = null;
+
+                    for (AudioDeviceInfo device : commDevices) {
                         int type = device.getType();
-                        if (type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-                            type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
-                            type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                            type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                            type == AudioDeviceInfo.TYPE_USB_HEADSET) {
-                            isHeadsetConnected = true;
-                            break;
+                        if (type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO && bluetoothScoDevice == null) {
+                            bluetoothScoDevice = device;
+                        } else if ((type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                                    type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                                    type == AudioDeviceInfo.TYPE_USB_HEADSET) && wiredHeadsetDevice == null) {
+                            wiredHeadsetDevice = device;
+                        } else if (type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE && earpieceDevice == null) {
+                            earpieceDevice = device;
                         }
                     }
 
-                    if (!isHeadsetConnected) {
-                        List<AudioDeviceInfo> commDevices = audioManager.getAvailableCommunicationDevices();
-                        AudioDeviceInfo earpiece = null;
-                        for (AudioDeviceInfo device : commDevices) {
-                            if (device.getType() == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE) {
-                                earpiece = device;
-                                break;
-                            }
-                        }
-                        if (earpiece != null) {
-                            boolean success = audioManager.setCommunicationDevice(earpiece);
-                            Log.d("CALL_AUDIO", "Routed call audio to earpiece via setCommunicationDevice: " + success);
-                        }
+                    if (bluetoothScoDevice != null) {
+                        // ✅ Bluetooth headset connected — start SCO and route to it
+                        audioManager.startBluetoothSco();
+                        audioManager.setBluetoothScoOn(true);
+                        boolean success = audioManager.setCommunicationDevice(bluetoothScoDevice);
+                        Log.d("CALL_AUDIO", "[AUDIO-ROUTE] Routed to Bluetooth SCO headset: " + success
+                            + " (" + bluetoothScoDevice.getProductName() + ")");
+                    } else if (wiredHeadsetDevice != null) {
+                        // ✅ Wired headphone/headset connected — route to it
+                        stopBluetoothScoSafely(audioManager);
+                        boolean success = audioManager.setCommunicationDevice(wiredHeadsetDevice);
+                        Log.d("CALL_AUDIO", "[AUDIO-ROUTE] Routed to wired headset: " + success
+                            + " (" + wiredHeadsetDevice.getProductName() + ")");
+                    } else if (earpieceDevice != null) {
+                        // ✅ No external device — fall back to built-in earpiece
+                        stopBluetoothScoSafely(audioManager);
+                        boolean success = audioManager.setCommunicationDevice(earpieceDevice);
+                        Log.d("CALL_AUDIO", "[AUDIO-ROUTE] Routed to built-in earpiece: " + success);
                     } else {
+                        // ✅ Last resort — clear and let Android decide
+                        stopBluetoothScoSafely(audioManager);
                         audioManager.clearCommunicationDevice();
+                        Log.d("CALL_AUDIO", "[AUDIO-ROUTE] No suitable device found, cleared communication device");
+                    }
+                }
+            } else {
+                // Android < 12: Legacy routing path
+                if (playOnSpeaker) {
+                    stopBluetoothScoSafely(audioManager);
+                    audioManager.setSpeakerphoneOn(true);
+                } else {
+                    // Check for Bluetooth SCO availability (legacy)
+                    if (audioManager.isBluetoothScoAvailableOffCall() || audioManager.isBluetoothA2dpOn()) {
+                        audioManager.setSpeakerphoneOn(false);
+                        audioManager.startBluetoothSco();
+                        audioManager.setBluetoothScoOn(true);
+                        Log.d("CALL_AUDIO", "[AUDIO-ROUTE-LEGACY] Bluetooth SCO started for headset");
+                    } else if (audioManager.isWiredHeadsetOn()) {
+                        audioManager.setSpeakerphoneOn(false);
+                        stopBluetoothScoSafely(audioManager);
+                        Log.d("CALL_AUDIO", "[AUDIO-ROUTE-LEGACY] Routed to wired headset");
+                    } else {
+                        audioManager.setSpeakerphoneOn(false);
+                        stopBluetoothScoSafely(audioManager);
+                        Log.d("CALL_AUDIO", "[AUDIO-ROUTE-LEGACY] Routed to earpiece");
                     }
                 }
             }
 
-            Log.d("CALL_AUDIO", "Mode=" + audioManager.getMode());
-            Log.d("CALL_AUDIO", "Speaker=" + audioManager.isSpeakerphoneOn());
+            Log.d("CALL_AUDIO", "[ANDROID-AUDIO] Mode=" + audioManager.getMode() + ", Speaker=" + audioManager.isSpeakerphoneOn());
         } catch (Exception e) {
             Log.e("AudioRoute", "Error applying routing state in plugin", e);
         }
+    }
+
+    // Safely stop Bluetooth SCO without throwing if not started
+    private void stopBluetoothScoSafely(AudioManager audioManager) {
+        try {
+            audioManager.setBluetoothScoOn(false);
+            audioManager.stopBluetoothSco();
+        } catch (Exception ignored) {}
     }
 
     // Helper to request communication audio focus
     private void requestAudioFocus(AudioManager audioManager) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                android.media.AudioFocusRequest focusRequest = new android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
-                        .setAudioAttributes(new android.media.AudioAttributes.Builder()
-                                .setUsage(android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
-                                .build())
-                        .setAcceptsDelayedFocusGain(false)
-                        .setOnAudioFocusChangeListener(focusChange -> {
-                            Log.d("AudioRoute", "AudioFocus change: " + focusChange);
-                        })
-                        .build();
-                audioManager.requestAudioFocus(focusRequest);
+                if (currentFocusRequest == null) {
+                    currentFocusRequest = new android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+                            .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                                    .setUsage(android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                                    .build())
+                            .setAcceptsDelayedFocusGain(false)
+                            .setOnAudioFocusChangeListener(focusChange -> {
+                                Log.d("AudioRoute", "[ANDROID-AUDIO] AudioFocus change: " + focusChange);
+                            })
+                            .build();
+                }
+                audioManager.requestAudioFocus(currentFocusRequest);
             } else {
                 audioManager.requestAudioFocus(
-                        focusChange -> Log.d("AudioRoute", "AudioFocus change: " + focusChange),
+                        focusChange -> Log.d("AudioRoute", "[ANDROID-AUDIO] AudioFocus change: " + focusChange),
                         AudioManager.STREAM_VOICE_CALL,
                         AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE
                 );
@@ -194,12 +270,40 @@ public class AudioRoutePlugin extends Plugin {
         AudioManager audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         if (audioManager != null) {
             try {
+                // Stop Bluetooth SCO cleanly before resetting mode
+                stopBluetoothScoSafely(audioManager);
                 audioManager.setSpeakerphoneOn(false);
                 audioManager.setMode(AudioManager.MODE_NORMAL);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     audioManager.clearCommunicationDevice();
                 }
-                Log.d("CALL_AUDIO", "Reset audio mode to MODE_NORMAL");
+
+                // Abandon VoIP communication audio focus cleanly
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    if (currentFocusRequest != null) {
+                        audioManager.abandonAudioFocusRequest(currentFocusRequest);
+                        currentFocusRequest = null;
+                        Log.d("CALL_AUDIO", "[CLEANUP] Abandoned audio focus request");
+                    }
+                } else {
+                    audioManager.abandonAudioFocus(null);
+                    Log.d("CALL_AUDIO", "[CLEANUP] Abandoned legacy audio focus");
+                }
+
+                Log.d("CALL_AUDIO", "[CLEANUP] Reset audio mode to MODE_NORMAL");
+
+                // Ensure proximity screen-off lock is released when call audio resets
+                internalReleaseProximityLock();
+                MainActivity.setCallLockScreenMode(false);
+
+                // ✅ [FixGhostRinging] Stop any looping caller/receiver ringtone and clear notifications
+                caller.stop(context);
+                caller.restoreAudioState(context);
+                NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null) {
+                    nm.cancelAll();
+                }
+
                 JSObject ret = new JSObject();
                 ret.put("success", true);
                 call.resolve(ret);
@@ -208,6 +312,56 @@ public class AudioRoutePlugin extends Plugin {
             }
         } else {
             call.reject("AudioManager not available");
+        }
+    }
+
+    @PluginMethod
+    public void acquireProximityLock(PluginCall call) {
+        try {
+            synchronized (this) {
+                if (proximityWakeLock == null) {
+                    PowerManager powerManager = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+                    if (powerManager != null) {
+                        boolean isSupported = false;
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                            isSupported = powerManager.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK);
+                        }
+                        if (isSupported) {
+                            proximityWakeLock = powerManager.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "Juicy::ProximityLock");
+                            proximityWakeLock.setReferenceCounted(false);
+                            Log.d("CALL_AUDIO", "📱 PROXIMITY_SCREEN_OFF_WAKE_LOCK created successfully");
+                        } else {
+                            Log.w("CALL_AUDIO", "PROXIMITY_SCREEN_OFF_WAKE_LOCK is not supported on this device hardware");
+                        }
+                    }
+                }
+
+                if (proximityWakeLock != null && !proximityWakeLock.isHeld()) {
+                    proximityWakeLock.acquire();
+                    Log.d("CALL_AUDIO", "📱 Proximity WakeLock acquired - screen turns OFF near ear");
+                }
+            }
+
+            JSObject ret = new JSObject();
+            ret.put("success", true);
+            ret.put("active", proximityWakeLock != null && proximityWakeLock.isHeld());
+            call.resolve(ret);
+        } catch (Exception e) {
+            Log.e("AudioRoute", "Error acquiring proximity lock", e);
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void releaseProximityLock(PluginCall call) {
+        try {
+            internalReleaseProximityLock();
+            JSObject ret = new JSObject();
+            ret.put("success", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            Log.e("AudioRoute", "Error releasing proximity lock", e);
+            call.reject(e.getMessage());
         }
     }
 
@@ -248,6 +402,8 @@ public class AudioRoutePlugin extends Plugin {
     public void dismissNotification(PluginCall call) {
         String idStr = call.getString("id");
         Context context = getContext();
+        // ✅ [FixGhostRinging] Always stop any playing ringtone when dismissing call notification
+        caller.stop(context);
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager != null) {
             try {
@@ -259,6 +415,8 @@ public class AudioRoutePlugin extends Plugin {
                     manager.cancelAll();
                     Log.d("AudioRoute", "Cancelled all notifications");
                 }
+                // Also cancel all notifications on call end to guarantee no ghost FLAG_INSISTENT ringtone loops
+                manager.cancelAll();
                 JSObject ret = new JSObject();
                 ret.put("success", true);
                 call.resolve(ret);
@@ -268,6 +426,15 @@ public class AudioRoutePlugin extends Plugin {
         } else {
             call.reject("NotificationManager not available");
         }
+    }
+
+    @PluginMethod
+    public void setCallLockScreenMode(PluginCall call) {
+        boolean active = Boolean.TRUE.equals(call.getBoolean("active", false));
+        MainActivity.setCallLockScreenMode(active);
+        JSObject ret = new JSObject();
+        ret.put("success", true);
+        call.resolve(ret);
     }
 
     @PluginMethod
@@ -596,11 +763,134 @@ public class AudioRoutePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void startForegroundService(PluginCall call) {
+        try {
+            String title = call.getString("title");
+            String content = call.getString("content");
+            String type = call.getString("type", "call"); // "call" or "background"
+
+            Context context = getContext();
+
+            // ✅ [SilenceGhostRingtone] When an active call starts, stop any lingering caller ringtone
+            caller.stop(context);
+
+            // ✅ [SilenceGhostRingtone] Cancel all incoming call notifications (which may have FLAG_INSISTENT looping sound)
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                nm.cancelAll();
+            }
+
+            Intent intent = new Intent(context, CallForegroundService.class);
+            intent.putExtra("type", type);
+            if (title != null) intent.putExtra("title", title);
+            if (content != null) intent.putExtra("content", content);
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent);
+            } else {
+                context.startService(intent);
+            }
+
+            JSObject ret = new JSObject();
+            ret.put("success", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void enableBackgroundMode(PluginCall call) {
+        // No-op: FCM handles background push notifications without needing persistent status bar notification
+        JSObject ret = new JSObject();
+        ret.put("success", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void disableBackgroundMode(PluginCall call) {
+        stopForegroundService(call);
+    }
+
+    @PluginMethod
+    public void requestIgnoreBatteryOptimizations(PluginCall call) {
+        try {
+            Context context = getContext();
+            String packageName = context.getPackageName();
+            Intent intent = new Intent();
+            PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            
+            if (pm != null && pm.isIgnoringBatteryOptimizations(packageName)) {
+                JSObject ret = new JSObject();
+                ret.put("isIgnoring", true);
+                call.resolve(ret);
+                return;
+            }
+
+            intent.setAction(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            intent.setData(Uri.parse("package:" + packageName));
+            context.startActivity(intent);
+            
+            JSObject ret = new JSObject();
+            ret.put("success", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void isIgnoringBatteryOptimizations(PluginCall call) {
+        try {
+            Context context = getContext();
+            PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            boolean isIgnoring = false;
+            if (pm != null) {
+                isIgnoring = pm.isIgnoringBatteryOptimizations(context.getPackageName());
+            }
+            JSObject ret = new JSObject();
+            ret.put("isIgnoring", isIgnoring);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void stopForegroundService(PluginCall call) {
+        try {
+            Context context = getContext();
+
+            // ✅ [FixGhostRinging] Stop any looping caller/receiver ringtone immediately.
+            // FLAG_INSISTENT on the incoming call notification makes the OS loop reciver.mp3
+            // even after the notification is dismissed. cancelAll() is the only reliable way
+            // to silence it without affecting other unrelated notifications.
+            caller.stop(context);
+            receiver.stop(context);
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                nm.cancelAll();
+            }
+
+            Intent intent = new Intent(context, CallForegroundService.class);
+            context.stopService(intent);
+
+            JSObject ret = new JSObject();
+            ret.put("success", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
     public void saveSession(PluginCall call) {
         String userId = call.getString("userId");
         String token = call.getString("token");
         String username = call.getString("username", "");
         String profileImage = call.getString("profileImage", "");
+        // ✅ Optional: persist backend URL so native receivers (CallActionReceiver) can find the server
+        String backendUrl = call.getString("backendUrl", "");
 
         if (userId == null || token == null) {
             call.reject("userId and token are required");
@@ -615,6 +905,9 @@ public class AudioRoutePlugin extends Plugin {
             editor.putString("token", token);
             editor.putString("username", username);
             editor.putString("profileImage", profileImage);
+            if (backendUrl != null && !backendUrl.isEmpty()) {
+                editor.putString("backendUrl", backendUrl);
+            }
             editor.apply();
 
             JSObject ret = new JSObject();
@@ -623,6 +916,31 @@ public class AudioRoutePlugin extends Plugin {
             Log.d("AudioRoute", "Native session saved for userId: " + userId);
         } catch (Exception e) {
             Log.e("AudioRoute", "Error saving session", e);
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void setCustomRingtone(PluginCall call) {
+        try {
+            Context context = getContext();
+            String path = call.getString("path", null);
+            SharedPreferences sharedPref = context.getSharedPreferences("JuicyAppPrefs", Context.MODE_PRIVATE);
+            SharedPreferences.Editor editor = sharedPref.edit();
+            if (path != null && !path.trim().isEmpty()) {
+                editor.putString("customRingtonePath", path.trim());
+                Log.d("AudioRoute", "Native custom ringtone path set: " + path.trim());
+            } else {
+                editor.remove("customRingtonePath");
+                Log.d("AudioRoute", "Native custom ringtone path cleared");
+            }
+            editor.apply();
+
+            JSObject ret = new JSObject();
+            ret.put("success", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            Log.e("AudioRoute", "Error setting custom ringtone", e);
             call.reject(e.getMessage());
         }
     }
@@ -653,6 +971,11 @@ public class AudioRoutePlugin extends Plugin {
     public void clearSession(PluginCall call) {
         try {
             Context context = getContext();
+            
+            // Stop the background service on logout
+            Intent serviceIntent = new Intent(context, CallForegroundService.class);
+            context.stopService(serviceIntent);
+
             SharedPreferences sharedPref = context.getSharedPreferences("JuicyAppPrefs", Context.MODE_PRIVATE);
             SharedPreferences.Editor editor = sharedPref.edit();
             editor.remove("userId");
@@ -664,9 +987,52 @@ public class AudioRoutePlugin extends Plugin {
             JSObject ret = new JSObject();
             ret.put("success", true);
             call.resolve(ret);
-            Log.d("AudioRoute", "Native session cleared");
+            Log.d("AudioRoute", "Native session cleared and service stopped");
         } catch (Exception e) {
             Log.e("AudioRoute", "Error clearing session", e);
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void enterPipMode(PluginCall call) {
+        try {
+            // ✅ [SilenceGhostRingtone] Stop any lingering ringtone before entering PiP
+            caller.stop(getContext());
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Activity activity = getActivity();
+                if (activity != null) {
+                    PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder()
+                        .setAspectRatio(new Rational(9, 16));
+                    boolean success = activity.enterPictureInPictureMode(builder.build());
+                    JSObject ret = new JSObject();
+                    ret.put("success", success);
+                    call.resolve(ret);
+                    return;
+                }
+            }
+            JSObject ret = new JSObject();
+            ret.put("success", false);
+            call.resolve(ret);
+        } catch (Exception e) {
+            Log.e("AudioRoute", "Error entering PiP: " + e.getMessage());
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void moveToBackground(PluginCall call) {
+        try {
+            Activity activity = getActivity();
+            if (activity != null) {
+                activity.moveTaskToBack(true);
+            }
+            JSObject ret = new JSObject();
+            ret.put("success", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            Log.e("AudioRoute", "Error moving to background: " + e.getMessage());
             call.reject(e.getMessage());
         }
     }

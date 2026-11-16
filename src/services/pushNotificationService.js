@@ -22,12 +22,12 @@ const NOTIFICATION_CONFIG = {
       lights: true,
     },
     calls: {
-      id: 'call_notifications',
+      id: 'call_notifications_v7',
       name: 'Call Notifications',
       icon: 'ic_notification',
       color: '#FF6B35',
       importance: 5,
-      sound: 'receiver.mp3',
+      sound: 'reciver',
       vibration: true,
       lights: true,
     },
@@ -223,11 +223,17 @@ export const setupNotificationListeners = (handleNotification, handleNotificatio
 
 // Handle notification tap
 const handleNotificationTap = (data) => {
-  // This will be handled through the app state
-  // Store the notification data in session/context
-  sessionStorage.setItem('pendingNotification', JSON.stringify(data));
+  // Store in localStorage (NOT sessionStorage — sessionStorage is wiped when Android kills the app).
+  // ChatPage's useEffect reads this on mount and navigates to the correct conversation.
+  localStorage.setItem('pendingNotification', JSON.stringify(data));
 
-  // You can also use Capacitor's App API to detect app launch
+  // Also fire a custom event in case the app is already running (warm-boot)
+  try {
+    window.dispatchEvent(new CustomEvent('openChatNotification', { detail: data }));
+  } catch (e) {
+    // ignore — older WebViews may not support CustomEvent constructor
+  }
+
   console.log('Navigating to chat:', data.senderId);
 };
 
@@ -243,6 +249,20 @@ export const createNotificationChannels = async () => {
     if (!window.Capacitor.isPluginAvailable('PushNotifications')) {
       console.log('ℹ️ PushNotifications plugin not available');
       return;
+    }
+
+    // Clean up older call channels so Android picks up the new custom receiver ringtone
+    try {
+      if (typeof PushNotifications.deleteChannel === 'function') {
+        await PushNotifications.deleteChannel({ id: 'call_notifications' });
+        await PushNotifications.deleteChannel({ id: 'call_notifications_v2' });
+        await PushNotifications.deleteChannel({ id: 'call_notifications_v3' });
+        await PushNotifications.deleteChannel({ id: 'call_notifications_v4' });
+        await PushNotifications.deleteChannel({ id: 'call_notifications_v5' });
+        await PushNotifications.deleteChannel({ id: 'call_notifications_v6' });
+      }
+    } catch (cleanErr) {
+      console.debug('Info: Legacy channel cleanup:', cleanErr.message);
     }
 
     // Create each notification channel with icon and color configuration

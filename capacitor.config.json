@@ -26,7 +26,7 @@
       "overlaysWebView": false
     },
     "Keyboard": {
-      "resize": "native",
+      "resize": "body",
       "style": "dark",
       "resizeOnFullScreen": true
     },
@@ -42,6 +42,14 @@
     },
     "CapacitorCookies": {
       "enabled": true
+    },
+    "GoogleAuth": {
+      "scopes": ["profile", "email"],
+      "serverClientId": "821005945428-7qbipus2rfd5r10d0uoblo6pi23sd9l5.apps.googleusercontent.com",
+      "androidClientId": "821005945428-7qbipus2rfd5r10d0uoblo6pi23sd9l5.apps.googleusercontent.com",
+      "clientId": "821005945428-7qbipus2rfd5r10d0uoblo6pi23sd9l5.apps.googleusercontent.com",
+      "forceCodeForRefreshToken": false,
+      "grantOfflineAccess": false
     }
   }
 }

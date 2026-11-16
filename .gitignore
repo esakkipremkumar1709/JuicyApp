@@ -27,6 +27,9 @@ yarn-error.log*
 backend/.env
 backend/serviceAccountKey.json
 android/app/google-services.json
+android/app/client_secret.json
+message.txt
+.artifacts
 .DS_Store
 
 # Large archives

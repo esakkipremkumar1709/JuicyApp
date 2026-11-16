@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 public class CallActionReceiver extends BroadcastReceiver {
 
     private static final String TAG = "JuicyCallReceiver";
+    // ✅ Use correct production URL that matches server.js
     private static final String DEFAULT_BACKEND_URL = "https://juicyapp.in";
 
     @Override
@@ -32,12 +33,27 @@ public class CallActionReceiver extends BroadcastReceiver {
             final String callerId = intent.getStringExtra("callerId");
             final String receiverId = intent.getStringExtra("receiverId");
             final int notificationId = intent.getIntExtra("notificationId", -1);
-            final String serverUrl = intent.getStringExtra("serverUrl") != null ? 
-                    intent.getStringExtra("serverUrl") : DEFAULT_BACKEND_URL;
+
+            // ✅ Read backend URL from SharedPreferences first (saved by AudioRoutePlugin.saveSession)
+            // Falls back to hardcoded production URL if not set
+            android.content.SharedPreferences prefs = context.getSharedPreferences("JuicyAppPrefs", Context.MODE_PRIVATE);
+            String savedUrl = prefs.getString("backendUrl", null);
+
+            // 🔄 Migration: Upgrade legacy Render URL
+            if (savedUrl != null && savedUrl.contains("onrender.com")) {
+                savedUrl = DEFAULT_BACKEND_URL;
+                prefs.edit().putString("backendUrl", DEFAULT_BACKEND_URL).apply();
+                Log.d(TAG, "Migrated backendUrl from Render to: " + DEFAULT_BACKEND_URL);
+            }
+
+            final String serverUrl = (savedUrl != null && !savedUrl.isEmpty()) ? savedUrl
+                    : (intent.getStringExtra("serverUrl") != null ? intent.getStringExtra("serverUrl") : DEFAULT_BACKEND_URL);
 
             Log.d(TAG, "Rejecting call. Caller: " + callerId + ", Receiver: " + receiverId);
 
-            // 1. Cancel the active notification immediately
+            // 1. Cancel the active notification immediately and stop ringtone
+            caller.stop(context);
+            receiver.stop(context);
             if (notificationId != -1) {
                 NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
                 if (manager != null) {
@@ -48,6 +64,7 @@ public class CallActionReceiver extends BroadcastReceiver {
 
             // 2. Fire background request to backend to notify the caller (running in a background thread)
             if (callerId != null && receiverId != null) {
+                Log.d(TAG, "Starting rejection thread for URL: " + serverUrl);
                 new Thread(new Runnable() {
                     @Override
                     public void run() {

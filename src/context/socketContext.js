@@ -138,7 +138,8 @@ export const SocketProvider = ({ children }) => {
         import('@capacitor/app').then(({ App: CapacitorApp }) => {
           if (CapacitorApp && typeof CapacitorApp.addListener === 'function') {
             pauseListener = CapacitorApp.addListener('pause', () => {
-              console.log('📱 [SocketProvider] App paused - maintaining socket connection');
+              console.log('📱 [SocketProvider] App paused');
+
               // Tell backend we are in background so it sends FCM for incoming messages
               if (newSocket && newSocket.connected) {
                 newSocket.emit('app_state', { state: 'background' });
@@ -148,6 +149,7 @@ export const SocketProvider = ({ children }) => {
 
             resumeListener = CapacitorApp.addListener('resume', () => {
               console.log('📱 [SocketProvider] App resumed - checking socket connection');
+
               if (newSocket && !newSocket.connected) {
                 console.log('[SOCKET] Reconnecting after app resume...');
                 newSocket.connect();

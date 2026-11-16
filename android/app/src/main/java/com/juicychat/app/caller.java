@@ -56,12 +56,15 @@ public class caller {
     }
 
     /**
-     * Stop caller.mp3 ringtone and restore original audio settings.
+     * Stop caller.mp3 ringtone without tearing down active call audio state.
+     * MODE_IN_COMMUNICATION and VoIP audio focus are kept intact for the WebRTC call.
+     * AudioRoutePlugin.resetAudioMode() will cleanly restore MODE_NORMAL when the call ends.
      */
     public static synchronized void stop(Context context) {
         try {
             stopRingtoneNatively();
-            restoreAudioState(context != null ? context.getApplicationContext() : null);
+            isRingtoneRoutingActive = false;
+            Log.d(TAG, "[CALL-AUDIO] Caller ringtone stopped; preserved MODE_IN_COMMUNICATION for call");
         } catch (Exception e) {
             Log.e(TAG, "Error stopping caller ringtone", e);
         }
@@ -187,8 +190,8 @@ public class caller {
             AssetFileDescriptor afd = context.getResources().openRawResourceFd(R.raw.caller);
             if (afd != null) {
                 ringtonePlayer.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
-                afd.close();
                 ringtonePlayer.prepare();
+                try { afd.close(); } catch (Exception ignored) {}
                 ringtonePlayer.setLooping(true);
                 ringtonePlayer.setVolume(1.0f, 1.0f);
                 ringtonePlayer.start();

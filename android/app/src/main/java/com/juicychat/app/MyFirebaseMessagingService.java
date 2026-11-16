@@ -9,8 +9,10 @@ import android.content.SharedPreferences;
 import android.os.Build;
 import android.util.Log;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
 import android.media.RingtoneManager;
 import android.net.Uri;
+import android.content.ContentResolver;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.Person;
@@ -32,6 +34,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import android.app.ActivityManager;
+import java.util.List;
 
 /**
  * Handles FCM data-only messages in ALL app states:
@@ -48,19 +52,42 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
 
     private static final String TAG = "JuicyFCM";
 
-    // Production backend URL — used for background token refresh HTTP call
+    // Production backend URL — must match the URL in server.js
     private static final String BACKEND_URL = "https://juicyapp.in";
 
     // Notification channels (must match what pushNotificationService.js creates)
-    private static final String CHANNEL_MESSAGES = "chat_messages";
-    private static final String CHANNEL_CALLS    = "call_notifications";
-    private static final String CHANNEL_FRIENDS  = "friend_requests";
+    private static final String CHANNEL_MESSAGES     = "chat_messages";
+    private static final String CHANNEL_CALLS        = "call_notifications_v7";
+    private static final String CHANNEL_CALLS_SILENT = "call_notifications_silent_v1";
+    private static final String CHANNEL_FRIENDS      = "friend_requests";
+
+    /**
+     * Returns true when this app process is in the foreground (user is actively using the app).
+     * Used to suppress native notifications that the JS layer will handle via pushNotificationReceived.
+     */
+    private boolean isAppInForeground() {
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            List<ActivityManager.RunningAppProcessInfo> processes = am.getRunningAppProcesses();
+            if (processes == null) return false;
+            String packageName = getPackageName();
+            for (ActivityManager.RunningAppProcessInfo proc : processes) {
+                if (proc.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+                        && proc.processName.equals(packageName)) {
+                    return true;
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "[FCM] isAppInForeground check failed: " + e.getMessage());
+        }
+        return false;
+    }
 
     @Override
     public void onMessageReceived(RemoteMessage remoteMessage) {
         // NOTE: Do NOT call super.onMessageReceived() — the parent is now FirebaseMessagingService
         // whose default implementation does nothing useful for data-only messages.
-        Log.d(TAG, "[FCM] Background message received from: " + remoteMessage.getFrom());
+        Log.d(TAG, "[FCM] Message received from: " + remoteMessage.getFrom());
 
         // Ensure notification channels exist (safe to call multiple times)
         createChannelsIfNeeded();
@@ -74,6 +101,7 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         String channelId    = CHANNEL_MESSAGES;
         String callerImage  = null;
         String signal       = null;
+        String callType     = null;
 
         // Read from data payload (backend sends DATA-ONLY messages — no notification key)
         Map<String, String> data = remoteMessage.getData();
@@ -81,30 +109,46 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
             if (data.containsKey("title"))          title          = data.get("title");
             if (data.containsKey("body"))           body           = data.get("body");
             if (data.containsKey("message"))        body           = data.get("message");
+            if (data.containsKey("content"))        body           = data.get("content");
+            if (data.containsKey("text"))           body           = data.get("text");
+            
             senderId       = data.get("senderId");
             receiverId     = data.get("receiverId");
             conversationId = data.get("conversationId");
+            
             if (data.containsKey("type"))           type           = data.get("type");
+            if (data.containsKey("callType"))       callType       = data.get("callType");
             if (data.containsKey("channelId"))      channelId      = data.get("channelId");
             callerImage    = data.get("callerImage");
+            if (callerImage == null || callerImage.isEmpty()) {
+                if (data.containsKey("senderImage")) callerImage = data.get("senderImage");
+                else if (data.containsKey("profilePic")) callerImage = data.get("profilePic");
+                else if (data.containsKey("avatar"))     callerImage = data.get("avatar");
+                else if (data.containsKey("image"))      callerImage = data.get("image");
+            }
             signal         = data.get("signal");
         }
 
-        // Suppress notifications for gesture-locked contacts
-        if (isContactLocked(senderId)) {
-            Log.d(TAG, "[FCM] Message from locked contact " + senderId + ". Suppressing notification.");
+        // Suppress notifications for gesture-locked or muted contacts
+        if (isContactLocked(senderId) || isContactMuted(senderId)) {
+            Log.d(TAG, "[FCM] Message from locked/muted contact " + senderId + ". Suppressing notification.");
             return;
         }
 
         // Handle call cancellation — dismiss any existing call notification
+        // This must run regardless of foreground state so background/lock-screen notifications are cleared.
         if ("cancel_call".equals(type) || "call_cancelled".equals(type)) {
-            if (senderId != null) {
-                int notificationId = Math.abs(senderId.hashCode());
-                NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-                if (manager != null) {
+            caller.stop(this);
+            receiver.stop(this);
+            NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (manager != null) {
+                if (senderId != null) {
+                    int notificationId = Math.abs(senderId.hashCode());
                     manager.cancel(notificationId);
                     Log.d(TAG, "[FCM] Cancelled call notification: " + notificationId);
                 }
+                // Cancel all notifications to ensure no ghost FLAG_INSISTENT ringtone continues looping
+                manager.cancelAll();
             }
             return;
         }
@@ -115,11 +159,40 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
             if (remoteMessage.getNotification().getBody()  != null) body  = remoteMessage.getNotification().getBody();
         }
 
+        // Clean up game messages if raw JUICY_GAME payload arrives
+        if (body != null && body.contains("JUICY_GAME:")) {
+            body = formatGameNotificationBody(body);
+        }
+
         // Route to correct channel based on type
-        boolean isCall = "incoming_call".equals(type) || "call".equals(type);
+        boolean isCall = "incoming_call".equals(type) || "call".equals(type) || 
+                         "incoming-call".equals(type) || "video-call".equals(type) || 
+                         "audio-call".equals(type) || "video_call".equals(type) || 
+                         "audio_call".equals(type);
+
+        // ── Foreground guard ─────────────────────────────────────────────────────
+        // Calls are NEVER skipped — they must always ring and display full-screen UI.
+        // For messages, only skip status-bar notification if user is actively in the app.
+        if (!isCall && MainActivity.isAppVisible) {
+            Log.d(TAG, "[FCM] App is active in foreground — skipping message notification (type=" + type + ")");
+            return;
+        }
+        // ────────────────────────────────────────────────────────────────────────
+
         if (isCall) {
-            channelId = CHANNEL_CALLS;
-            Log.d(TAG, "[FCM] Incoming " + (body.toLowerCase().contains("video") ? "video" : "audio") + " call received from: " + title);
+            SharedPreferences prefs = getSharedPreferences("JuicyAppPrefs", MODE_PRIVATE);
+            String customPath = prefs.getString("customRingtonePath", null);
+            boolean hasCustomRingtone = (customPath != null && !customPath.trim().isEmpty());
+
+            channelId = hasCustomRingtone ? CHANNEL_CALLS_SILENT : CHANNEL_CALLS;
+            boolean isVideo = (callType != null && callType.equalsIgnoreCase("video")) ||
+                              body.toLowerCase().contains("video") ||
+                              "video-call".equals(type) ||
+                              "video_call".equals(type);
+            if (callType == null) {
+                callType = isVideo ? "video" : "audio";
+            }
+            Log.d(TAG, "[FCM] Incoming " + (isVideo ? "video" : "audio") + " call received from: " + title + " (channel=" + channelId + ")");
         } else if ("friend_request".equals(type)) {
             channelId = CHANNEL_FRIENDS;
         } else {
@@ -127,7 +200,7 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         }
 
         // Build and display the notification
-        showNotification(title, body, senderId, receiverId, conversationId, channelId, isCall, callerImage, signal);
+        showNotification(title, body, senderId, receiverId, conversationId, channelId, isCall, callerImage, signal, callType);
     }
 
     /**
@@ -195,7 +268,7 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
      */
     private void showNotification(String title, String body, String senderId, String receiverId,
                                    String conversationId, String channelId, boolean isCall,
-                                   String callerImage, String signal) {
+                                   String callerImage, String signal, String callType) {
 
         int notificationId = (int) (System.currentTimeMillis() % Integer.MAX_VALUE);
         if (isCall && senderId != null) {
@@ -205,17 +278,23 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         }
         int requestCode = (int) System.currentTimeMillis();
 
+        String resolvedCallType = (callType != null && !callType.isEmpty()) ? callType : (body.toLowerCase().contains("video") ? "video" : "audio");
+
         // Main tap intent — opens app and navigates to the correct screen
         Intent intent = new Intent(this, MainActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         if (senderId     != null) intent.putExtra("senderId",       senderId);
         if (conversationId != null) intent.putExtra("conversationId", conversationId);
         if (isCall) {
             intent.putExtra("isCall",      true);
             intent.putExtra("senderName",  title.replace(" is calling...", ""));
-            intent.putExtra("callType",    body.toLowerCase().contains("video") ? "video" : "audio");
+            intent.putExtra("callType",    resolvedCallType);
             intent.putExtra("action",      "tapped");
             if (signal != null && !signal.isEmpty()) intent.putExtra("signal", signal);
+        } else {
+            // ✅ WhatsApp-style: tag message notification taps so MainActivity can route to the chat
+            intent.putExtra("openChat",   true);
+            intent.putExtra("senderName", title); // title = sender's username from backend
         }
 
         PendingIntent pendingIntent = PendingIntent.getActivity(
@@ -223,13 +302,16 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        // Download caller avatar for call notifications (on background thread already in FCM)
+        // Download avatar for call or message notifications (on background thread already in FCM)
         Bitmap avatar = null;
-        if (isCall && callerImage != null && !callerImage.isEmpty()) {
+        if (callerImage != null && !callerImage.isEmpty()) {
             Bitmap downloaded = getBitmapFromUrl(callerImage);
             if (downloaded != null) {
                 avatar = getCircularBitmap(downloaded);
             }
+        }
+        if (avatar == null && title != null && !title.isEmpty()) {
+            avatar = createInitialAvatar(title);
         }
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, channelId)
@@ -241,7 +323,6 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setCategory(isCall ? NotificationCompat.CATEGORY_CALL : NotificationCompat.CATEGORY_MESSAGE)
                 .setContentIntent(pendingIntent)
-                .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
                 .setAllowSystemGeneratedContextualActions(false);
 
         if (avatar != null) {
@@ -250,26 +331,53 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
 
         if (isCall) {
             // Full-screen intent: pops the notification even on the lock screen (like WhatsApp)
+            // FLAG_SHOW_WHEN_LOCKED + TURN_SCREEN_ON ensure it actually appears over the lock screen
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) {
+                try {
+                    android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(android.content.Context.KEYGUARD_SERVICE);
+                    // On API 27+ we request the activity shows over lock screen via Window flags
+                    // This is done in MainActivity via WindowManager, but we set it on the pending intent
+                } catch (Exception e) {
+                    Log.w(TAG, "KeyguardManager not available: " + e.getMessage());
+                }
+            }
             builder.setFullScreenIntent(pendingIntent, true);
             builder.setOngoing(true);
             builder.setVibrate(new long[]{0, 500, 1000, 500, 1000, 500, 1000});
             builder.setColor(android.graphics.Color.parseColor("#FF6B35")); // Juicy accent
+            builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
+            builder.setCategory(NotificationCompat.CATEGORY_CALL);
+            builder.setStyle(new NotificationCompat.BigTextStyle().bigText(body));
 
-            // Play the ringtone via the notification (for background/terminated state)
-            int rawResId = getResources().getIdentifier("receiver", "raw", getPackageName());
-            if (rawResId != 0) {
-                builder.setSound(Uri.parse("android.resource://" + getPackageName() + "/" + rawResId));
+            // Ringtone handling:
+            // - If user has custom ringtone: silent channel + native receiver.start(customPath)
+            // - If default (standard Juicy reciver.mp3): CHANNEL_CALLS (call_notifications_v7) with reciver.mp3 + FLAG_INSISTENT!
+            SharedPreferences prefs = getSharedPreferences("JuicyAppPrefs", MODE_PRIVATE);
+            String customPath = prefs.getString("customRingtonePath", null);
+            boolean hasCustomRingtone = (customPath != null && !customPath.trim().isEmpty());
+
+            Uri ringtoneUri = Uri.parse("android.resource://" + getPackageName() + "/raw/reciver");
+            if (hasCustomRingtone) {
+                builder.setSound(null);
+                if (!MainActivity.isAppVisible) {
+                    Log.d(TAG, "[FCM] Triggering custom native ringtone: " + customPath);
+                    receiver.start(this, customPath);
+                }
             } else {
-                builder.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE));
+                builder.setSound(ringtoneUri, AudioManager.STREAM_RING);
+                if (!MainActivity.isAppVisible) {
+                    Log.d(TAG, "[FCM] Triggering default native receiver.start(this, null) for reciver.mp3");
+                    receiver.start(this, null);
+                }
             }
 
             // Accept action — opens the app and auto-answers
             Intent acceptIntent = new Intent(this, MainActivity.class);
-            acceptIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            acceptIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             acceptIntent.putExtra("isCall",         true);
             acceptIntent.putExtra("senderId",       senderId);
             acceptIntent.putExtra("senderName",     title.replace(" is calling...", ""));
-            acceptIntent.putExtra("callType",       body.toLowerCase().contains("video") ? "video" : "audio");
+            acceptIntent.putExtra("callType",       resolvedCallType);
             acceptIntent.putExtra("action",         "accept");
             acceptIntent.putExtra("notificationId", notificationId);
             if (signal != null && !signal.isEmpty()) acceptIntent.putExtra("signal", signal);
@@ -323,28 +431,60 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
             Log.d(TAG, "[FCM] Call notification shown for: " + title);
         } else {
             builder.setDefaults(NotificationCompat.DEFAULT_ALL);
+            builder.setColor(android.graphics.Color.parseColor("#FF4D86")); // App brand color
+
+            // WhatsApp-style MessagingStyle notification UI
+            try {
+                Person.Builder personBuilder = new Person.Builder()
+                        .setName(title);
+                if (avatar != null) {
+                    personBuilder.setIcon(IconCompat.createWithBitmap(avatar));
+                }
+                Person sender = personBuilder.build();
+
+                NotificationCompat.MessagingStyle messagingStyle =
+                        new NotificationCompat.MessagingStyle(sender)
+                                .addMessage(body, System.currentTimeMillis(), sender);
+
+                builder.setStyle(messagingStyle);
+            } catch (Exception e) {
+                Log.e(TAG, "Error applying MessagingStyle: " + e.getMessage());
+                builder.setStyle(new NotificationCompat.BigTextStyle().bigText(body));
+            }
+
             Log.d(TAG, "[FCM] Message notification shown for: " + title);
         }
 
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (manager != null) {
-            manager.notify(notificationId, builder.build());
+            Notification notification = builder.build();
+            if (isCall) {
+                // FLAG_INSISTENT ensures the ringtone loops continuously until answered or declined!
+                notification.flags |= Notification.FLAG_INSISTENT;
+            }
+            manager.notify(notificationId, notification);
         }
     }
 
     /**
      * Creates all notification channels on Android 8+ (Oreo).
      * Safe to call multiple times — Android ignores duplicate channel creation.
-     *
-     * NOTE: We always attempt to delete and recreate the call_notifications channel with
-     * IMPORTANCE_HIGH (which maps to MAX visible priority). Android does NOT allow upgrading
-     * importance of an existing channel — but deleting and recreating resets it.
      */
     private void createChannelsIfNeeded() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
 
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (manager == null) return;
+
+        // Clean up older channels so Android does not use obsolete sound settings
+        try {
+            manager.deleteNotificationChannel("call_notifications");
+            manager.deleteNotificationChannel("call_notifications_v2");
+            manager.deleteNotificationChannel("call_notifications_v3");
+            manager.deleteNotificationChannel("call_notifications_v4");
+            manager.deleteNotificationChannel("call_notifications_v5");
+            manager.deleteNotificationChannel("call_notifications_v6");
+        } catch (Exception ignored) {}
 
         // ── Chat Messages channel ──────────────────────────────────────────
         if (manager.getNotificationChannel(CHANNEL_MESSAGES) == null) {
@@ -359,33 +499,52 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
             manager.createNotificationChannel(ch);
         }
 
-        // ── Call Notifications channel ─────────────────────────────────────
-        // Delete and recreate with IMPORTANCE_HIGH (Android's top visible tier).
-        // This is necessary because Android silently ignores attempts to *upgrade*
-        // an existing channel's importance after it has been created.
-        manager.deleteNotificationChannel(CHANNEL_CALLS);
-        NotificationChannel callCh = new NotificationChannel(
-                CHANNEL_CALLS, "Call Notifications",
-                NotificationManager.IMPORTANCE_HIGH
-        );
-        callCh.setDescription("Incoming audio and video call notifications");
-        callCh.enableVibration(true);
-        callCh.setVibrationPattern(new long[]{0, 500, 1000, 500, 1000});
-        callCh.enableLights(true);
-        callCh.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-        callCh.setBypassDnd(true); // Bypass Do-Not-Disturb for calls (like WhatsApp)
+        // ── Call Notifications channel (v7) ─────────────────────────────────
+        NotificationChannel existingCallChannel = manager.getNotificationChannel(CHANNEL_CALLS);
+        if (existingCallChannel == null || existingCallChannel.getImportance() < NotificationManager.IMPORTANCE_HIGH) {
+            if (existingCallChannel != null) {
+                manager.deleteNotificationChannel(CHANNEL_CALLS);
+            }
+            NotificationChannel callCh = new NotificationChannel(
+                    CHANNEL_CALLS, "Call Notifications",
+                    NotificationManager.IMPORTANCE_HIGH
+            );
+            callCh.setDescription("Incoming audio and video call notifications");
+            callCh.enableVibration(true);
+            callCh.setVibrationPattern(new long[]{0, 500, 1000, 500, 1000});
+            callCh.enableLights(true);
+            callCh.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            callCh.setBypassDnd(true); // Bypass Do-Not-Disturb for calls (like WhatsApp)
 
-        // Set ringtone for the channel
-        int rawResId = getResources().getIdentifier("receiver", "raw", getPackageName());
-        Uri ringtoneUri = (rawResId != 0)
-                ? Uri.parse("android.resource://" + getPackageName() + "/" + rawResId)
-                : RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
-        AudioAttributes audioAttributes = new AudioAttributes.Builder()
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                .build();
-        callCh.setSound(ringtoneUri, audioAttributes);
-        manager.createNotificationChannel(callCh);
+            Uri ringtoneUri = Uri.parse("android.resource://" + getPackageName() + "/raw/reciver");
+            AudioAttributes audioAttributes = new AudioAttributes.Builder()
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                    .setFlags(AudioAttributes.FLAG_AUDIBILITY_ENFORCED)
+                    .build();
+            callCh.setSound(ringtoneUri, audioAttributes);
+            manager.createNotificationChannel(callCh);
+        }
+
+        // ── Silent Call Notifications channel (for custom ringtones) ─────────
+        NotificationChannel existingSilentCallChannel = manager.getNotificationChannel(CHANNEL_CALLS_SILENT);
+        if (existingSilentCallChannel == null || existingSilentCallChannel.getImportance() < NotificationManager.IMPORTANCE_HIGH) {
+            if (existingSilentCallChannel != null) {
+                manager.deleteNotificationChannel(CHANNEL_CALLS_SILENT);
+            }
+            NotificationChannel silentCallCh = new NotificationChannel(
+                    CHANNEL_CALLS_SILENT, "Call Notifications (Custom)",
+                    NotificationManager.IMPORTANCE_HIGH
+            );
+            silentCallCh.setDescription("Incoming call notifications with custom ringtone");
+            silentCallCh.enableVibration(true);
+            silentCallCh.setVibrationPattern(new long[]{0, 500, 1000, 500, 1000});
+            silentCallCh.enableLights(true);
+            silentCallCh.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            silentCallCh.setBypassDnd(true);
+            silentCallCh.setSound(null, null);
+            manager.createNotificationChannel(silentCallCh);
+        }
 
         // ── Friend Requests channel ────────────────────────────────────────
         if (manager.getNotificationChannel(CHANNEL_FRIENDS) == null) {
@@ -400,11 +559,11 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         }
     }
 
-    /** Returns the notification icon resource ID (small white icon for the status bar). */
+    /** Returns the notification icon resource ID (Juicy App Logo for status bar / header). */
     private int getSmallIconResource() {
-        int iconRes = getResources().getIdentifier("ic_notification", "drawable", getPackageName());
+        int iconRes = getResources().getIdentifier("ic_launcher", "mipmap", getPackageName());
         if (iconRes != 0) return iconRes;
-        iconRes = getResources().getIdentifier("ic_notification", "mipmap", getPackageName());
+        iconRes = getResources().getIdentifier("ic_launcher_round", "mipmap", getPackageName());
         if (iconRes != 0) return iconRes;
         return getApplicationInfo().icon;
     }
@@ -450,6 +609,37 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         }
     }
 
+    private Bitmap createInitialAvatar(String name) {
+        try {
+            if (name == null || name.trim().isEmpty()) return null;
+            int size = 128;
+            Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(bitmap);
+
+            // Background circle with brand color
+            Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            bgPaint.setColor(0xFFFF4D86);
+            canvas.drawCircle(size / 2f, size / 2f, size / 2f, bgPaint);
+
+            // Initial letter
+            String letter = name.trim().substring(0, 1).toUpperCase();
+            Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            textPaint.setColor(0xFFFFFFFF);
+            textPaint.setTextSize(64);
+            textPaint.setTextAlign(Paint.Align.CENTER);
+
+            Rect textBounds = new Rect();
+            textPaint.getTextBounds(letter, 0, 1, textBounds);
+            float y = (size / 2f) + (textBounds.height() / 2f) - textBounds.bottom;
+
+            canvas.drawText(letter, size / 2f, y, textPaint);
+            return bitmap;
+        } catch (Exception e) {
+            Log.e(TAG, "Error creating initial avatar: " + e.getMessage());
+            return null;
+        }
+    }
+
     private boolean isContactLocked(String senderId) {
         if (senderId == null || senderId.isEmpty()) return false;
         try {
@@ -459,6 +649,54 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         } catch (Exception e) {
             Log.e(TAG, "Error checking locked contacts", e);
             return false;
+        }
+    }
+
+    private boolean isContactMuted(String senderId) {
+        if (senderId == null || senderId.isEmpty()) return false;
+        try {
+            SharedPreferences prefs = getSharedPreferences("JuicyAppPrefs", MODE_PRIVATE);
+            java.util.Set<String> mutedContacts = prefs.getStringSet("mutedContacts", null);
+            return mutedContacts != null && mutedContacts.contains(senderId);
+        } catch (Exception e) {
+            Log.e(TAG, "Error checking muted contacts", e);
+            return false;
+        }
+    }
+
+    private String formatGameNotificationBody(String text) {
+        try {
+            int braceIndex = text.indexOf('{');
+            String jsonStr = braceIndex != -1 ? text.substring(braceIndex) : text.substring(11);
+            org.json.JSONObject obj = new org.json.JSONObject(jsonStr);
+            String gameType = obj.optString("gameType", "");
+            switch (gameType) {
+                case "tictactoe": return "🎮 Tic Tac Toe 3D";
+                case "fallingboxes": return "🎮 Falling Boxes 3D";
+                case "memorygame": return "🎮 Memory Match 3D";
+                case "highstriker": return "🎮 High Striker 3D";
+                case "dotsandboxes": return "🎮 Dots & Boxes 3D";
+                case "mathsquiz": return "🎮 Maths Quiz 3D";
+                case "findthematch": return "🎮 Find The Match 3D";
+                case "fruitcutting": return "🎮 Fruit Cutter";
+                case "fluffyjump": return "🎮 Fluffy Jump";
+                case "beerpong": return "🎮 Coffee Pong 3D";
+                case "miniarchery": return "🎮 Mini Archery";
+                case "pogobowling": return "🎮 Pogo Bowling 3D";
+                case "minigolf": return "🎮 Mini Golf 3D";
+                case "carrace": return "🎮 Car Race 3D";
+                case "battleship": return "🎮 Battleship Sea 3D";
+                case "watersort": return "🎮 Water Sort 3D";
+                case "snakeladder": return "🎮 Snakes & Ladders 3D";
+                case "wordgame": return "🎮 Word Search 3D";
+                case "spacebattle": return "🎮 Space Battle 3D";
+                case "jumpchicken": return "🎮 Chicken Jumper 3D";
+                case "rps": return "🎮 Rock Paper Scissors 3D";
+                case "truthordare": return "🎮 Truth or Dare 3D";
+                default: return "🎮 Game";
+            }
+        } catch (Exception e) {
+            return "🎮 Game";
         }
     }
 }

@@ -64,12 +64,12 @@ const corsOptions = {
       'http://localhost:5000',
       'capacitor://localhost',
       'https://juicee-30ie.onrender.com/',
-      'https://juicyapp.in/',
+      'https://juicy-ob2d.onrender.com//',
       'https://juicee-30ie.onrender.com',
-      'https://juicy-1.onrender.com/',
-      'https://juicy-1.onrender.com',
-      'https://juicy.lcind.space',
+      'https://juicy-ob2d.onrender.com/',
       'https://juicyapp.in',
+      'https://juicy.lcind.space',
+      'https://juicy-ob2d.onrender.com/',
       process.env.FRONTEND_URL || 'http://localhost:3000'
     ];
 
@@ -92,11 +92,6 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 
-app.use((req, res, next) => {
-  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
-  next();
-});
-
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 app.use('/uploads', express.static('uploads'));
@@ -115,13 +110,29 @@ async function startServer() {
     });
     console.log('✅ Connected to MongoDB Atlas');
 
+    // Ensure phone index is partial unique and unset empty phone strings
+    try {
+      const usersCol = mongoose.connection.collection('users');
+      await usersCol.updateMany({ phone: '' }, { $unset: { phone: '' } });
+    } catch (e) {
+      console.warn('Phone index sync note:', e.message);
+    }
+
     // Mount routes AFTER DB is connected
     const authRouter = require('./routes/auth');
     app.use('/api', authRouter);
 
+    // 💡 Help & Query Support routes
+    const helpRouter = require('./routes/help');
+    app.use('/api/help', helpRouter);
+
     // 🔥 Notification routes
     const notificationRoutes = require('./routes/notifications');
     app.use(notificationRoutes);
+
+    // 🎮 Arcade Solo Games & Leaderboard routes (7-day TTL retention)
+    const gamesRouter = require('./routes/games');
+    app.use('/api/games', gamesRouter);
 
     app.use(require('express-session')({
       secret: process.env.SESSION_SECRET || 'secret',
@@ -134,7 +145,7 @@ async function startServer() {
     }));
 
     // Create HTTP server and socket.io after routes
-    const PORT = process.env.PORT || 5000;
+    const PORT = process.env.PORT || 5001;
     const server = http.createServer(app);
 
     // Socket.IO server configuration with better error handling
@@ -153,14 +164,14 @@ async function startServer() {
             'https://localhost',
             'capacitor://localhost',
             'https://juicy.lcind.space',
-            'https://juicy-1.onrender.com/',
-            'https://juicy-1.onrender.com',
+            'https://juicy-ob2d.onrender.com/',
+            'https://juicyapp.in',
             'http://localhost:3000',
             'http://localhost:5000',
             'https://juicee-30ie.onrender.com',
             'https://juicy.lcind.space',
-            'https://juicyapp.in',
-            'https://juicyapp.in/',
+            'https://juicy-ob2d.onrender.com/',
+            'https://juicy-ob2d.onrender.com//',
             process.env.FRONTEND_URL || 'http://localhost:3000'
           ];
 
@@ -213,6 +224,7 @@ async function startServer() {
     }
 
     const activeOutgoingCalls = {};
+    const pendingIceCandidates = {}; // targetUserId -> [{ from, candidate, ts }]
     app.set('io', io);
     app.set('activeOutgoingCalls', activeOutgoingCalls);
 
@@ -315,7 +327,7 @@ async function startServer() {
           // 📡 Auto-deliver call signal if there is a pending active call targeting this user
           for (const [cId, callDetails] of Object.entries(activeOutgoingCalls)) {
             if (String(callDetails.targetUserId) === String(userId)) {
-              if (Date.now() - callDetails.timestamp < 35000) {
+              if (Date.now() - callDetails.timestamp < 90000) { // 90s — enough time to unlock screen and tap Answer
                 console.log(`📡 Auto-delivering cached incoming call from ${cId} to ${userId}`);
                 socket.emit('incomingCall', {
                   from: callDetails.from,
@@ -323,6 +335,10 @@ async function startServer() {
                   callerName: callDetails.callerName,
                   callType: callDetails.callType
                 });
+                // Deliver any buffered trickle ICE candidates from the caller
+                (pendingIceCandidates[String(userId)] || [])
+                  .filter(c => String(c.from) === String(callDetails.from) && Date.now() - c.ts < 90000)
+                  .forEach(c => socket.emit('iceCandidate', { from: c.from, candidate: c.candidate }));
               } else {
                 delete activeOutgoingCalls[cId];
               }
@@ -351,6 +367,20 @@ async function startServer() {
 
           // Mark as delivered
           await Message.updateMany({ receiverId: userId, delivered: false }, { $set: { delivered: true } });
+
+          // Notify senders that their messages are now delivered
+          const senderGroup = {};
+          undelivered.forEach(msg => {
+            const sId = String(msg.senderId);
+            if (!senderGroup[sId]) senderGroup[sId] = [];
+            senderGroup[sId].push(String(msg._id));
+          });
+          for (const [sId, msgIds] of Object.entries(senderGroup)) {
+            io.to(sId).emit('messages_delivered', {
+              messageIds: msgIds,
+              receiverId: String(userId)
+            });
+          }
 
           // 🟢 CRITICAL FIX: Broadcast updated online users to ALL clients
           await broadcastOnlineUsers();
@@ -420,6 +450,24 @@ async function startServer() {
             }
           }
 
+          const receiverIdStr = String(message.receiverId);
+          const senderIdStr = String(message.senderId);
+
+          const isReceiverOnline = Boolean(
+            onlineUsersSockets[receiverIdStr] &&
+            onlineUsersSockets[receiverIdStr].size > 0 &&
+            userAppStates[receiverIdStr] !== 'background'
+          );
+
+          const isReceiverInThisChat = Boolean(
+            usersInChat[receiverIdStr] === senderIdStr &&
+            isReceiverOnline
+          );
+
+          const initialDelivered = !isReceiverBlockedSender && (isReceiverOnline || isReceiverInThisChat);
+          const initialRead = !isReceiverBlockedSender && isReceiverInThisChat;
+          const initialReadAt = initialRead ? new Date() : null;
+
           const isVideo = message.type === 'video' && message.video;
 
           // If it's a video message, DO NOT store the large base64 in DB.
@@ -437,6 +485,8 @@ async function startServer() {
               type: 'video',
               timestamp: new Date(),
               delivered: true, // mark delivered to avoid re-delivery from DB
+              read: initialRead,
+              readAt: initialReadAt,
               blocked: isReceiverBlockedSender
             });
             await msgDoc.save();
@@ -458,7 +508,9 @@ async function startServer() {
               contact: message.contact || undefined,
               location: message.location || undefined,
               timestamp: new Date(),
-              delivered: false,
+              delivered: initialDelivered,
+              read: initialRead,
+              readAt: initialReadAt,
               blocked: isReceiverBlockedSender
             });
             await msgDoc.save();
@@ -469,6 +521,7 @@ async function startServer() {
           const emitPayload = {
             _id: msgDoc._id,
             id: msgDoc._id,
+            localId: message.id || message.localId,
             senderId: message.senderId,
             senderUsername: senderUsername || undefined,
             receiverId: message.receiverId,
@@ -476,7 +529,10 @@ async function startServer() {
             roomId: message.roomId,
             text: message.text || '',
             type: message.type || (isVideo ? 'video' : 'text'),
-            timestamp: new Date(),
+            timestamp: msgDoc.timestamp || new Date(),
+            delivered: initialDelivered,
+            read: initialRead,
+            readAt: initialReadAt,
             video: isVideo ? message.video : undefined,
             image: message.image || undefined,
             audio: message.audio || undefined,
@@ -506,18 +562,38 @@ async function startServer() {
             io.to(String(message.senderId)).emit('receive_message', emitPayload);
           }
 
-          // 🔔 FCM Push: Send notification when receiver is offline/app is in background
+          // Real-time delivery and read notifications to sender
+          if (initialDelivered) {
+            io.to(senderIdStr).emit('message_delivered', {
+              messageId: msgDoc._id,
+              localId: message.id || message.localId,
+              receiverId: receiverIdStr
+            });
+          }
+          if (initialRead) {
+            io.to(senderIdStr).emit('message_read', {
+              messageId: msgDoc._id,
+              localId: message.id || message.localId,
+              receiverId: receiverIdStr
+            });
+          }
+
+          // 🔔 FCM Push: Send notification when receiver is not actively in this chat
+          // FCM is always sent unless receiver is actively viewing THIS conversation.
+          // This ensures background/terminated app delivery without relying on the
+          // fragile app_state emit (which may not fire before Android suspends JS).
           if (!isReceiverBlockedSender) {
             try {
-              const receiverUser = await User.findById(message.receiverId).select('fcmToken username');
-              if (receiverUser && receiverUser.fcmToken) {
-                // Check if receiver is NOT currently connected via socket or in background
-                const receiverOnline = onlineUsersSockets[String(message.receiverId)];
-                const isReceiverInChat = usersInChat[String(message.receiverId)] === String(message.senderId);
-                const isReceiverBackground = userAppStates[String(message.receiverId)] === 'background';
+              const receiverUser = await User.findById(message.receiverId).select('fcmToken fcmTokens username');
+              if (receiverUser && (receiverUser.fcmToken || (receiverUser.fcmTokens && receiverUser.fcmTokens.length > 0))) {
+                // Only skip FCM if the receiver is ACTIVELY in this specific chat (real-time covers it)
+                const isReceiverActivelyInThisChat =
+                  usersInChat[String(message.receiverId)] === String(message.senderId) &&
+                  onlineUsersSockets[String(message.receiverId)] &&
+                  onlineUsersSockets[String(message.receiverId)].size > 0 &&
+                  userAppStates[String(message.receiverId)] !== 'background';
 
-                // Send FCM push if receiver is offline, not actively chatting with sender, OR in background
-                if (!receiverOnline || receiverOnline.size === 0 || !isReceiverInChat || isReceiverBackground) {
+                if (!isReceiverActivelyInThisChat) {
                   const senderUser = await User.findById(message.senderId).select('username profilePic');
                   if (senderUser) {
                     const msgPreview = message.type === 'image' ? '📷 Photo'
@@ -526,15 +602,20 @@ async function startServer() {
                           : message.type === 'document' ? '📄 Document'
                             : message.type === 'contact' ? '👤 Contact'
                               : message.type === 'location' ? '📍 Location'
-                                : (message.text || 'New message').substring(0, 100);
+                                : (message.text || 'New message');
 
                     await sendMessageNotification(receiverUser, senderUser, msgPreview);
-                    console.log('🔔 FCM push sent to', receiverUser.username || message.receiverId);
+                    console.log('[FCM MESSAGE] Push sent to', receiverUser.username || message.receiverId,
+                      '| receiver in chat:', usersInChat[String(message.receiverId)] === String(message.senderId),
+                      '| online sockets:', onlineUsersSockets[String(message.receiverId)]?.size || 0,
+                      '| app_state:', userAppStates[String(message.receiverId)] || 'unknown');
                   }
+                } else {
+                  console.log('[FCM MESSAGE] Skipped — receiver is actively in this chat');
                 }
               }
             } catch (fcmErr) {
-              console.error('⚠️ FCM push failed (message still delivered via socket):', fcmErr.message);
+              console.error('[FCM MESSAGE] Push failed (message still delivered via socket):', fcmErr.message);
             }
           }
 
@@ -547,19 +628,69 @@ async function startServer() {
 
       // (Legacy call signaling handlers removed to avoid duplicates)
 
-      // Mark message as read (notify sender about read receipt)
-      socket.on('mark_message_read', async ({ messageId, senderId }) => {
+      // Mark message as read (notify sender about read receipt - Blue Tick)
+      socket.on('mark_message_read', async ({ messageId, localId, senderId }) => {
         try {
-          // Update message in database
-          await Message.findByIdAndUpdate(messageId, {
-            read: true,
-            readAt: new Date()
+          if (!messageId && !localId) return;
+          const query = messageId && mongoose.Types.ObjectId.isValid(messageId)
+            ? { _id: messageId }
+            : { $or: [{ _id: messageId }, { id: messageId }] };
+
+          await Message.updateMany(query, {
+            $set: { read: true, delivered: true, readAt: new Date() }
           });
 
           // Notify sender that message has been read
-          io.to(String(senderId)).emit('message_read', { messageId });
+          if (senderId) {
+            io.to(String(senderId)).emit('message_read', { messageId, localId });
+            const roomId = [String(senderId), String(socketUserIds[socket.id] || '')].sort().join('-');
+            io.to(roomId).emit('message_read', { messageId, localId });
+          }
         } catch (error) {
           console.error('Error marking message as read:', error);
+        }
+      });
+
+      // Mark entire conversation as read when receiver opens the chat (WhatsApp Blue Tick)
+      socket.on('mark_conversation_read', async ({ senderId, receiverId }) => {
+        try {
+          if (!senderId || !receiverId) return;
+          const filter = {
+            senderId: String(senderId),
+            receiverId: String(receiverId),
+            read: { $ne: true }
+          };
+          const unreadDocs = await Message.find(filter).select('_id');
+          const messageIds = unreadDocs.map(d => String(d._id));
+
+          if (messageIds.length > 0) {
+            await Message.updateMany(filter, {
+              $set: { read: true, delivered: true, readAt: new Date() }
+            });
+          }
+
+          const roomId = [String(senderId), String(receiverId)].sort().join('-');
+          io.to(String(senderId)).emit('messages_read', { senderId, receiverId, messageIds });
+          io.to(roomId).emit('messages_read', { senderId, receiverId, messageIds });
+        } catch (error) {
+          console.error('Error marking conversation as read:', error);
+        }
+      });
+
+      // Mark message as delivered (Double Grey Tick)
+      socket.on('message_delivered', async ({ messageId, localId, senderId }) => {
+        try {
+          if (!messageId) return;
+          if (mongoose.Types.ObjectId.isValid(messageId)) {
+            await Message.findByIdAndUpdate(messageId, { delivered: true });
+          }
+          if (senderId) {
+            io.to(String(senderId)).emit('message_delivered', { messageId, localId });
+            const roomId = [String(senderId), String(socketUserIds[socket.id] || '')].sort().join('-');
+            io.to(roomId).emit('message_delivered', { messageId, localId });
+          }
+        } catch (error) {
+          console.error('Error marking message as delivered:', error);
         }
       });
 
@@ -824,9 +955,11 @@ async function startServer() {
               message: `Line busy - simultaneous calls`
             });
 
-            // Clean up both active calls
+            // Clean up both active calls and ICE buffers
             delete activeOutgoingCalls[callerId];
             delete activeOutgoingCalls[receiverId];
+            delete pendingIceCandidates[callerId];
+            delete pendingIceCandidates[receiverId];
             return;
           }
 
@@ -855,9 +988,9 @@ async function startServer() {
           try {
             const [callerUser, recipientUser] = await Promise.all([
               User.findById(callerId).select('username profilePic'),
-              User.findById(receiverId).select('fcmToken username'),
+              User.findById(receiverId).select('fcmToken fcmTokens username'),
             ]);
-            if (recipientUser && recipientUser.fcmToken && callerUser) {
+            if (recipientUser && (recipientUser.fcmToken || (recipientUser.fcmTokens && recipientUser.fcmTokens.length > 0)) && callerUser) {
               await sendCallNotification(recipientUser, callerUser, callType, data.signal);
               console.log('🔔 FCM call push sent to', recipientUser.username || receiverId);
             }
@@ -889,9 +1022,14 @@ async function startServer() {
             delete activeOutgoingCalls[callerId];
             console.log(`🧹 Cleaned up active call for answerer ${callerId}`);
           }
+          // Clean up ICE candidate buffer for the answering user
+          if (callerId) delete pendingIceCandidates[String(callerId)];
 
           // Forward answer signal to the caller
           console.log(`📡 Forwarding answer signal to caller ${receiverId}`);
+          if (data.signal && typeof data.signal === 'object' && data.callId) {
+            data.signal.callId = data.callId;
+          }
           io.to(String(receiverId)).emit('callAccepted', data.signal);
           console.log(`✅ Answer signal sent successfully`);
         } catch (error) {
@@ -910,6 +1048,14 @@ async function startServer() {
               from: senderId,
               candidate: data.candidate
             });
+            // Buffer ICE candidates so they can be re-delivered if receiver reconnects
+            if (activeOutgoingCalls[senderId] && String(activeOutgoingCalls[senderId].targetUserId) === targetUserId) {
+              if (!pendingIceCandidates[targetUserId]) pendingIceCandidates[targetUserId] = [];
+              // Drop entries older than 90s
+              pendingIceCandidates[targetUserId] = pendingIceCandidates[targetUserId].filter(c => Date.now() - c.ts < 90000);
+              if (pendingIceCandidates[targetUserId].length >= 60) pendingIceCandidates[targetUserId].shift();
+              pendingIceCandidates[targetUserId].push({ from: senderId, candidate: data.candidate, ts: Date.now() });
+            }
           }
         } catch (error) {
           console.error('❌ iceCandidate handler error:', error);
@@ -930,6 +1076,9 @@ async function startServer() {
           if (activeOutgoingCalls[targetUserId]) {
             delete activeOutgoingCalls[targetUserId];
           }
+          // Clean up ICE candidate buffers for both parties
+          if (callerId) delete pendingIceCandidates[String(callerId)];
+          if (targetUserId) delete pendingIceCandidates[String(targetUserId)];
 
           // Notify the caller that their call was rejected
           console.log(`📡 Sending callRejected to ${targetUserId}`);
@@ -954,6 +1103,9 @@ async function startServer() {
           if (activeOutgoingCalls[receiverId]) {
             delete activeOutgoingCalls[receiverId];
           }
+          // Clean up ICE candidate buffers for both parties
+          if (callerId) delete pendingIceCandidates[String(callerId)];
+          if (receiverId) delete pendingIceCandidates[String(receiverId)];
 
           // Notify the other party that the call ended
           console.log(`📡 Sending callEnded to ${receiverId}`);
@@ -962,9 +1114,9 @@ async function startServer() {
 
           // Send FCM cancel_call push notification in case they are in the background
           try {
-            const recipientUser = await User.findById(receiverId).select('fcmToken');
-            if (recipientUser && recipientUser.fcmToken) {
-              await sendNotificationToUser(recipientUser.fcmToken, {
+            const recipientUser = await User.findById(receiverId).select('fcmToken fcmTokens');
+            if (recipientUser && (recipientUser.fcmToken || (recipientUser.fcmTokens && recipientUser.fcmTokens.length > 0))) {
+              await sendNotificationToUser(recipientUser, {
                 title: 'Call Ended',
                 body: 'Call ended',
                 data: {
@@ -972,7 +1124,7 @@ async function startServer() {
                   senderId: callerId,
                 }
               });
-              console.log('🔔 FCM cancel_call push sent to', receiverId);
+              console.log('[FCM CALL] cancel_call push sent to', receiverId);
             }
           } catch (fcmErr) {
             console.error('⚠️ FCM cancel_call push failed:', fcmErr.message);

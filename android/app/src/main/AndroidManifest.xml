@@ -20,6 +20,7 @@
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
+            android:supportsPictureInPicture="true"
             android:exported="true">
 
             <intent-filter>
@@ -62,23 +63,77 @@
             </intent-filter>
         </receiver>
 
+        <!-- Receiver for background message notification actions (Mark as Read, Mute) -->
+        <receiver
+            android:name=".NotificationActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.juicychat.app.ACTION_MARK_READ" />
+                <action android:name="com.juicychat.app.ACTION_MUTE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Receiver for Android RemoteInput notification inline reply -->
+        <receiver
+            android:name=".NotificationReplyReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.juicychat.app.ACTION_NOTIFICATION_REPLY" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Receiver for auto-start after boot -->
+        <receiver
+            android:name=".BootReceiver"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.RECEIVE_BOOT_COMPLETED">
+            <intent-filter android:priority="999">
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Foreground Service for calls and background maintenance -->
+        <!-- android:stopWithTask="false" is CRITICAL: prevents service death when user swipes app from recents -->
+        <service
+            android:name=".CallForegroundService"
+            android:enabled="true"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="phoneCall|microphone|specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Maintains active WebRTC audio/video call when app is backgrounded or removed from recents."/>
+        </service>
+
         <!-- Default notification icon & color (used when app is in background) -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@mipmap/ic_launcher" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_color"
-            android:resource="@color/ic_launcher_background" />
+            android:resource="@color/colorAccent" />
         <!-- Default notification channel for background messages -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="chat_messages" />
+
+        <meta-data
+            android:name="com.google.android.gms.version"
+            android:value="@integer/google_play_services_version" />
+
+        <!-- Declarative registration for GMS Phenotype flags to avoid stale flags error -->
+        <meta-data
+            android:name="com.google.android.gms.phenotype.registration.package:com.google.android.gms.clearcut_client"
+            android:value="com.juicychat.app" />
 
     </application>
 
     <!-- ======================== -->
     <!-- 🔒 PERMISSIONS           -->
     <!-- ======================== -->
+
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- ── Network ── -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -118,10 +173,19 @@
     <!-- ── Foreground Service (Keep calls alive when app is backgrounded) ── -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+
+    <!-- ── Battery Optimization Exemption ── -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- ── Bluetooth (Audio routing for calls - speaker/earpiece/headset) ── -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <!-- ── Overlay / System Alert Window for lock screen incoming call displays ── -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- ── Hardware Feature Declarations ── -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />

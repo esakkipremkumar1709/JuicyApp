@@ -8,6 +8,9 @@ project(':capacitor-community-contacts').projectDir = new File('../node_modules/
 include ':capacitor-community-media'
 project(':capacitor-community-media').projectDir = new File('../node_modules/@capacitor-community/media/android')
 
+include ':capacitor-community-sqlite'
+project(':capacitor-community-sqlite').projectDir = new File('../node_modules/@capacitor-community/sqlite/android')
+
 include ':capacitor-app'
 project(':capacitor-app').projectDir = new File('../node_modules/@capacitor/app/android')
 
@@ -37,3 +40,6 @@ project(':capawesome-team-capacitor-file-opener').projectDir = new File('../node
 
 include ':capgo-capacitor-proximity'
 project(':capgo-capacitor-proximity').projectDir = new File('../node_modules/@capgo/capacitor-proximity/android')
+
+include ':codetrix-studio-capacitor-google-auth'
+project(':codetrix-studio-capacitor-google-auth').projectDir = new File('../node_modules/@codetrix-studio/capacitor-google-auth/android')

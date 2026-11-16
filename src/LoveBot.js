@@ -3,8 +3,8 @@ const getEffectiveApiKey = () => {
 };
 
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
-
-
+const PRIMARY_MODEL = 'openai/gpt-oss-120b';
+const FALLBACK_MODEL = 'qwen/qwen3.8-27b';
 
 /**
  * Cleans and formats AI response strings into clean plain text with proper line breaks,
@@ -53,11 +53,9 @@ const cleanAndFormatAiResponse = (text) => {
   return cleaned.trim();
 };
 
-
-
 /**
- * Calls AI to get a response to user message.
- * Supports ChatGPT/Meta AI conversational flow with history context.
+ * Calls Groq AI to get a response to user message.
+ * Supports conversational flow with history context.
  * @param {string} userMessage - The current message from the user.
  * @param {Array} history - The message history in local state.
  * @returns {Promise<string>} The response text from the AI.
@@ -68,51 +66,70 @@ export const getLoveBotResponse = async (userMessage, history = []) => {
   }
 
   const cleanUserMessage = userMessage.trim();
-  let apiKey = getEffectiveApiKey();
+  const apiKey = getEffectiveApiKey();
+
+  if (!apiKey) {
+    console.error('REACT_APP_GROQ_API_KEY is not defined in environment variables.');
+    return "⚠️ Groq API key is not configured. Please ensure REACT_APP_GROQ_API_KEY is set in your .env file.";
+  }
 
   const systemPrompt = `You are jerry Bot ✨, an intelligent, versatile, and friendly AI personal assistant (built into the Juicy app). You function like ChatGPT and Meta AI. Provide clear, smart, concise answers to any question. IMPORTANT: Always format output as clean plain text with standard line breaks (\\n) and bullet points. Never use Markdown tables (no '|' pipes) or HTML tags like <br>.`;
 
-  const recentHistory = history.slice(-6).map(msg => ({
-    role: (msg.sender === 'You' || msg.senderId !== 'lovebot') ? 'user' : 'assistant',
-    content: msg.text || ''
-  })).filter(m => m.content.trim() !== '');
+  // Build conversation history in Groq/OpenAI chat format
+  const recentHistory = (history || [])
+    .slice(-6)
+    .map(msg => ({
+      role: (msg.sender === 'You' || msg.senderId !== 'lovebot') ? 'user' : 'assistant',
+      content: typeof msg.text === 'string' ? msg.text : ''
+    }))
+    .filter(m => m.content.trim() !== '');
 
+  // Add system prompt and current user message
   const messages = [
     { role: 'system', content: systemPrompt },
     ...recentHistory,
     { role: 'user', content: cleanUserMessage }
   ];
 
-  const makeApiCall = async (keyToUse) => {
-    return fetch(GROQ_API_URL, {
+  const callGroq = async (modelName) => {
+    const response = await fetch(GROQ_API_URL, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${keyToUse}`,
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`
       },
       body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
+        model: modelName,
         messages: messages,
         temperature: 0.7,
-        max_tokens: 400
+        max_tokens: 600
       })
     });
-  };
-
-  try {
-    const response = await makeApiCall(apiKey);
 
     if (response.ok) {
       const data = await response.json();
-      if (data?.choices?.[0]?.message?.content) {
-        return cleanAndFormatAiResponse(data.choices[0].message.content.trim());
+      const text = data?.choices?.[0]?.message?.content;
+      if (text) {
+        return cleanAndFormatAiResponse(text.trim());
       }
+    } else {
+      const errData = await response.json().catch(() => ({}));
+      console.warn(`Groq API error (${modelName}):`, errData);
+      throw new Error(`Groq API failed with status ${response.status}`);
     }
-  } catch (error) {
-    console.warn('Groq API error:', error.message);
+  };
+
+  try {
+    return await callGroq(PRIMARY_MODEL);
+  } catch (primaryError) {
+    console.warn('Attempting fallback model due to:', primaryError.message);
+    try {
+      return await callGroq(FALLBACK_MODEL);
+    } catch (fallbackError) {
+      console.warn('Fallback model also failed:', fallbackError.message);
+    }
   }
 
   // Fallback error message if all attempts fail
   return "⚠️ I'm having trouble connecting right now. Please check your internet connection and try again shortly.";
 };
-
