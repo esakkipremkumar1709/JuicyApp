@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" class="scroll-smooth">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,8 +10,10 @@
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
-  
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Outfit:wght@600;700;800;900&display=swap"
+    rel="stylesheet">
+
   <style>
     body {
       background: radial-gradient(circle at 50% 20%, #fef2f4 0%, #fce2ea 55%, #fad3df 100%);
@@ -19,30 +22,71 @@
       font-family: 'Plus Jakarta Sans', sans-serif;
       min-height: 100vh;
     }
+
     @keyframes ambientGlow {
-      0%, 100% {
+
+      0%,
+      100% {
         box-shadow: 0 16px 40px -5px rgba(244, 63, 94, 0.32), 0 0 25px rgba(251, 113, 133, 0.45), inset 0 1px 2px rgba(255, 255, 255, 0.9);
       }
+
       50% {
         box-shadow: 0 22px 50px -5px rgba(244, 63, 94, 0.45), 0 0 38px rgba(251, 113, 133, 0.65), inset 0 1px 2px rgba(255, 255, 255, 0.9);
       }
     }
+
     @keyframes floatPill {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-3px); }
+
+      0%,
+      100% {
+        transform: translateY(0);
+      }
+
+      50% {
+        transform: translateY(-3px);
+      }
     }
+
     @keyframes qrGlow {
-      0%, 100% { box-shadow: 0 8px 32px rgba(236,72,153,0.18), 0 2px 8px rgba(0,0,0,0.06), 0 0 0 1px rgba(236,72,153,0.12); }
-      50% { box-shadow: 0 12px 44px rgba(236,72,153,0.28), 0 4px 12px rgba(0,0,0,0.08), 0 0 0 1px rgba(236,72,153,0.20); }
+
+      0%,
+      100% {
+        box-shadow: 0 8px 32px rgba(236, 72, 153, 0.18), 0 2px 8px rgba(0, 0, 0, 0.06), 0 0 0 1px rgba(236, 72, 153, 0.12);
+      }
+
+      50% {
+        box-shadow: 0 12px 44px rgba(236, 72, 153, 0.28), 0 4px 12px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(236, 72, 153, 0.20);
+      }
     }
+
     @keyframes scanLaser {
-      0%, 100% { transform: translateY(0); opacity: 0.8; }
-      50% { transform: translateY(180px); opacity: 1; }
+
+      0%,
+      100% {
+        transform: translateY(0);
+        opacity: 0.8;
+      }
+
+      50% {
+        transform: translateY(180px);
+        opacity: 1;
+      }
     }
+
     @keyframes floatHeart {
-      0%, 100% { transform: translateY(0px) rotate(0deg) scale(1); opacity: 0.35; }
-      50% { transform: translateY(-22px) rotate(12deg) scale(1.15); opacity: 0.6; }
+
+      0%,
+      100% {
+        transform: translateY(0px) rotate(0deg) scale(1);
+        opacity: 0.35;
+      }
+
+      50% {
+        transform: translateY(-22px) rotate(12deg) scale(1.15);
+        opacity: 0.6;
+      }
     }
+
     .juicy-capsule-island {
       backdrop-filter: blur(25px);
       -webkit-backdrop-filter: blur(25px);
@@ -52,6 +96,7 @@
       animation: ambientGlow 4s ease-in-out infinite, floatPill 5s ease-in-out infinite;
       transition: all 0.3s ease;
     }
+
     .juicy-logo-pill {
       background: #ffffff;
       border: 2px solid rgba(251, 113, 133, 0.7);
@@ -60,6 +105,7 @@
       transform: scale(1.06);
       transition: all 0.3s ease;
     }
+
     .juicy-tab-active {
       background: linear-gradient(135deg, #f43f5e 0%, #fb923c 100%) !important;
       color: #ffffff !important;
@@ -67,6 +113,7 @@
       border-radius: 9999px;
       transform: scale(1.03);
     }
+
     .juicy-tab-pill {
       background: rgba(255, 255, 255, 0.95);
       border: 1px solid rgba(251, 207, 232, 0.85);
@@ -75,12 +122,14 @@
       border-radius: 9999px;
       transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     }
+
     .juicy-tab-pill:hover {
       color: #e11d48;
       background: #ffffff;
       transform: translateY(-2px);
       box-shadow: 0 6px 18px rgba(244, 114, 182, 0.2);
     }
+
     .juicy-sunset-btn {
       position: relative;
       overflow: hidden;
@@ -89,19 +138,22 @@
       border-radius: 9999px;
       transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     }
+
     .juicy-sunset-btn:hover {
       transform: translateY(-2px) scale(1.04);
       box-shadow: 0 12px 28px -3px rgba(244, 63, 94, 0.7), 0 0 20px rgba(249, 115, 22, 0.55);
     }
+
     .juicy-glass-card {
       background: rgba(255, 255, 255, 0.65);
       backdrop-filter: blur(28px);
       -webkit-backdrop-filter: blur(28px);
       border: 1.5px solid rgba(255, 255, 255, 0.85);
       border-radius: 28px;
-      box-shadow: 0 20px 60px rgba(236,72,153,0.12), 0 8px 24px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.9);
+      box-shadow: 0 20px 60px rgba(236, 72, 153, 0.12), 0 8px 24px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
       transition: transform 0.3s ease, box-shadow 0.3s ease;
     }
+
     .digit-box {
       width: 52px;
       height: 60px;
@@ -116,6 +168,7 @@
       outline: none;
       transition: all 0.2s ease;
     }
+
     .digit-box:focus {
       border-color: #f43f5e;
       box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.25);
@@ -123,23 +176,30 @@
     }
   </style>
 </head>
+
 <body class="relative selection:bg-pink-300 selection:text-pink-900">
 
   <!-- ==================== FLOATING HEARTS BACKGROUND ==================== -->
   <div class="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-    <div class="absolute top-12 left-10 text-pink-300/40 text-4xl" style="animation: floatHeart 6s ease-in-out infinite;">💕</div>
-    <div class="absolute top-36 left-1/4 text-pink-400/30 text-2xl" style="animation: floatHeart 8s ease-in-out infinite 2s;">💗</div>
-    <div class="absolute top-24 right-1/4 text-pink-400/40 text-5xl" style="animation: floatHeart 7s ease-in-out infinite 1s;">💖</div>
-    <div class="absolute top-16 right-16 text-pink-300/40 text-3xl" style="animation: floatHeart 6s ease-in-out infinite;">💕</div>
-    <div class="absolute bottom-28 left-24 text-pink-400/30 text-5xl" style="animation: floatHeart 6s ease-in-out infinite;">💖</div>
-    <div class="absolute bottom-40 right-20 text-pink-400/35 text-3xl" style="animation: floatHeart 8s ease-in-out infinite 2s;">💗</div>
+    <div class="absolute top-12 left-10 text-pink-300/40 text-4xl"
+      style="animation: floatHeart 6s ease-in-out infinite;">💕</div>
+    <div class="absolute top-36 left-1/4 text-pink-400/30 text-2xl"
+      style="animation: floatHeart 8s ease-in-out infinite 2s;">💗</div>
+    <div class="absolute top-24 right-1/4 text-pink-400/40 text-5xl"
+      style="animation: floatHeart 7s ease-in-out infinite 1s;">💖</div>
+    <div class="absolute top-16 right-16 text-pink-300/40 text-3xl"
+      style="animation: floatHeart 6s ease-in-out infinite;">💕</div>
+    <div class="absolute bottom-28 left-24 text-pink-400/30 text-5xl"
+      style="animation: floatHeart 6s ease-in-out infinite;">💖</div>
+    <div class="absolute bottom-40 right-20 text-pink-400/35 text-3xl"
+      style="animation: floatHeart 8s ease-in-out infinite 2s;">💗</div>
   </div>
 
   <!-- ==================== TOP CUTE NAVBAR (EXACT SAME 1280PX WIDTH) ==================== -->
   <div class="sticky top-4 z-50 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto">
     <nav class="juicy-capsule-island px-4 sm:px-6 py-2.5">
       <div class="flex items-center justify-between h-14 sm:h-16">
-        
+
         <!-- Left: Exact Juicy Logo in Glowing Pill -->
         <a href="Home.html" class="flex items-center">
           <div class="juicy-logo-pill px-5 py-2 flex items-center">
@@ -150,58 +210,84 @@
         <!-- Middle: Separate 3D Capsule Tabs -->
         <div class="hidden md:flex items-center space-x-2.5">
           <!-- Home Tab -->
-          <a href="Home.html" id="nav-home" class="juicy-tab-pill flex items-center gap-1.5 px-5 py-2 text-xs sm:text-sm font-bold transition-all duration-200">
+          <a href="Home.html" id="nav-home"
+            class="juicy-tab-pill flex items-center gap-1.5 px-5 py-2 text-xs sm:text-sm font-bold transition-all duration-200">
             <span class="text-sm">🏠</span>
             <span>Home</span>
           </a>
           <!-- Features Tab with WhatsApp-Style Dropdown -->
           <div class="relative group">
-            <a href="Features.html" id="nav-features" class="juicy-tab-pill flex items-center gap-1.5 px-5 py-2 text-xs sm:text-sm font-bold transition-all duration-200">
+            <a href="Features.html" id="nav-features"
+              class="juicy-tab-pill flex items-center gap-1.5 px-5 py-2 text-xs sm:text-sm font-bold transition-all duration-200">
               <span class="text-sm">✨</span>
               <span>Features</span>
-              <svg class="w-3.5 h-3.5 transition-transform duration-300 group-hover:rotate-180 text-slate-500 group-hover:text-pink-600" viewBox="0 0 20 20" fill="currentColor">
-                <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+              <svg
+                class="w-3.5 h-3.5 transition-transform duration-300 group-hover:rotate-180 text-slate-500 group-hover:text-pink-600"
+                viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd"
+                  d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
+                  clip-rule="evenodd" />
               </svg>
             </a>
 
             <!-- WhatsApp-Style Single-Column Solid-White Features Dropdown -->
-            <div class="absolute left-1/2 -translate-x-1/2 top-full pt-2.5 w-64 sm:w-72 opacity-0 invisible pointer-events-none group-hover:opacity-100 group-hover:visible group-hover:pointer-events-auto transition-all duration-200 transform group-hover:translate-y-0 translate-y-2 z-50">
-              <div class="bg-white border-2 border-pink-200 rounded-[28px] p-2.5 shadow-[0_20px_50px_rgba(244,114,182,0.3),0_10px_25px_rgba(0,0,0,0.12)] overflow-hidden">
+            <div
+              class="absolute left-1/2 -translate-x-1/2 top-full pt-2.5 w-64 sm:w-72 opacity-0 invisible pointer-events-none group-hover:opacity-100 group-hover:visible group-hover:pointer-events-auto transition-all duration-200 transform group-hover:translate-y-0 translate-y-2 z-50">
+              <div
+                class="bg-white border-2 border-pink-200 rounded-[28px] p-2.5 shadow-[0_20px_50px_rgba(244,114,182,0.3),0_10px_25px_rgba(0,0,0,0.12)] overflow-hidden">
                 <div class="space-y-0.5">
-                  <a href="Features.html#feature-1" class="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 hover:text-pink-600 hover:bg-pink-50/80 hover:translate-x-1 transition-all">
-                    <span class="w-7 h-7 rounded-xl bg-pink-100 text-pink-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs">💬</span>
+                  <a href="Features.html#feature-1"
+                    class="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 hover:text-pink-600 hover:bg-pink-50/80 hover:translate-x-1 transition-all">
+                    <span
+                      class="w-7 h-7 rounded-xl bg-pink-100 text-pink-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs">💬</span>
                     <span class="truncate">Message + Reaction</span>
                   </a>
-                  <a href="Features.html#feature-2" class="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 hover:text-pink-600 hover:bg-pink-50/80 hover:translate-x-1 transition-all">
-                    <span class="w-7 h-7 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs">📞</span>
+                  <a href="Features.html#feature-2"
+                    class="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 hover:text-pink-600 hover:bg-pink-50/80 hover:translate-x-1 transition-all">
+                    <span
+                      class="w-7 h-7 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs">📞</span>
                     <span class="truncate">Voice & Video Call</span>
                   </a>
-                  <a href="Features.html#feature-4" class="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 hover:text-pink-600 hover:bg-pink-50/80 hover:translate-x-1 transition-all">
-                    <span class="w-7 h-7 rounded-xl bg-fuchsia-100 text-fuchsia-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs">🌸</span>
+                  <a href="Features.html#feature-4"
+                    class="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 hover:text-pink-600 hover:bg-pink-50/80 hover:translate-x-1 transition-all">
+                    <span
+                      class="w-7 h-7 rounded-xl bg-fuchsia-100 text-fuchsia-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs">🌸</span>
                     <span class="truncate">Daily Mood Share</span>
                   </a>
-                  <a href="Features.html#feature-5" class="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 hover:text-pink-600 hover:bg-pink-50/80 hover:translate-x-1 transition-all">
-                    <span class="w-7 h-7 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs">✨</span>
+                  <a href="Features.html#feature-5"
+                    class="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 hover:text-pink-600 hover:bg-pink-50/80 hover:translate-x-1 transition-all">
+                    <span
+                      class="w-7 h-7 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs">✨</span>
                     <span class="truncate">Interactive Gestures</span>
                   </a>
-                  <a href="Features.html#feature-6" class="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 hover:text-pink-600 hover:bg-pink-50/80 hover:translate-x-1 transition-all">
-                    <span class="w-7 h-7 rounded-xl bg-pink-100 text-pink-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs">🧸</span>
+                  <a href="Features.html#feature-6"
+                    class="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 hover:text-pink-600 hover:bg-pink-50/80 hover:translate-x-1 transition-all">
+                    <span
+                      class="w-7 h-7 rounded-xl bg-pink-100 text-pink-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs">🧸</span>
                     <span class="truncate">Stickers & Memes</span>
                   </a>
-                  <a href="Features.html#feature-7" class="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 hover:text-pink-600 hover:bg-pink-50/80 hover:translate-x-1 transition-all">
-                    <span class="w-7 h-7 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs">🎮</span>
+                  <a href="Features.html#feature-7"
+                    class="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 hover:text-pink-600 hover:bg-pink-50/80 hover:translate-x-1 transition-all">
+                    <span
+                      class="w-7 h-7 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs">🎮</span>
                     <span class="truncate">In-Call Party Games</span>
                   </a>
-                  <a href="Features.html#feature-8" class="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 hover:text-pink-600 hover:bg-pink-50/80 hover:translate-x-1 transition-all">
-                    <span class="w-7 h-7 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs">🤖</span>
+                  <a href="Features.html#feature-8"
+                    class="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 hover:text-pink-600 hover:bg-pink-50/80 hover:translate-x-1 transition-all">
+                    <span
+                      class="w-7 h-7 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs">🤖</span>
                     <span class="truncate">Jerry Bot AI</span>
                   </a>
-                  <a href="Features.html#feature-9" class="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 hover:text-pink-600 hover:bg-pink-50/80 hover:translate-x-1 transition-all">
-                    <span class="w-7 h-7 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs">🌈</span>
+                  <a href="Features.html#feature-9"
+                    class="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 hover:text-pink-600 hover:bg-pink-50/80 hover:translate-x-1 transition-all">
+                    <span
+                      class="w-7 h-7 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs">🌈</span>
                     <span class="truncate">Themes & Wallpapers</span>
                   </a>
-                  <a href="Features.html#feature-10" class="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 hover:text-pink-600 hover:bg-pink-50/80 hover:translate-x-1 transition-all">
-                    <span class="w-7 h-7 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs">🌍</span>
+                  <a href="Features.html#feature-10"
+                    class="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 hover:text-pink-600 hover:bg-pink-50/80 hover:translate-x-1 transition-all">
+                    <span
+                      class="w-7 h-7 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs">🌍</span>
                     <span class="truncate">Connect to People</span>
                   </a>
                 </div>
@@ -209,7 +295,8 @@
             </div>
           </div>
           <!-- Help Tab -->
-          <a href="Help.html" id="nav-help" class="juicy-tab-pill flex items-center gap-1.5 px-5 py-2 text-xs sm:text-sm font-bold transition-all duration-200">
+          <a href="Help.html" id="nav-help"
+            class="juicy-tab-pill flex items-center gap-1.5 px-5 py-2 text-xs sm:text-sm font-bold transition-all duration-200">
             <span class="text-sm">💌</span>
             <span>Help</span>
           </a>
@@ -218,27 +305,37 @@
         <!-- Right: Live Security Badge & Sign In Button -->
         <div class="hidden sm:flex items-center gap-3">
           <!-- Live Encrypted Pill -->
-          <div class="px-4 py-2 rounded-full bg-white/95 border border-pink-200/90 text-slate-700 text-xs font-bold flex items-center gap-2 shadow-sm">
+          <div
+            class="px-4 py-2 rounded-full bg-white/95 border border-pink-200/90 text-slate-700 text-xs font-bold flex items-center gap-2 shadow-sm">
             <span class="relative flex h-2 w-2">
-              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" style="box-shadow: 0 0 10px #10b981;"></span>
+              <span
+                class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"
+                style="box-shadow: 0 0 10px #10b981;"></span>
             </span>
             <span class="tracking-wide">End-to-End Encrypted</span>
           </div>
 
           <!-- Download on Google Play Button -->
-          <a href="https://play.google.com/store/apps/details?id=com.juicychat.app" target="_blank" rel="noopener noreferrer" class="hidden lg:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900 hover:bg-black text-white text-xs font-bold shadow-sm hover:shadow-md hover:scale-105 active:scale-95 transition-all">
+          <a href="https://play.google.com/store/apps/details?id=com.juicychat.app" target="_blank"
+            rel="noopener noreferrer"
+            class="hidden lg:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900 hover:bg-black text-white text-xs font-bold shadow-sm hover:shadow-md hover:scale-105 active:scale-95 transition-all">
             <svg viewBox="0 0 466 512" class="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true">
-              <path fill="#EA4335" d="M199.9 237.8 1.4 470.17c7.22 24.57 30.16 41.81 55.8 41.81 11.16 0 20.93-2.79 29.3-8.37l244.16-139.46L199.9 237.8z"/>
-              <path fill="#FBBC04" d="m433.91 205.1-104.65-60-111.61 110.22 113.01 108.83 104.64-58.6c18.14-9.77 30.7-29.3 30.7-50.23-1.4-20.93-13.95-40.46-32.09-50.22z"/>
-              <path fill="#34A853" d="M199.42 273.45 329.27 145.1 87.9 8.37C79.53 2.79 68.36 0 57.2 0 30.7 0 6.98 18.14 1.4 41.86l198.02 231.59z"/>
-              <path fill="#4285F4" d="M1.39 41.86C0 46.04 0 51.63 0 57.2v397.64c0 5.57 0 9.76 1.4 15.34l216.27-214.86L1.39 41.86z"/>
+              <path fill="#EA4335"
+                d="M199.9 237.8 1.4 470.17c7.22 24.57 30.16 41.81 55.8 41.81 11.16 0 20.93-2.79 29.3-8.37l244.16-139.46L199.9 237.8z" />
+              <path fill="#FBBC04"
+                d="m433.91 205.1-104.65-60-111.61 110.22 113.01 108.83 104.64-58.6c18.14-9.77 30.7-29.3 30.7-50.23-1.4-20.93-13.95-40.46-32.09-50.22z" />
+              <path fill="#34A853"
+                d="M199.42 273.45 329.27 145.1 87.9 8.37C79.53 2.79 68.36 0 57.2 0 30.7 0 6.98 18.14 1.4 41.86l198.02 231.59z" />
+              <path fill="#4285F4"
+                d="M1.39 41.86C0 46.04 0 51.63 0 57.2v397.64c0 5.57 0 9.76 1.4 15.34l216.27-214.86L1.39 41.86z" />
             </svg>
             <span>Google Play</span>
           </a>
 
           <!-- Active Sign In Button -->
-          <a href="WebScanner.html" class="juicy-tab-active px-6 py-2.5 text-xs sm:text-sm font-extrabold text-white flex items-center gap-1.5 active:scale-95 shadow-md">
+          <a href="WebScanner.html"
+            class="juicy-tab-active px-6 py-2.5 text-xs sm:text-sm font-extrabold text-white flex items-center gap-1.5 active:scale-95 shadow-md">
             <span>Sign In</span>
             <span>✨</span>
           </a>
@@ -246,9 +343,10 @@
 
         <!-- Mobile Hamburger Button -->
         <div class="md:hidden flex items-center">
-          <button id="mobile-toggle" type="button" class="p-2 rounded-full bg-pink-50 text-pink-600 border border-pink-200 hover:bg-pink-100 active:scale-95 transition focus:outline-none shadow-sm">
+          <button id="mobile-toggle" type="button"
+            class="p-2 rounded-full bg-pink-50 text-pink-600 border border-pink-200 hover:bg-pink-100 active:scale-95 transition focus:outline-none shadow-sm">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 6h16M4 12h16M4 18h16"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
         </div>
@@ -257,20 +355,25 @@
     </nav>
 
     <!-- Mobile Dropdown Menu -->
-    <div id="mobile-menu" class="hidden md:hidden mt-2 backdrop-blur-xl bg-white/95 border border-pink-200 rounded-3xl p-3 space-y-1.5 shadow-xl transition-all duration-300">
-      <a href="Home.html" class="flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-semibold text-slate-700 hover:bg-pink-50 hover:text-pink-600 transition-colors">
+    <div id="mobile-menu"
+      class="hidden md:hidden mt-2 backdrop-blur-xl bg-white/95 border border-pink-200 rounded-3xl p-3 space-y-1.5 shadow-xl transition-all duration-300">
+      <a href="Home.html"
+        class="flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-semibold text-slate-700 hover:bg-pink-50 hover:text-pink-600 transition-colors">
         <span>🏠</span>
         <span>Home</span>
       </a>
-      <a href="Features.html" class="flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-semibold text-slate-700 hover:bg-pink-50 hover:text-pink-600 transition-colors">
+      <a href="Features.html"
+        class="flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-semibold text-slate-700 hover:bg-pink-50 hover:text-pink-600 transition-colors">
         <span>✨</span>
         <span>Features</span>
       </a>
-      <a href="Help.html" class="flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-semibold text-slate-700 hover:bg-pink-50 hover:text-pink-600 transition-colors">
+      <a href="Help.html"
+        class="flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-semibold text-slate-700 hover:bg-pink-50 hover:text-pink-600 transition-colors">
         <span>💌</span>
         <span>Help</span>
       </a>
-      <a href="WebScanner.html" class="juicy-tab-active flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold text-white shadow-md">
+      <a href="WebScanner.html"
+        class="juicy-tab-active flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold text-white shadow-md">
         <span>📱</span>
         <span>Web Sign In</span>
       </a>
@@ -278,13 +381,15 @@
   </div>
 
   <!-- ==================== MAIN CONTENT AREA (EXACT SAME 1280PX CONTAINER) ==================== -->
-  <main class="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mt-6 mb-8 flex flex-col lg:flex-row items-stretch gap-6">
+  <main
+    class="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mt-6 mb-8 flex flex-col lg:flex-row items-stretch gap-6">
 
     <!-- ══ LEFT: QR CODE GLASS CARD ══ -->
     <div class="w-full lg:w-[320px] flex-shrink-0 juicy-glass-card p-6 sm:p-7 flex flex-col justify-between">
       <div>
         <div class="flex items-center gap-3 mb-5">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-pink-500 to-rose-500 flex items-center justify-center text-white shadow-md shadow-pink-500/30 text-lg">
+          <div
+            class="w-10 h-10 rounded-xl bg-gradient-to-tr from-pink-500 to-rose-500 flex items-center justify-center text-white shadow-md shadow-pink-500/30 text-lg">
             📷
           </div>
           <div>
@@ -294,9 +399,13 @@
         </div>
 
         <!-- Realistic QR Mockup Box with Laser Scan Line -->
-        <div class="relative w-52 h-52 sm:w-56 sm:h-56 mx-auto rounded-3xl bg-white p-3 flex items-center justify-center overflow-hidden" style="animation: qrGlow 3s ease-in-out infinite;">
-          <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=http://localhost:5000/signin" alt="Juicy Web QR" class="w-full h-full object-contain rounded-2xl">
-          <div class="absolute top-3 left-3 right-3 h-0.5 bg-gradient-to-r from-transparent via-pink-500 to-transparent" style="animation: scanLaser 2.4s ease-in-out infinite;"></div>
+        <div
+          class="relative w-52 h-52 sm:w-56 sm:h-56 mx-auto rounded-3xl bg-white p-3 flex items-center justify-center overflow-hidden"
+          style="animation: qrGlow 3s ease-in-out infinite;">
+          <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https://juicyapp.in/signin"
+            alt="Juicy Web QR" class="w-full h-full object-contain rounded-2xl">
+          <div class="absolute top-3 left-3 right-3 h-0.5 bg-gradient-to-r from-transparent via-pink-500 to-transparent"
+            style="animation: scanLaser 2.4s ease-in-out infinite;"></div>
         </div>
 
         <p class="text-center text-xs text-slate-500 mt-4 font-semibold flex items-center justify-center gap-1.5">
@@ -307,7 +416,8 @@
 
       <div class="mt-6 pt-4 border-t border-pink-100 flex items-center justify-between">
         <span class="text-xs font-bold text-slate-600">Quick Pairing</span>
-        <button type="button" onclick="location.reload()" class="text-xs font-extrabold text-pink-600 hover:text-pink-700 bg-pink-50 px-3 py-1.5 rounded-full border border-pink-200 transition-all hover:scale-105 active:scale-95">
+        <button type="button" onclick="location.reload()"
+          class="text-xs font-extrabold text-pink-600 hover:text-pink-700 bg-pink-50 px-3 py-1.5 rounded-full border border-pink-200 transition-all hover:scale-105 active:scale-95">
           🔄 Refresh QR
         </button>
       </div>
@@ -318,23 +428,28 @@
       <div>
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
           <div>
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-pink-100 text-pink-700 mb-2">
+            <span
+              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-pink-100 text-pink-700 mb-2">
               <span>✨</span> Alternative Method
             </span>
             <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Link with 5-Digit Desktop Code</h2>
           </div>
-          <div class="flex items-center gap-2 text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200 self-start sm:self-auto">
+          <div
+            class="flex items-center gap-2 text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200 self-start sm:self-auto">
             <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
             Direct Socket Ready
           </div>
         </div>
 
         <p class="text-sm text-slate-600 leading-relaxed font-medium mb-6">
-          On your mobile device: Open <strong class="text-slate-800">Juicy</strong> &gt; Tap <strong class="text-slate-800">Settings</strong> &gt; Select <strong class="text-slate-800">Linked Devices</strong> &gt; Enter the 5 digits below or scan the QR code.
+          On your mobile device: Open <strong class="text-slate-800">Juicy</strong> &gt; Tap <strong
+            class="text-slate-800">Settings</strong> &gt; Select <strong class="text-slate-800">Linked Devices</strong>
+          &gt; Enter the 5 digits below or scan the QR code.
         </p>
 
         <!-- 5-Digit Input Fields -->
-        <div class="bg-white/80 border border-pink-200/80 rounded-3xl p-6 sm:p-8 shadow-sm mb-6 flex flex-col items-center">
+        <div
+          class="bg-white/80 border border-pink-200/80 rounded-3xl p-6 sm:p-8 shadow-sm mb-6 flex flex-col items-center">
           <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Enter 5-Digit Desktop Code</p>
           <div class="flex items-center gap-2.5 sm:gap-3.5 justify-center" id="digitInputs">
             <input type="text" maxlength="1" class="digit-box" data-idx="0" inputmode="numeric" autofocus>
@@ -343,28 +458,36 @@
             <input type="text" maxlength="1" class="digit-box" data-idx="3" inputmode="numeric">
             <input type="text" maxlength="1" class="digit-box" data-idx="4" inputmode="numeric">
           </div>
-          <p id="codeStatus" class="text-xs font-semibold text-pink-600 mt-4 min-h-[16px]">Ready to type or paste digits</p>
+          <p id="codeStatus" class="text-xs font-semibold text-pink-600 mt-4 min-h-[16px]">Ready to type or paste digits
+          </p>
         </div>
 
         <!-- 3 Simple Step Badges -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div class="p-3.5 rounded-2xl bg-white/70 border border-pink-100 flex items-center gap-3">
-            <div class="w-8 h-8 rounded-xl bg-pink-100 text-pink-600 font-black text-xs flex items-center justify-center flex-shrink-0">1</div>
+            <div
+              class="w-8 h-8 rounded-xl bg-pink-100 text-pink-600 font-black text-xs flex items-center justify-center flex-shrink-0">
+              1</div>
             <span class="text-xs font-bold text-slate-700 leading-tight">Open Juicy on Mobile</span>
           </div>
           <div class="p-3.5 rounded-2xl bg-white/70 border border-pink-100 flex items-center gap-3">
-            <div class="w-8 h-8 rounded-xl bg-rose-100 text-rose-600 font-black text-xs flex items-center justify-center flex-shrink-0">2</div>
+            <div
+              class="w-8 h-8 rounded-xl bg-rose-100 text-rose-600 font-black text-xs flex items-center justify-center flex-shrink-0">
+              2</div>
             <span class="text-xs font-bold text-slate-700 leading-tight">Tap Linked Devices</span>
           </div>
           <div class="p-3.5 rounded-2xl bg-white/70 border border-pink-100 flex items-center gap-3">
-            <div class="w-8 h-8 rounded-xl bg-purple-100 text-purple-600 font-black text-xs flex items-center justify-center flex-shrink-0">3</div>
+            <div
+              class="w-8 h-8 rounded-xl bg-purple-100 text-purple-600 font-black text-xs flex items-center justify-center flex-shrink-0">
+              3</div>
             <span class="text-xs font-bold text-slate-700 leading-tight">Confirm & Enjoy Web Chat</span>
           </div>
         </div>
       </div>
 
       <!-- Footer Info Bar inside Card -->
-      <div class="mt-6 pt-4 border-t border-pink-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 font-medium">
+      <div
+        class="mt-6 pt-4 border-t border-pink-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 font-medium">
         <span class="flex items-center gap-1.5">
           <span>🔒</span> Private end-to-end encrypted session
         </span>
@@ -376,7 +499,8 @@
 
   <!-- ==================== FOOTER GLASS PILL ==================== -->
   <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mb-6 flex justify-center">
-    <div class="px-5 py-2 rounded-full bg-white/60 border border-pink-200/80 backdrop-blur-xl text-slate-600 text-xs font-semibold flex items-center gap-2 shadow-sm">
+    <div
+      class="px-5 py-2 rounded-full bg-white/60 border border-pink-200/80 backdrop-blur-xl text-slate-600 text-xs font-semibold flex items-center gap-2 shadow-sm">
       <span>📱</span>
       <span>Juicy Web links securely to your mobile account. Your messages stay private.</span>
       <span>🔒</span>
@@ -435,7 +559,7 @@
 
   <!-- Seamless SPA Link Interceptor -->
   <script>
-    document.addEventListener('click', function(e) {
+    document.addEventListener('click', function (e) {
       const link = e.target.closest('a');
       if (!link) return;
       const href = link.getAttribute('href');
@@ -468,4 +592,5 @@
     });
   </script>
 </body>
+
 </html>

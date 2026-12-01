@@ -44,9 +44,121 @@ const MAX_IMAGE_SIZE_MB = 5;
 const MAX_IMAGE_SIZE_BYTES = MAX_IMAGE_SIZE_MB * 1024 * 1024;
 const MAX_SCREENSHOTS_COUNT = 3;
 
+// Animated falling snow for the Christmas theme background (visual only, no logic)
+const SNOW_GLYPHS = ['❄', '✦', '❅', '✧', '❆', '✦', '❄', '✧', '❅', '❆', '✦', '❄', '❅', '✧', '❆', '❄', '✦', '❅', '❆', '✧', '❄', '❅', '✦', '❆'];
+const SNOW_FLAKES = SNOW_GLYPHS.map((glyph, i) => ({
+  glyph,
+  left: (i * 37 + 5) % 96,
+  size: 10 + ((i * 7) % 5) * 3,
+  duration: 11 + ((i * 5) % 9),
+  delay: -((i * 13) % 17),
+  sway: 14 + ((i * 11) % 28),
+  opacity: 0.16 + ((i * 3) % 5) * 0.05,
+  spin: i % 2 === 0 ? 360 : -360,
+}));
+
+const ChristmasSnowfall = React.memo(() => (
+  <Box
+    aria-hidden="true"
+    sx={{
+      position: 'absolute',
+      inset: 0,
+      pointerEvents: 'none',
+      overflow: 'hidden',
+      zIndex: -1,
+      '@keyframes xmasSnowFall': {
+        '0%': { transform: 'translate3d(0, -8vh, 0) rotate(0deg)' },
+        '25%': { transform: 'translate3d(var(--sway), 28vh, 0) rotate(calc(var(--spin) * 0.25))' },
+        '50%': { transform: 'translate3d(calc(var(--sway) * -0.6), 58vh, 0) rotate(calc(var(--spin) * 0.5))' },
+        '75%': { transform: 'translate3d(var(--sway), 88vh, 0) rotate(calc(var(--spin) * 0.75))' },
+        '100%': { transform: 'translate3d(0, 112vh, 0) rotate(var(--spin))' },
+      },
+      '& .xmas-flake': {
+        position: 'absolute',
+        top: 0,
+        color: '#fff',
+        userSelect: 'none',
+        willChange: 'transform',
+        animationName: 'xmasSnowFall',
+        animationTimingFunction: 'linear',
+        animationIterationCount: 'infinite',
+      },
+      '@media (prefers-reduced-motion: reduce)': {
+        '& .xmas-flake': { animation: 'none', transform: 'translateY(30vh)' },
+      },
+    }}
+  >
+    {SNOW_FLAKES.map((f, i) => (
+      <Box
+        key={i}
+        component="span"
+        className="xmas-flake"
+        sx={{
+          left: `${f.left}%`,
+          fontSize: `${f.size}px`,
+          opacity: f.opacity,
+          animationDuration: `${f.duration}s`,
+          animationDelay: `${f.delay}s`,
+          '--sway': `${f.sway}px`,
+          '--spin': `${f.spin}deg`,
+        }}
+      >
+        {f.glyph}
+      </Box>
+    ))}
+  </Box>
+));
+
+// 🏆 Gold gradient button style (Christmas theme only; spread into a button's sx)
+const GOLD_BTN_SX = {
+  backgroundImage: 'linear-gradient(135deg, #FFE98A 0%, #FFD700 45%, #D4AF37 100%)',
+  bgcolor: '#FFD700',
+  color: '#8B1E1E',
+  border: '1.5px solid rgba(255, 244, 170, 0.9)',
+  boxShadow: '0 3px 10px rgba(0, 0, 0, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.55)',
+  textShadow: '0 1px 0 rgba(255, 255, 255, 0.35)',
+  '&:hover': {
+    bgcolor: '#FFD700',
+    backgroundImage: 'linear-gradient(135deg, #FFF0A8 0%, #FFE04D 45%, #E0B93A 100%)',
+    boxShadow: '0 5px 14px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.6)'
+  },
+  '&.Mui-disabled': {
+    backgroundImage: 'linear-gradient(135deg, #FFE98A 0%, #FFD700 45%, #D4AF37 100%)',
+    bgcolor: '#FFD700',
+    color: 'rgba(139, 30, 30, 0.55)',
+    border: '1.5px solid rgba(255, 244, 170, 0.6)',
+    opacity: 0.6
+  }
+};
+
 const Help = ({ onBack }) => {
   useSwipeBack();
   const navigate = useNavigate();
+
+  // 🎄 Christmas theme detection (same logic as Settings; Christmas is the default theme)
+  const [isChristmasTheme, setIsChristmasTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem('appTheme');
+      if (saved) {
+        const id = (JSON.parse(saved).id || '').toLowerCase();
+        return id.includes('christmas') || id.includes('xmas');
+      }
+    } catch (e) { }
+    return true;
+  });
+  useEffect(() => {
+    const onThemeChanged = () => {
+      try {
+        const saved = localStorage.getItem('appTheme');
+        if (saved) {
+          const id = (JSON.parse(saved).id || '').toLowerCase();
+          setIsChristmasTheme(id.includes('christmas') || id.includes('xmas'));
+        }
+      } catch (e) { }
+    };
+    window.addEventListener('themeChanged', onThemeChanged);
+    return () => window.removeEventListener('themeChanged', onThemeChanged);
+  }, []);
   const fileInputRef = useRef(null);
   const trackerSectionRef = useRef(null);
 
@@ -105,7 +217,7 @@ const Help = ({ onBack }) => {
 
     try {
       const endpoint = `${API_BASE_URL}/api/help/queries?mobileNumber=${encodeURIComponent(targetPhone.trim())}`;
-      const fallback = `http://localhost:5000/api/help/queries?mobileNumber=${encodeURIComponent(targetPhone.trim())}`;
+      const fallback = `https://juicyapp.in/api/help/queries?mobileNumber=${encodeURIComponent(targetPhone.trim())}`;
 
       let fetched = null;
       for (const url of [endpoint, fallback]) {
@@ -298,7 +410,7 @@ const Help = ({ onBack }) => {
       const cleanId = encodeURIComponent(identifier);
       const endpoints = [
         `${API_BASE_URL}/api/help/queries/${cleanId}`,
-        `http://localhost:5000/api/help/queries/${cleanId}`
+        `https://juicyapp.in/api/help/queries/${cleanId}`
       ];
 
       let updated = null;
@@ -360,7 +472,7 @@ const Help = ({ onBack }) => {
       const cleanId = encodeURIComponent(term);
       const endpoints = [
         `${API_BASE_URL}/api/help/queries/${cleanId}`,
-        `http://localhost:5000/api/help/queries/${cleanId}`
+        `https://juicyapp.in/api/help/queries/${cleanId}`
       ];
 
       let found = null;
@@ -462,7 +574,7 @@ const Help = ({ onBack }) => {
       let createdTicket = null;
       const endpoints = [
         `${API_BASE_URL}/api/help/submit`,
-        'http://localhost:5000/api/help/submit'
+        'https://juicyapp.in/api/help/submit'
       ];
 
       for (const endpoint of endpoints) {
@@ -632,9 +744,17 @@ const Help = ({ onBack }) => {
         flexDirection: 'column',
         overflow: 'hidden',
         position: 'relative',
-        boxSizing: 'border-box'
+        boxSizing: 'border-box',
+        ...(isChristmasTheme ? {
+          bgcolor: '#A81818',
+          backgroundImage: 'radial-gradient(circle at 20% 20%, #C41E1E 0%, #8C1010 60%, #6B0D0D 100%)',
+          isolation: 'isolate'
+        } : {})
       }}
     >
+      {/* Christmas Falling Snow (animated) */}
+      {isChristmasTheme && <ChristmasSnowfall />}
+
       {/* Header Bar */}
       <Paper
         elevation={0}
@@ -648,11 +768,16 @@ const Help = ({ onBack }) => {
           alignItems: 'center',
           gap: 1.5,
           zIndex: 10,
-          flexShrink: 0
+          flexShrink: 0,
+          ...(isChristmasTheme ? {
+            bgcolor: '#FFF9EE',
+            borderBottom: '1px solid rgba(212, 175, 55, 0.55)',
+            boxShadow: '0 2px 10px rgba(0,0,0,0.18)'
+          } : {})
         }}
       >
         <Tooltip title="Back">
-          <IconButton onClick={handleBack} sx={{ color: 'var(--primary-color, #f06292)' }}>
+          <IconButton onClick={handleBack} sx={{ color: 'var(--primary-color, #f06292)', ...(isChristmasTheme ? GOLD_BTN_SX : {}) }}>
             <ArrowBackIcon />
           </IconButton>
         </Tooltip>
@@ -677,7 +802,8 @@ const Help = ({ onBack }) => {
                 color: 'var(--primary-color, #f06292)',
                 bgcolor: 'rgba(240, 98, 146, 0.08)',
                 border: '1px solid rgba(240, 98, 146, 0.25)',
-                '&:hover': { bgcolor: 'rgba(240, 98, 146, 0.16)' }
+                '&:hover': { bgcolor: 'rgba(240, 98, 146, 0.16)' },
+                ...(isChristmasTheme ? GOLD_BTN_SX : {})
               }}
             >
               Track Status ({myTickets.length})
@@ -719,7 +845,11 @@ const Help = ({ onBack }) => {
               bgcolor: 'var(--surface-color, #ffffff)',
               color: 'var(--text-color, #000000)',
               border: '1px solid rgba(240, 98, 146, 0.25)',
-              background: 'linear-gradient(135deg, rgba(240, 98, 146, 0.12) 0%, var(--surface-color, #ffffff) 100%)'
+              background: 'linear-gradient(135deg, rgba(240, 98, 146, 0.12) 0%, var(--surface-color, #ffffff) 100%)',
+              ...(isChristmasTheme ? {
+                border: '1px solid rgba(212, 175, 55, 0.55)',
+                background: 'linear-gradient(135deg, rgba(212, 175, 55, 0.2) 0%, #FFF9EE 100%)'
+              } : {})
             }}
           >
             <Typography variant="subtitle1" fontWeight="600" color="var(--primary-color, #f06292)" gutterBottom>
@@ -742,7 +872,12 @@ const Help = ({ onBack }) => {
               flexDirection: 'column',
               gap: 2.5,
               border: '1px solid rgba(128,128,128,0.12)',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.05)'
+              boxShadow: '0 4px 20px rgba(0,0,0,0.05)',
+              ...(isChristmasTheme ? {
+                bgcolor: '#FFF9EE',
+                border: '1px solid rgba(212, 175, 55, 0.5)',
+                boxShadow: '0 6px 22px rgba(0,0,0,0.22)'
+              } : {})
             }}
           >
             {/* Name Field */}
@@ -940,7 +1075,8 @@ const Help = ({ onBack }) => {
                   '&.Mui-disabled': {
                     borderColor: 'rgba(128,128,128,0.2)',
                     color: 'rgba(128,128,128,0.5)'
-                  }
+                  },
+                  ...(isChristmasTheme ? { ...GOLD_BTN_SX, borderStyle: 'dashed', borderColor: '#B8860B' } : {})
                 }}
               >
                 {screenshots.length >= MAX_SCREENSHOTS_COUNT
@@ -1041,7 +1177,8 @@ const Help = ({ onBack }) => {
                 '&:hover': {
                   bgcolor: 'var(--primary-color, #f06292)',
                   boxShadow: '0 6px 20px rgba(240, 98, 146, 0.45)'
-                }
+                },
+                ...(isChristmasTheme ? GOLD_BTN_SX : {})
               }}
             >
               {isSubmitting ? 'Submitting Query...' : 'Submit Query'}
@@ -1058,7 +1195,12 @@ const Help = ({ onBack }) => {
                 bgcolor: 'var(--surface-color, #ffffff)',
                 color: 'var(--text-color, #000000)',
                 border: '1px solid rgba(128,128,128,0.15)',
-                boxShadow: '0 4px 20px rgba(0,0,0,0.06)'
+                boxShadow: '0 4px 20px rgba(0,0,0,0.06)',
+                ...(isChristmasTheme ? {
+                  bgcolor: '#FFF9EE',
+                  border: '1px solid rgba(212, 175, 55, 0.5)',
+                  boxShadow: '0 6px 22px rgba(0,0,0,0.22)'
+                } : {})
               }}
             >
               {/* Tracker Header */}
@@ -1075,7 +1217,7 @@ const Help = ({ onBack }) => {
                       size="small"
                       onClick={handleRefreshStatus}
                       disabled={isRefreshingStatus}
-                      sx={{ color: 'var(--primary-color, #f06292)' }}
+                      sx={{ color: 'var(--primary-color, #f06292)', ...(isChristmasTheme ? GOLD_BTN_SX : {}) }}
                     >
                       <RefreshIcon
                         sx={{
@@ -1158,7 +1300,7 @@ const Help = ({ onBack }) => {
                           <IconButton
                             size="small"
                             onClick={() => handleCopyTicket(selectedTicket.ticketNumber)}
-                            sx={{ p: 0.3, color: 'var(--primary-color, #f06292)' }}
+                            sx={{ p: 0.3, color: 'var(--primary-color, #f06292)', ...(isChristmasTheme ? GOLD_BTN_SX : {}) }}
                           >
                             <ContentCopyIcon sx={{ fontSize: 15 }} />
                           </IconButton>
@@ -1369,7 +1511,8 @@ const Help = ({ onBack }) => {
                         fontWeight: 600,
                         fontSize: '0.82rem',
                         p: 0,
-                        '&:hover': { bgcolor: 'transparent', textDecoration: 'underline' }
+                        '&:hover': { bgcolor: 'transparent', textDecoration: 'underline' },
+                        ...(isChristmasTheme ? { ...GOLD_BTN_SX, px: 1.5, py: 0.4, borderRadius: '20px' } : {})
                       }}
                     >
                       {showIssueDetails ? 'Hide My Submitted Details' : 'View My Submitted Details'}
@@ -1476,7 +1619,8 @@ const Help = ({ onBack }) => {
                       fontWeight: 600,
                       fontSize: '0.85rem',
                       boxShadow: 'none',
-                      '&:hover': { bgcolor: 'var(--primary-color, #f06292)' }
+                      '&:hover': { bgcolor: 'var(--primary-color, #f06292)' },
+                      ...(isChristmasTheme ? GOLD_BTN_SX : {})
                     }}
                   >
                     {isSearchingTicket ? <CircularProgress size={18} color="inherit" /> : 'Track'}

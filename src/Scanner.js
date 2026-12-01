@@ -61,6 +61,20 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
   const [logOutTarget, setLogOutTarget] = useState(null);
 
   // Theme & Dark mode detection matching Settings.js
+  const readIsChristmas = () => {
+    try {
+      const saved = localStorage.getItem('appTheme');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        const id = (parsed.id || '').toLowerCase();
+        return id.includes('christmas') || id.includes('xmas');
+      }
+    } catch (e) {}
+    return false;
+  };
+
+  const [isChristmasTheme, setIsChristmasTheme] = useState(readIsChristmas);
+
   const [isDark, setIsDark] = useState(() => {
     try {
       const saved = localStorage.getItem('appTheme');
@@ -83,6 +97,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
   useEffect(() => {
     const handleThemeChange = () => {
       setThemeKey(prev => prev + 1);
+      setIsChristmasTheme(readIsChristmas());
       try {
         const saved = localStorage.getItem('appTheme');
         if (saved) {
@@ -606,16 +621,20 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
       PaperProps={{
         sx: {
           borderRadius: isMobile ? 0 : '28px',
-          bgcolor: isDark ? 'rgba(24, 18, 34, 0.96)' : 'var(--surface-color, rgba(255, 255, 255, 0.96))',
+          bgcolor: isChristmasTheme
+            ? '#FAF3E6'
+            : isDark ? 'rgba(24, 18, 34, 0.96)' : 'var(--surface-color, rgba(255, 255, 255, 0.96))',
           backdropFilter: 'blur(20px)',
           WebkitBackdropFilter: 'blur(20px)',
-          color: isDark ? '#f8fafc' : '#0f172a',
+          color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'),
           overflow: 'hidden',
-          backgroundImage: isDark
-            ? 'radial-gradient(circle at 90% 10%, rgba(255, 255, 255, 0.04) 0%, transparent 50%)'
-            : 'radial-gradient(circle at 90% 10%, rgba(0, 0, 0, 0.02) 0%, transparent 50%)',
-          border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
-          boxShadow: isDark ? '0 24px 60px rgba(0, 0, 0, 0.5)' : '0 24px 60px rgba(255, 45, 108, 0.16)',
+          backgroundImage: isChristmasTheme
+            ? 'radial-gradient(circle at 90% 10%, rgba(223, 183, 85, 0.08) 0%, transparent 60%)'
+            : isDark
+              ? 'radial-gradient(circle at 90% 10%, rgba(255, 255, 255, 0.04) 0%, transparent 50%)'
+              : 'radial-gradient(circle at 90% 10%, rgba(0, 0, 0, 0.02) 0%, transparent 50%)',
+          border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)'),
+          boxShadow: isChristmasTheme ? '0 24px 60px rgba(139, 30, 30, 0.28)' : (isDark ? '0 24px 60px rgba(0, 0, 0, 0.5)' : '0 24px 60px rgba(255, 45, 108, 0.16)'),
           fontFamily: 'Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           display: 'flex',
           flexDirection: 'column',
@@ -634,8 +653,8 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
             justifyContent: 'space-between',
             px: { xs: 2.5, sm: 3 },
             py: 2.2,
-            bgcolor: isDark ? 'rgba(24, 18, 34, 0.98)' : 'rgba(255, 255, 255, 0.98)',
-            borderBottom: isDark ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid rgba(0, 0, 0, 0.06)',
+            bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(24, 18, 34, 0.98)' : 'rgba(255, 255, 255, 0.98)'),
+            borderBottom: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid rgba(0, 0, 0, 0.06)'),
             position: 'sticky',
             top: 0,
             zIndex: 10,
@@ -646,13 +665,15 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                   width: 42,
                   height: 42,
                   borderRadius: '14px',
-                  background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
-                  color: '#ffffff',
+                  background: isChristmasTheme
+                    ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
+                    : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                  color: isChristmasTheme ? '#8B1E1E' : '#ffffff',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  boxShadow: '0 4px 14px rgba(0, 0, 0, 0.15)',
-                  border: '1px solid rgba(255, 255, 255, 0.25)'
+                  boxShadow: isChristmasTheme ? '0 4px 14px rgba(139, 30, 30, 0.2)' : '0 4px 14px rgba(0, 0, 0, 0.15)',
+                  border: isChristmasTheme ? '1.5px solid #8B1E1E' : '1px solid rgba(255, 255, 255, 0.25)'
                 }}
               >
                 <DevicesIcon sx={{ fontSize: 22 }} />
@@ -663,18 +684,21 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                   sx={{
                     fontWeight: 800,
                     fontSize: '1.22rem',
-                    background: isDark
-                      ? 'linear-gradient(135deg, #ffffff 0%, var(--primary-color, #fda4af) 100%)'
-                      : 'linear-gradient(135deg, var(--text-color, #1e1b2e) 0%, var(--primary-color, #ff2d6c) 100%)',
-                    WebkitBackgroundClip: 'text',
-                    WebkitTextFillColor: 'transparent',
+                    background: isChristmasTheme
+                      ? 'none'
+                      : isDark
+                        ? 'linear-gradient(135deg, #ffffff 0%, var(--primary-color, #fda4af) 100%)'
+                        : 'linear-gradient(135deg, var(--text-color, #1e1b2e) 0%, var(--primary-color, #ff2d6c) 100%)',
+                    WebkitBackgroundClip: isChristmasTheme ? 'unset' : 'text',
+                    WebkitTextFillColor: isChristmasTheme ? 'initial' : 'transparent',
+                    color: isChristmasTheme ? '#1a1a1a' : undefined,
                     lineHeight: 1.2,
                     letterSpacing: '-0.3px',
                   }}
                 >
                   Linked Devices
                 </Typography>
-                <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', fontWeight: 500, display: 'block' }}>
+                <Typography variant="caption" sx={{ color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'), fontWeight: 500, display: 'block' }}>
                   Manage session logins & web access
                 </Typography>
               </Box>
@@ -683,14 +707,14 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
             <IconButton
               onClick={() => { setIsScanning(false); onClose(); }}
               sx={{
-                color: isDark ? '#94a3b8' : '#64748b',
-                bgcolor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.04)',
+                color: isChristmasTheme ? '#8B1E1E' : (isDark ? '#94a3b8' : '#64748b'),
+                bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.08)' : (isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.04)'),
                 borderRadius: '12px',
                 p: 1,
                 transition: 'all 0.2s ease',
                 '&:hover': {
-                  bgcolor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
-                  color: isDark ? '#ffffff' : '#0f172a',
+                  bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.16)' : (isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)'),
+                  color: isChristmasTheme ? '#8B1E1E' : (isDark ? '#ffffff' : '#0f172a'),
                   transform: 'scale(1.06)'
                 }
               }}
@@ -704,8 +728,8 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
           <Box sx={{ px: { xs: 2, sm: 3 }, pt: 2, pb: 0.5 }}>
             <Box
               sx={{
-                bgcolor: isDark ? 'rgba(0, 0, 0, 0.35)' : 'rgba(0, 0, 0, 0.035)',
-                border: isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(0,0,0,0.05)',
+                bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.06)' : (isDark ? 'rgba(0, 0, 0, 0.35)' : 'rgba(0, 0, 0, 0.035)'),
+                border: isChristmasTheme ? '1px solid rgba(139, 30, 30, 0.18)' : (isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(0,0,0,0.05)'),
                 borderRadius: '18px',
                 p: 0.6,
               }}
@@ -724,16 +748,19 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     fontWeight: 650,
                     fontSize: isMobile ? '0.84rem' : '0.9rem',
                     fontFamily: 'Poppins, sans-serif',
-                    color: isDark ? '#94a3b8' : '#64748b',
+                    color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'),
                     borderRadius: '14px',
                     transition: 'all 0.22s ease',
                     gap: 1,
                     py: 0.8,
                     '&.Mui-selected': {
-                      color: '#ffffff',
-                      background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                      color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
+                      background: isChristmasTheme
+                        ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                        : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                       fontWeight: 750,
-                      boxShadow: '0 4px 14px rgba(255, 45, 108, 0.3)',
+                      border: isChristmasTheme ? '1.5px solid #8B1E1E' : 'none',
+                      boxShadow: isChristmasTheme ? '0 4px 14px rgba(139, 30, 30, 0.2)' : '0 4px 14px rgba(255, 45, 108, 0.3)',
                     },
                   }
                 }}
@@ -747,7 +774,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
           <DialogContent
             sx={{
               p: { xs: 2.5, sm: 3 },
-              bgcolor: isDark ? 'transparent' : 'var(--background-color, #fff7fa)',
+              bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'transparent' : 'var(--background-color, #fff7fa)'),
               overflowY: 'auto',
               /* Sleek scrollbar matching Settings.js */
               '&::-webkit-scrollbar': {
@@ -757,7 +784,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                 bgcolor: 'transparent'
               },
               '&::-webkit-scrollbar-thumb': {
-                bgcolor: isDark ? 'rgba(255,255,255,0.12)' : 'var(--primary-color, rgba(255, 45, 108, 0.25))',
+                bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.25)' : (isDark ? 'rgba(255,255,255,0.12)' : 'var(--primary-color, rgba(255, 45, 108, 0.25))'),
                 borderRadius: '10px'
               }
             }}
@@ -790,14 +817,18 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                       width: 66,
                       height: 66,
                       borderRadius: '20px',
-                      background: isDark ? 'rgba(255, 45, 108, 0.12)' : 'rgba(255, 45, 108, 0.08)',
-                      border: isDark ? '1.5px solid rgba(255, 45, 108, 0.25)' : '1.5px solid rgba(255, 45, 108, 0.2)',
+                      background: isChristmasTheme
+                        ? '#FFF9EE'
+                        : (isDark ? 'rgba(255, 45, 108, 0.12)' : 'rgba(255, 45, 108, 0.08)'),
+                      border: isChristmasTheme
+                        ? '1.5px solid #8B1E1E'
+                        : (isDark ? '1.5px solid rgba(255, 45, 108, 0.25)' : '1.5px solid rgba(255, 45, 108, 0.2)'),
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      boxShadow: '0 8px 24px rgba(0,0,0,0.06)'
+                      boxShadow: isChristmasTheme ? '0 8px 24px rgba(139, 30, 30, 0.12)' : '0 8px 24px rgba(0,0,0,0.06)'
                     }}>
-                      <LaptopIcon sx={{ fontSize: 34, color: 'var(--primary-color, #ff2d6c)' }} />
+                      <LaptopIcon sx={{ fontSize: 34, color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)' }} />
                     </Box>
                   </Box>
 
@@ -807,7 +838,9 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     height: 4,
                     borderRadius: 2,
                     position: 'relative',
-                    background: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 45, 108, 0.15)',
+                    background: isChristmasTheme
+                      ? 'rgba(139, 30, 30, 0.15)'
+                      : (isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 45, 108, 0.15)'),
                     overflow: 'hidden'
                   }}>
                     <Box sx={{
@@ -816,7 +849,9 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                       left: 0,
                       height: '100%',
                       width: '35%',
-                      background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                      background: isChristmasTheme
+                        ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
+                        : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                       borderRadius: 2,
                       animation: 'linkFlow 2s infinite linear',
                       '@keyframes linkFlow': {
@@ -841,24 +876,28 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                       width: 66,
                       height: 66,
                       borderRadius: '20px',
-                      background: isDark ? 'rgba(255, 45, 108, 0.12)' : 'rgba(255, 45, 108, 0.08)',
-                      border: isDark ? '1.5px solid rgba(255, 45, 108, 0.25)' : '1.5px solid rgba(255, 45, 108, 0.2)',
+                      background: isChristmasTheme
+                        ? '#FFF9EE'
+                        : (isDark ? 'rgba(255, 45, 108, 0.12)' : 'rgba(255, 45, 108, 0.08)'),
+                      border: isChristmasTheme
+                        ? '1.5px solid #8B1E1E'
+                        : (isDark ? '1.5px solid rgba(255, 45, 108, 0.25)' : '1.5px solid rgba(255, 45, 108, 0.2)'),
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      boxShadow: '0 8px 24px rgba(0,0,0,0.06)'
+                      boxShadow: isChristmasTheme ? '0 8px 24px rgba(139, 30, 30, 0.12)' : '0 8px 24px rgba(0,0,0,0.06)'
                     }}>
-                      <PhoneIcon sx={{ fontSize: 34, color: 'var(--primary-color, #ff2d6c)' }} />
+                      <PhoneIcon sx={{ fontSize: 34, color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)' }} />
                     </Box>
                   </Box>
                 </Box>
 
                 {/* Info Text */}
                 <Box sx={{ textAlign: 'center', mb: 3.5, px: 1 }}>
-                  <Typography variant="body1" sx={{ fontWeight: 800, mb: 0.8, color: isDark ? '#f8fafc' : '#0f172a', fontFamily: 'Poppins, sans-serif', fontSize: '1.05rem' }}>
+                  <Typography variant="body1" sx={{ fontWeight: 800, mb: 0.8, color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'), fontFamily: 'Poppins, sans-serif', fontSize: '1.05rem' }}>
                     Use Juicy on other devices
                   </Typography>
-                  <Typography variant="body2" sx={{ color: isDark ? '#94a3b8' : '#64748b', maxWidth: 380, mx: 'auto', lineHeight: 1.55, fontSize: '0.86rem' }}>
+                  <Typography variant="body2" sx={{ color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'), maxWidth: 380, mx: 'auto', lineHeight: 1.55, fontSize: '0.86rem' }}>
                     Link devices to scan QR codes and keep chatting on your browser, laptop, or desktop smoothly.
                   </Typography>
                 </Box>
@@ -873,17 +912,20 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                       height: 48,
                       borderRadius: '24px',
                       textTransform: 'none',
-                      fontWeight: 700,
+                      fontWeight: 750,
                       fontSize: '0.9rem',
                       fontFamily: 'Poppins, sans-serif',
                       px: 3.5,
-                      background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
-                      color: '#fff',
-                      boxShadow: '0 6px 20px rgba(0, 0, 0, 0.2)',
+                      background: isChristmasTheme
+                        ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                        : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                      color: isChristmasTheme ? '#8B1E1E !important' : '#fff',
+                      border: isChristmasTheme ? '2px solid #8B1E1E !important' : 'none',
+                      boxShadow: isChristmasTheme ? '0 6px 20px rgba(139, 30, 30, 0.25)' : '0 6px 20px rgba(0, 0, 0, 0.2)',
                       transition: 'all 0.22s ease',
                       '&:hover': {
                         filter: 'brightness(1.08)',
-                        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.3)',
+                        boxShadow: isChristmasTheme ? '0 8px 24px rgba(139, 30, 30, 0.35)' : '0 8px 24px rgba(0, 0, 0, 0.3)',
                         transform: 'translateY(-2px)'
                       },
                       '&:active': { transform: 'scale(0.97)' }
@@ -900,17 +942,18 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                       height: 48,
                       borderRadius: '24px',
                       textTransform: 'none',
-                      fontWeight: 700,
+                      fontWeight: 750,
                       fontSize: '0.9rem',
                       fontFamily: 'Poppins, sans-serif',
                       px: 3.5,
-                      color: 'var(--primary-color, #ff2d6c)',
-                      borderColor: 'var(--primary-color, rgba(255, 45, 108, 0.4))',
-                      bgcolor: isDark ? 'rgba(255, 45, 108, 0.06)' : 'rgba(255, 45, 108, 0.04)',
+                      color: isChristmasTheme ? '#8B1E1E !important' : 'var(--primary-color, #ff2d6c)',
+                      borderColor: isChristmasTheme ? '#8B1E1E !important' : 'var(--primary-color, rgba(255, 45, 108, 0.4))',
+                      bgcolor: isChristmasTheme ? '#FFF9EE' : (isDark ? 'rgba(255, 45, 108, 0.06)' : 'rgba(255, 45, 108, 0.04)'),
+                      border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : undefined,
                       transition: 'all 0.22s ease',
                       '&:hover': {
-                        borderColor: 'var(--primary-color, #ff2d6c)',
-                        bgcolor: isDark ? 'rgba(255, 45, 108, 0.12)' : 'rgba(255, 45, 108, 0.08)',
+                        borderColor: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
+                        bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.08)' : (isDark ? 'rgba(255, 45, 108, 0.12)' : 'rgba(255, 45, 108, 0.08)'),
                         transform: 'translateY(-2px)'
                       },
                       '&:active': { transform: 'scale(0.97)' }
@@ -926,7 +969,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     variant="subtitle2"
                     sx={{
                       fontWeight: 750,
-                      color: 'var(--primary-color, #ff2d6c)',
+                      color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
                       mb: 1.5,
                       px: 0.5,
                       letterSpacing: '0.04em',
@@ -939,16 +982,18 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
 
                   {fetchingDevices ? (
                     <Box sx={{ display: 'flex', justifyContent: 'center', py: 5 }}>
-                      <CircularProgress size={28} sx={{ color: 'var(--primary-color, #ff2d6c)' }} />
+                      <CircularProgress size={28} sx={{ color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)' }} />
                     </Box>
                   ) : linkedDevices.length === 0 ? (
                     <Card sx={{
                       borderRadius: '20px',
                       boxShadow: 'none',
-                      border: isDark ? '1.5px dashed rgba(255, 255, 255, 0.12)' : '1.5px dashed rgba(255, 45, 108, 0.25)',
-                      bgcolor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'var(--surface-color, #ffffff)',
+                      border: isChristmasTheme
+                        ? '1.5px dashed rgba(139, 30, 30, 0.35)'
+                        : (isDark ? '1.5px dashed rgba(255, 255, 255, 0.12)' : '1.5px dashed rgba(255, 45, 108, 0.25)'),
+                      bgcolor: isChristmasTheme ? '#FFF9EE' : (isDark ? 'rgba(255, 255, 255, 0.02)' : 'var(--surface-color, #ffffff)'),
                     }}>
-                      <CardContent sx={{ py: 4, textAlign: 'center', color: isDark ? '#94a3b8' : '#64748b', fontSize: '0.88rem' }}>
+                      <CardContent sx={{ py: 4, textAlign: 'center', color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'), fontSize: '0.88rem' }}>
                         No devices linked yet. Scan a QR code or generate a linking code to get started.
                       </CardContent>
                     </Card>
@@ -959,9 +1004,13 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                           key={dev._id}
                           sx={{
                             borderRadius: '20px',
-                            boxShadow: isDark ? '0 4px 16px rgba(0,0,0,0.25)' : '0 4px 16px rgba(0,0,0,0.04)',
-                            border: isDark ? '1px solid rgba(255, 255, 255, 0.07)' : '1px solid rgba(0, 0, 0, 0.06)',
-                            bgcolor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'var(--surface-color, #ffffff)',
+                            boxShadow: isChristmasTheme
+                              ? '0 4px 16px rgba(139, 30, 30, 0.08)'
+                              : (isDark ? '0 4px 16px rgba(0,0,0,0.25)' : '0 4px 16px rgba(0,0,0,0.04)'),
+                            border: isChristmasTheme
+                              ? '1.5px solid rgba(139, 30, 30, 0.2)'
+                              : (isDark ? '1px solid rgba(255, 255, 255, 0.07)' : '1px solid rgba(0, 0, 0, 0.06)'),
+                            bgcolor: isChristmasTheme ? '#FFF9EE' : (isDark ? 'rgba(255, 255, 255, 0.03)' : 'var(--surface-color, #ffffff)'),
                             overflow: 'hidden',
                             transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
                             animation: 'slideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both',
@@ -972,8 +1021,10 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                             },
                             '&:hover': {
                               transform: 'translateY(-2px)',
-                              boxShadow: isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(255, 45, 108, 0.08)',
-                              borderColor: 'var(--primary-color, rgba(255, 45, 108, 0.3))'
+                              boxShadow: isChristmasTheme
+                                ? '0 8px 24px rgba(139, 30, 30, 0.16)'
+                                : (isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(255, 45, 108, 0.08)'),
+                              borderColor: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, rgba(255, 45, 108, 0.3))'
                             }
                           }}
                         >
@@ -1010,9 +1061,13 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                                 width: 44,
                                 height: 44,
                                 borderRadius: '14px',
-                                bgcolor: isDark ? 'rgba(255, 45, 108, 0.12)' : 'rgba(255, 45, 108, 0.08)',
-                                color: 'var(--primary-color, #ff2d6c)',
-                                border: isDark ? '1px solid rgba(255, 45, 108, 0.25)' : '1px solid rgba(255, 45, 108, 0.2)'
+                                bgcolor: isChristmasTheme
+                                  ? 'rgba(139, 30, 30, 0.1)'
+                                  : (isDark ? 'rgba(255, 45, 108, 0.12)' : 'rgba(255, 45, 108, 0.08)'),
+                                color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
+                                border: isChristmasTheme
+                                  ? '1px solid rgba(139, 30, 30, 0.25)'
+                                  : (isDark ? '1px solid rgba(255, 45, 108, 0.25)' : '1px solid rgba(255, 45, 108, 0.2)')
                               }}>
                                 <LaptopIcon sx={{ fontSize: 22 }} />
                               </Avatar>
@@ -1020,7 +1075,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                             <ListItemText
                               primary={
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                  <Typography variant="body1" sx={{ fontWeight: 700, color: isDark ? '#f8fafc' : '#0f172a', fontFamily: 'Poppins, sans-serif', fontSize: '0.94rem' }}>
+                                  <Typography variant="body1" sx={{ fontWeight: 700, color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'), fontFamily: 'Poppins, sans-serif', fontSize: '0.94rem' }}>
                                     {dev.browserName} ({dev.osName})
                                   </Typography>
                                   <Box sx={{
@@ -1034,10 +1089,10 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                               }
                               secondary={
                                 <Box component="span" sx={{ display: 'flex', flexDirection: 'column', gap: 0.4, mt: 0.4 }}>
-                                  <Typography component="span" variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', display: 'block', fontSize: '0.78rem' }}>
+                                  <Typography component="span" variant="caption" sx={{ color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'), display: 'block', fontSize: '0.78rem' }}>
                                     {dev.deviceName} • IP: {dev.ipAddress}
                                   </Typography>
-                                  <Typography component="span" variant="caption" sx={{ color: isDark ? '#64748b' : '#94a3b8', display: 'block', fontSize: '0.73rem' }}>
+                                  <Typography component="span" variant="caption" sx={{ color: isChristmasTheme ? '#8c7676' : (isDark ? '#64748b' : '#94a3b8'), display: 'block', fontSize: '0.73rem' }}>
                                     Linked on {new Date(dev.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
                                   </Typography>
                                 </Box>
@@ -1062,9 +1117,13 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
               }}>
                 <Card sx={{
                   borderRadius: '24px',
-                  boxShadow: isDark ? '0 16px 40px rgba(0,0,0,0.4)' : '0 16px 40px rgba(255, 45, 108, 0.1)',
-                  border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(255, 45, 108, 0.2)',
-                  bgcolor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'var(--surface-color, #ffffff)',
+                  boxShadow: isChristmasTheme
+                    ? '0 16px 40px rgba(139, 30, 30, 0.18)'
+                    : (isDark ? '0 16px 40px rgba(0,0,0,0.4)' : '0 16px 40px rgba(255, 45, 108, 0.1)'),
+                  border: isChristmasTheme
+                    ? '1.5px solid #8B1E1E'
+                    : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(255, 45, 108, 0.2)'),
+                  bgcolor: isChristmasTheme ? '#FFF9EE' : (isDark ? 'rgba(255, 255, 255, 0.03)' : 'var(--surface-color, #ffffff)'),
                   p: { xs: 2.5, sm: 3.5 },
                   width: '100%',
                   maxWidth: 330,
@@ -1086,8 +1145,8 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     left: 14,
                     right: 14,
                     bottom: 14,
-                    border: '1.5px dashed var(--primary-color, #ff2d6c)',
-                    opacity: isDark ? 0.2 : 0.25,
+                    border: isChristmasTheme ? '1.5px dashed #8B1E1E' : '1.5px dashed var(--primary-color, #ff2d6c)',
+                    opacity: isChristmasTheme ? 0.35 : (isDark ? 0.2 : 0.25),
                     borderRadius: '20px',
                     pointerEvents: 'none'
                   }} />
@@ -1097,8 +1156,8 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     p: 2,
                     borderRadius: '18px',
                     bgcolor: '#ffffff',
-                    border: '1px solid rgba(0,0,0,0.08)',
-                    boxShadow: '0 4px 16px rgba(0,0,0,0.08)',
+                    border: isChristmasTheme ? '1.5px solid rgba(139, 30, 30, 0.2)' : '1px solid rgba(0,0,0,0.08)',
+                    boxShadow: isChristmasTheme ? '0 4px 16px rgba(139, 30, 30, 0.1)' : '0 4px 16px rgba(0,0,0,0.08)',
                     display: 'flex',
                     justifyContent: 'center',
                     alignItems: 'center',
@@ -1106,7 +1165,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     zIndex: 2
                   }}>
                     <img
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&color=f06292&data=${encodeURIComponent(user?.username || 'JuicyUser')}`}
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&color=${isChristmasTheme ? '8B1E1E' : 'f06292'}&data=${encodeURIComponent(user?.username || 'JuicyUser')}`}
                       alt="My QR Code"
                       style={{
                         width: 190,
@@ -1118,10 +1177,10 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                   </Box>
 
                   {/* Username */}
-                  <Typography variant="h6" sx={{ fontWeight: 800, color: isDark ? '#f8fafc' : '#0f172a', mb: 0.4, fontFamily: 'Poppins, sans-serif', fontSize: '1.15rem' }}>
+                  <Typography variant="h6" sx={{ fontWeight: 800, color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'), mb: 0.4, fontFamily: 'Poppins, sans-serif', fontSize: '1.15rem' }}>
                     @{user?.username || 'JuicyUser'}
                   </Typography>
-                  <Typography variant="body2" sx={{ color: isDark ? '#94a3b8' : '#64748b', textAlign: 'center', mb: 3, px: 1, fontSize: '0.85rem' }}>
+                  <Typography variant="body2" sx={{ color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'), textAlign: 'center', mb: 3, px: 1, fontSize: '0.85rem' }}>
                     Scan to connect and chat on Juicy
                   </Typography>
 
@@ -1137,16 +1196,19 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                         height: 42,
                         borderRadius: '21px',
                         textTransform: 'none',
-                        fontWeight: 700,
+                        fontWeight: 750,
                         fontSize: '0.85rem',
                         fontFamily: 'Poppins, sans-serif',
-                        background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
-                        color: '#fff',
-                        boxShadow: '0 4px 14px rgba(0, 0, 0, 0.18)',
+                        background: isChristmasTheme
+                          ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                          : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                        color: isChristmasTheme ? '#8B1E1E !important' : '#fff',
+                        border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
+                        boxShadow: isChristmasTheme ? '0 4px 14px rgba(139, 30, 30, 0.25)' : '0 4px 14px rgba(0, 0, 0, 0.18)',
                         transition: 'all 0.2s ease',
                         '&:hover': {
                           filter: 'brightness(1.08)',
-                          boxShadow: '0 6px 18px rgba(0, 0, 0, 0.25)',
+                          boxShadow: isChristmasTheme ? '0 6px 18px rgba(139, 30, 30, 0.35)' : '0 6px 18px rgba(0, 0, 0, 0.25)',
                           transform: 'translateY(-1px)'
                         },
                         '&:active': { transform: 'scale(0.97)' }
@@ -1164,16 +1226,17 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                         height: 42,
                         borderRadius: '21px',
                         textTransform: 'none',
-                        fontWeight: 700,
+                        fontWeight: 750,
                         fontSize: '0.85rem',
                         fontFamily: 'Poppins, sans-serif',
-                        color: 'var(--primary-color, #ff2d6c)',
-                        borderColor: 'var(--primary-color, rgba(255, 45, 108, 0.4))',
-                        bgcolor: isDark ? 'rgba(255, 45, 108, 0.06)' : 'rgba(255, 45, 108, 0.04)',
+                        color: isChristmasTheme ? '#8B1E1E !important' : 'var(--primary-color, #ff2d6c)',
+                        borderColor: isChristmasTheme ? '#8B1E1E !important' : 'var(--primary-color, rgba(255, 45, 108, 0.4))',
+                        bgcolor: isChristmasTheme ? '#FFF9EE' : (isDark ? 'rgba(255, 45, 108, 0.06)' : 'rgba(255, 45, 108, 0.04)'),
+                        border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : undefined,
                         transition: 'all 0.2s ease',
                         '&:hover': {
-                          borderColor: 'var(--primary-color, #ff2d6c)',
-                          bgcolor: isDark ? 'rgba(255, 45, 108, 0.12)' : 'rgba(255, 45, 108, 0.08)',
+                          borderColor: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
+                          bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.08)' : (isDark ? 'rgba(255, 45, 108, 0.12)' : 'rgba(255, 45, 108, 0.08)'),
                           transform: 'translateY(-1px)'
                         },
                         '&:active': { transform: 'scale(0.97)' }
@@ -1192,10 +1255,10 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                       textTransform: 'none',
                       fontWeight: 650,
                       fontFamily: 'Poppins, sans-serif',
-                      color: isDark ? '#94a3b8' : '#64748b',
+                      color: isChristmasTheme ? '#8B1E1E' : (isDark ? '#94a3b8' : '#64748b'),
                       fontSize: '0.8rem',
                       zIndex: 2,
-                      '&:hover': { color: 'var(--primary-color, #ff2d6c)' }
+                      '&:hover': { color: isChristmasTheme ? '#A81818' : 'var(--primary-color, #ff2d6c)' }
                     }}
                   >
                     Copy Username
@@ -1294,8 +1357,10 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                   width: 260,
                   height: 260,
                   position: 'relative',
-                  boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.65), 0 0 30px rgba(255, 45, 108, 0.35)',
-                  border: '1px solid rgba(255,255,255,0.15)',
+                  boxShadow: isChristmasTheme
+                    ? '0 0 0 9999px rgba(0, 0, 0, 0.65), 0 0 30px rgba(223, 183, 85, 0.4)'
+                    : '0 0 0 9999px rgba(0, 0, 0, 0.65), 0 0 30px rgba(255, 45, 108, 0.35)',
+                  border: isChristmasTheme ? '1px solid rgba(223, 183, 85, 0.3)' : '1px solid rgba(255,255,255,0.15)',
                   borderRadius: '26px',
                   overflow: 'hidden',
                   '&::before': {
@@ -1305,8 +1370,8 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     left: 0,
                     width: 32,
                     height: 32,
-                    borderTop: '4px solid var(--primary-color, #ff2d6c)',
-                    borderLeft: '4px solid var(--primary-color, #ff2d6c)',
+                    borderTop: isChristmasTheme ? '4px solid #dfb755' : '4px solid var(--primary-color, #ff2d6c)',
+                    borderLeft: isChristmasTheme ? '4px solid #dfb755' : '4px solid var(--primary-color, #ff2d6c)',
                     borderTopLeftRadius: '22px'
                   },
                   '&::after': {
@@ -1316,8 +1381,8 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     right: 0,
                     width: 32,
                     height: 32,
-                    borderTop: '4px solid var(--primary-color, #ff2d6c)',
-                    borderRight: '4px solid var(--primary-color, #ff2d6c)',
+                    borderTop: isChristmasTheme ? '4px solid #dfb755' : '4px solid var(--primary-color, #ff2d6c)',
+                    borderRight: isChristmasTheme ? '4px solid #dfb755' : '4px solid var(--primary-color, #ff2d6c)',
                     borderTopRightRadius: '22px'
                   }
                 }}>
@@ -1328,8 +1393,8 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     left: 0,
                     width: 32,
                     height: 32,
-                    borderBottom: '4px solid var(--primary-color, #ff2d6c)',
-                    borderLeft: '4px solid var(--primary-color, #ff2d6c)',
+                    borderBottom: isChristmasTheme ? '4px solid #dfb755' : '4px solid var(--primary-color, #ff2d6c)',
+                    borderLeft: isChristmasTheme ? '4px solid #dfb755' : '4px solid var(--primary-color, #ff2d6c)',
                     borderBottomLeftRadius: '22px'
                   }} />
                   <Box sx={{
@@ -1338,8 +1403,8 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     right: 0,
                     width: 32,
                     height: 32,
-                    borderBottom: '4px solid var(--primary-color, #ff2d6c)',
-                    borderRight: '4px solid var(--primary-color, #ff2d6c)',
+                    borderBottom: isChristmasTheme ? '4px solid #dfb755' : '4px solid var(--primary-color, #ff2d6c)',
+                    borderRight: isChristmasTheme ? '4px solid #dfb755' : '4px solid var(--primary-color, #ff2d6c)',
                     borderBottomRightRadius: '22px'
                   }} />
 
@@ -1349,8 +1414,10 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                     left: '6%',
                     width: '88%',
                     height: '3px',
-                    background: 'linear-gradient(90deg, transparent, #ff80ab, var(--primary-color, #ff2d6c), transparent)',
-                    boxShadow: '0 0 16px var(--primary-color, #ff2d6c)',
+                    background: isChristmasTheme
+                      ? 'linear-gradient(90deg, transparent, #dfb755, #8B1E1E, transparent)'
+                      : 'linear-gradient(90deg, transparent, #ff80ab, var(--primary-color, #ff2d6c), transparent)',
+                    boxShadow: isChristmasTheme ? '0 0 16px #dfb755' : '0 0 16px var(--primary-color, #ff2d6c)',
                     opacity: 0.95,
                     animation: 'scanAnimation 2.4s infinite ease-in-out',
                     '@keyframes scanAnimation': {
@@ -1423,24 +1490,26 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
         PaperProps={{
           sx: {
             borderRadius: '28px',
-            bgcolor: isDark ? '#1a1424' : '#ffffff',
-            color: isDark ? '#f8fafc' : '#0f172a',
+            bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? '#1a1424' : '#ffffff'),
+            color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'),
             maxWidth: 370,
             width: '90%',
             p: 1.5,
-            border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.08)',
-            boxShadow: '0 24px 60px rgba(0, 0, 0, 0.35)',
+            border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.08)'),
+            boxShadow: isChristmasTheme ? '0 24px 60px rgba(139, 30, 30, 0.28)' : '0 24px 60px rgba(0, 0, 0, 0.35)',
             backgroundImage: 'none'
           }
         }}
       >
-        <DialogTitle sx={{ fontWeight: 800, pt: 2, pb: 1, display: 'flex', alignItems: 'center', gap: 1.5, fontFamily: 'Poppins, sans-serif', fontSize: '1.2rem', color: isDark ? '#f8fafc' : '#0f172a' }}>
+        <DialogTitle sx={{ fontWeight: 800, pt: 2, pb: 1, display: 'flex', alignItems: 'center', gap: 1.5, fontFamily: 'Poppins, sans-serif', fontSize: '1.2rem', color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a') }}>
           <Box sx={{
             width: 40,
             height: 40,
             borderRadius: '12px',
-            bgcolor: isDark ? 'rgba(255, 45, 108, 0.15)' : 'rgba(255, 45, 108, 0.1)',
-            color: 'var(--primary-color, #ff2d6c)',
+            bgcolor: isChristmasTheme
+              ? 'rgba(139, 30, 30, 0.1)'
+              : (isDark ? 'rgba(255, 45, 108, 0.15)' : 'rgba(255, 45, 108, 0.1)'),
+            color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center'
@@ -1450,7 +1519,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
           Your Linking Code
         </DialogTitle>
         <DialogContent sx={{ px: 3 }}>
-          <Typography variant="body2" sx={{ color: isDark ? '#94a3b8' : '#64748b', mb: 3, lineHeight: 1.5 }}>
+          <Typography variant="body2" sx={{ color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'), mb: 3, lineHeight: 1.5 }}>
             Enter this 5-digit code on your desktop screen to authenticate the link.
           </Typography>
 
@@ -1461,15 +1530,19 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
                 sx={{
                   width: 48,
                   height: 54,
-                  bgcolor: isDark ? 'rgba(255, 45, 108, 0.12)' : 'rgba(255, 45, 108, 0.08)',
+                  bgcolor: isChristmasTheme
+                    ? '#FFF9EE'
+                    : (isDark ? 'rgba(255, 45, 108, 0.12)' : 'rgba(255, 45, 108, 0.08)'),
                   borderRadius: '14px',
-                  border: isDark ? '1.5px solid rgba(255, 45, 108, 0.35)' : '1.5px solid rgba(255, 45, 108, 0.25)',
+                  border: isChristmasTheme
+                    ? '1.5px solid #8B1E1E'
+                    : (isDark ? '1.5px solid rgba(255, 45, 108, 0.35)' : '1.5px solid rgba(255, 45, 108, 0.25)'),
                   display: 'flex',
                   justifyContent: 'center',
                   alignItems: 'center',
                   fontSize: '1.6rem',
                   fontWeight: 800,
-                  color: 'var(--primary-color, #ff2d6c)',
+                  color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
                   boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.06)'
                 }}
               >
@@ -1482,7 +1555,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
           <Button
             onClick={() => setGeneratedCodeOpen(false)}
             sx={{
-              color: isDark ? '#94a3b8' : '#64748b',
+              color: isChristmasTheme ? '#8B1E1E' : (isDark ? '#94a3b8' : '#64748b'),
               textTransform: 'none',
               fontWeight: 700,
               fontFamily: 'Poppins, sans-serif',
@@ -1504,29 +1577,33 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
         PaperProps={{
           sx: {
             borderRadius: '28px',
-            bgcolor: isDark ? '#1a1424' : '#ffffff',
-            color: isDark ? '#f8fafc' : '#0f172a',
+            bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? '#1a1424' : '#ffffff'),
+            color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'),
             maxWidth: 390,
             width: '90%',
             p: 1.5,
-            border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.08)',
-            boxShadow: '0 24px 60px rgba(0, 0, 0, 0.35)',
+            border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.08)'),
+            boxShadow: isChristmasTheme ? '0 24px 60px rgba(139, 30, 30, 0.28)' : '0 24px 60px rgba(0, 0, 0, 0.35)',
             backgroundImage: 'none'
           }
         }}
       >
-        <DialogTitle sx={{ fontWeight: 800, pt: 2, pb: 1, fontFamily: 'Poppins, sans-serif', fontSize: '1.25rem', color: isDark ? '#f8fafc' : '#0f172a' }}>
+        <DialogTitle sx={{ fontWeight: 800, pt: 2, pb: 1, fontFamily: 'Poppins, sans-serif', fontSize: '1.25rem', color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a') }}>
           Confirm Device Link?
         </DialogTitle>
         <DialogContent sx={{ px: 3 }}>
-          <Typography variant="body2" sx={{ color: isDark ? '#94a3b8' : '#64748b', mb: 2.5, lineHeight: 1.5 }}>
+          <Typography variant="body2" sx={{ color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'), mb: 2.5, lineHeight: 1.5 }}>
             Do you want to authorize and log in to the following desktop device?
           </Typography>
 
           <Card sx={{
-            bgcolor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(255, 45, 108, 0.04)',
+            bgcolor: isChristmasTheme
+              ? '#FFF9EE'
+              : (isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(255, 45, 108, 0.04)'),
             boxShadow: 'none',
-            border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(255, 45, 108, 0.15)',
+            border: isChristmasTheme
+              ? '1px solid rgba(139, 30, 30, 0.2)'
+              : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(255, 45, 108, 0.15)'),
             borderRadius: '18px',
             p: 0.5,
             mb: 1
@@ -1534,20 +1611,22 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
             <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                 <Avatar sx={{
-                  bgcolor: isDark ? 'rgba(255, 45, 108, 0.15)' : 'rgba(255, 45, 108, 0.1)',
-                  color: 'var(--primary-color, #ff2d6c)',
+                  bgcolor: isChristmasTheme
+                    ? 'rgba(139, 30, 30, 0.1)'
+                    : (isDark ? 'rgba(255, 45, 108, 0.15)' : 'rgba(255, 45, 108, 0.1)'),
+                  color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
                   width: 44,
                   height: 44,
                   borderRadius: '14px',
-                  border: '1px solid rgba(255, 45, 108, 0.2)'
+                  border: isChristmasTheme ? '1px solid rgba(139, 30, 30, 0.25)' : '1px solid rgba(255, 45, 108, 0.2)'
                 }}>
                   <LaptopIcon />
                 </Avatar>
                 <Box>
-                  <Typography variant="body2" sx={{ fontWeight: 700, color: isDark ? '#f8fafc' : '#0f172a' }}>
+                  <Typography variant="body2" sx={{ fontWeight: 700, color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a') }}>
                     {confirmBrowser?.browserName || 'Web Client'}
                   </Typography>
-                  <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', mt: 0.25, display: 'block' }}>
+                  <Typography variant="caption" sx={{ color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'), mt: 0.25, display: 'block' }}>
                     {confirmBrowser?.osName || 'Desktop OS'} • IP: {confirmBrowser?.ipAddress || '127.0.0.1'}
                   </Typography>
                 </Box>
@@ -1560,7 +1639,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
             onClick={() => handleConfirmLink(false)}
             disabled={confirmingLink}
             sx={{
-              color: isDark ? '#94a3b8' : '#64748b',
+              color: isChristmasTheme ? '#8B1E1E' : (isDark ? '#94a3b8' : '#64748b'),
               textTransform: 'none',
               fontWeight: 700,
               fontFamily: 'Poppins, sans-serif',
@@ -1576,15 +1655,18 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
             disabled={confirmingLink}
             variant="contained"
             sx={{
-              background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
-              color: '#fff',
+              background: isChristmasTheme
+                ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+              color: isChristmasTheme ? '#8B1E1E !important' : '#fff',
+              border: isChristmasTheme ? '2px solid #8B1E1E !important' : 'none',
               textTransform: 'none',
-              fontWeight: 700,
+              fontWeight: 750,
               fontFamily: 'Poppins, sans-serif',
               borderRadius: '18px',
               px: 3.5,
               py: 1,
-              boxShadow: '0 4px 14px rgba(255, 45, 108, 0.35)',
+              boxShadow: isChristmasTheme ? '0 4px 14px rgba(139, 30, 30, 0.25)' : '0 4px 14px rgba(255, 45, 108, 0.35)',
               '&:hover': {
                 filter: 'brightness(1.08)'
               },
@@ -1603,11 +1685,11 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
         PaperProps={{
           sx: {
             borderRadius: '28px',
-            bgcolor: isDark ? '#1a1424' : '#ffffff',
-            color: isDark ? '#f8fafc' : '#0f172a',
+            bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? '#1a1424' : '#ffffff'),
+            color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'),
             p: 1.5,
-            border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(239, 68, 68, 0.2)',
-            boxShadow: '0 24px 60px rgba(0,0,0,0.35)',
+            border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(239, 68, 68, 0.2)'),
+            boxShadow: isChristmasTheme ? '0 24px 60px rgba(139, 30, 30, 0.28)' : '0 24px 60px rgba(0,0,0,0.35)',
             backgroundImage: 'none'
           }
         }}
@@ -1627,7 +1709,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
           Unlink Device?
         </DialogTitle>
         <DialogContent sx={{ px: 3 }}>
-          <Typography variant="body2" sx={{ color: isDark ? '#cbd5e1' : '#64748b', lineHeight: 1.55 }}>
+          <Typography variant="body2" sx={{ color: isChristmasTheme ? '#6b5757' : (isDark ? '#cbd5e1' : '#64748b'), lineHeight: 1.55 }}>
             Are you sure you want to remotely log out and unlink <strong>{logOutTarget?.browserName}</strong> on <strong>{logOutTarget?.osName}</strong>?
           </Typography>
         </DialogContent>
@@ -1635,7 +1717,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
           <Button
             onClick={() => setLogOutTarget(null)}
             sx={{
-              color: isDark ? '#94a3b8' : '#64748b',
+              color: isChristmasTheme ? '#8B1E1E' : (isDark ? '#94a3b8' : '#64748b'),
               textTransform: 'none',
               fontWeight: 700,
               fontFamily: 'Poppins, sans-serif',
@@ -1651,7 +1733,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
             variant="contained"
             sx={{
               textTransform: 'none',
-              fontWeight: 700,
+              fontWeight: 750,
               fontFamily: 'Poppins, sans-serif',
               borderRadius: '18px',
               px: 3.5,

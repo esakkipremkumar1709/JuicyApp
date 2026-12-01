@@ -53,6 +53,55 @@ import {
 } from './db/offlineDb';
 import { getProfileImageSrc } from './utils/imageUtils';
 
+// Santa Hat for Christmas Theme
+const SantaHat = ({ size = 30 }) => (
+  <Box
+    component="span"
+    aria-hidden="true"
+    sx={{
+      position: 'absolute',
+      top: -(size * 0.38),
+      left: '50%',
+      width: size,
+      height: size * 0.88,
+      transform: 'translateX(-38%) rotate(14deg)',
+      transformOrigin: 'bottom center',
+      pointerEvents: 'none',
+      zIndex: 4,
+      filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.3))',
+      display: 'block',
+      willChange: 'transform',
+      animation: 'santaHatSway 2.8s ease-in-out infinite',
+      '@keyframes santaHatSway': {
+        '0%, 100%': { transform: 'translateX(-38%) rotate(14deg)' },
+        '25%': { transform: 'translateX(-38%) rotate(8deg) translateY(-1px)' },
+        '50%': { transform: 'translateX(-38%) rotate(17deg)' },
+        '75%': { transform: 'translateX(-38%) rotate(11deg) translateY(-1px)' }
+      },
+      '& .santa-pom': {
+        transformBox: 'fill-box',
+        transformOrigin: 'center',
+        animation: 'santaPomBounce 1.4s ease-in-out infinite'
+      },
+      '@keyframes santaPomBounce': {
+        '0%, 100%': { transform: 'translateY(0) scale(1)' },
+        '50%': { transform: 'translateY(2.5px) scale(1.12)' }
+      },
+      '@media (prefers-reduced-motion: reduce)': {
+        animation: 'none',
+        '& .santa-pom': { animation: 'none' }
+      }
+    }}
+  >
+    <svg viewBox="0 0 64 56" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+      <path d="M10 46 C12 22 28 8 50 10 C46 18 48 30 54 46 Z" fill="#e53935" />
+      <path d="M10 46 C11 34 16 24 24 17 C22 27 22 38 26 46 Z" fill="#c62828" opacity="0.55" />
+      <rect x="4" y="41" width="56" height="13" rx="6.5" fill="#ffffff" />
+      <circle className="santa-pom" cx="52" cy="10" r="7" fill="#ffffff" />
+    </svg>
+  </Box>
+);
+
 const SearchPage = () => {
   const [search, setSearch] = useState('');
   const [filteredUsers, setFilteredUsers] = useState([]);
@@ -145,6 +194,21 @@ const SearchPage = () => {
 
   const theme = useTheme();
   const isMobile = useMediaQuery('(max-width: 1024px)');
+
+  const readIsChristmas = () => {
+    try {
+      const saved = localStorage.getItem('appTheme');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        const id = (parsed.id || '').toLowerCase();
+        return id.includes('christmas') || id.includes('xmas');
+      }
+    } catch (e) {}
+    return false;
+  };
+
+  const [isChristmasTheme, setIsChristmasTheme] = useState(readIsChristmas);
+
   const [currentIsDark, setCurrentIsDark] = useState(() => {
     try {
       const saved = localStorage.getItem('appTheme');
@@ -166,6 +230,7 @@ const SearchPage = () => {
 
   useEffect(() => {
     const handleThemeChange = () => {
+      setIsChristmasTheme(readIsChristmas());
       try {
         const saved = localStorage.getItem('appTheme');
         if (saved) {
@@ -184,7 +249,11 @@ const SearchPage = () => {
       setCurrentIsDark(theme.palette.mode === 'dark');
     };
     window.addEventListener('themeChanged', handleThemeChange);
-    return () => window.removeEventListener('themeChanged', handleThemeChange);
+    window.addEventListener('storage', handleThemeChange);
+    return () => {
+      window.removeEventListener('themeChanged', handleThemeChange);
+      window.removeEventListener('storage', handleThemeChange);
+    };
   }, [theme.palette.mode]);
 
   // Check if browser supports Contact Picker API
@@ -1089,20 +1158,24 @@ const SearchPage = () => {
     return (
       <Box
         sx={{
+          position: 'relative',
           p: '2px',
           borderRadius: '50%',
-          background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff8da1 100%))',
-          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+          background: isChristmasTheme
+            ? 'linear-gradient(135deg, #A81818, #8C1010)'
+            : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff8da1 100%))',
+          boxShadow: isChristmasTheme ? '0 4px 12px rgba(139, 30, 30, 0.35)' : '0 4px 12px rgba(0, 0, 0, 0.15)',
           display: 'inline-flex'
         }}
       >
+        {isChristmasTheme && <SantaHat size={Math.round(size * 0.58)} />}
         {user && (user.profileImage || user.profilePic) ? (
           <Avatar
             src={getProfileImageSrc(user.profileImage || user.profilePic)}
             sx={{
               width: size,
               height: size,
-              border: isDark ? '2px solid #1c1626' : '2px solid #ffffff'
+              border: isChristmasTheme ? '2px solid #8B1E1E' : (isDark ? '2px solid #1c1626' : '2px solid #ffffff')
             }}
           />
         ) : (
@@ -1110,11 +1183,13 @@ const SearchPage = () => {
             sx={{
               width: size,
               height: size,
-              background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+              background: isChristmasTheme
+                ? 'linear-gradient(135deg, #A81818 0%, #8C1010 100%)'
+                : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
               color: '#ffffff',
               fontWeight: 700,
               fontSize: size > 50 ? '1.15rem' : '0.95rem',
-              border: isDark ? '2px solid #1c1626' : '2px solid #ffffff'
+              border: isChristmasTheme ? '2px solid #8B1E1E' : (isDark ? '2px solid #1c1626' : '2px solid #ffffff')
             }}
           >
             {user?.username?.charAt(0)?.toUpperCase() || '?'}
@@ -1136,14 +1211,45 @@ const SearchPage = () => {
         overflow: 'hidden',
         p: 0,
         m: 0,
-        bgcolor: isDark ? '#120f17' : 'var(--background-color, #fff7f9)',
-        backgroundImage: isDark
-          ? 'radial-gradient(circle at 85% 10%, rgba(255, 255, 255, 0.05) 0%, transparent 40%), radial-gradient(circle at 15% 70%, rgba(255, 255, 255, 0.03) 0%, transparent 45%)'
-          : 'radial-gradient(circle at 90% 8%, rgba(0, 0, 0, 0.03) 0%, transparent 40%), radial-gradient(circle at 10% 65%, rgba(0, 0, 0, 0.02) 0%, transparent 45%)',
-        color: 'var(--text-color, #000000)',
+        bgcolor: isChristmasTheme ? '#8C1010' : (isDark ? '#120f17' : 'var(--background-color, #fff7f9)'),
+        backgroundImage: isChristmasTheme
+          ? `radial-gradient(2px 2px at 30px 40px, rgba(255,255,255,0.65), transparent),
+             radial-gradient(2px 2px at 110px 120px, rgba(255,215,0,0.55), transparent),
+             radial-gradient(1.5px 1.5px at 190px 60px, rgba(255,255,255,0.65), transparent),
+             radial-gradient(2px 2px at 260px 180px, rgba(255,255,255,0.5), transparent),
+             radial-gradient(1.5px 1.5px at 320px 90px, rgba(255,215,0,0.55), transparent),
+             linear-gradient(180deg, #A81818 0%, #8C1010 100%)`
+          : (isDark
+            ? 'radial-gradient(circle at 85% 10%, rgba(255, 255, 255, 0.05) 0%, transparent 40%), radial-gradient(circle at 15% 70%, rgba(255, 255, 255, 0.03) 0%, transparent 45%)'
+            : 'radial-gradient(circle at 90% 8%, rgba(0, 0, 0, 0.03) 0%, transparent 40%), radial-gradient(circle at 10% 65%, rgba(0, 0, 0, 0.02) 0%, transparent 45%)'),
+        backgroundSize: isChristmasTheme ? '340px 240px, 340px 240px, 340px 240px, 340px 240px, 340px 240px, 100% 100%' : 'auto',
+        color: isChristmasTheme ? '#FAF3E6' : 'var(--text-color, #000000)',
         fontFamily: 'Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        position: 'relative'
       }}
     >
+      {/* 🎄 Christmas Floating Sparkles */}
+      {isChristmasTheme && (
+        <Box sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 0 }}>
+          {['❄','✦','❅','✧','❆','✦','❄','✧'].map((s, i) => (
+            <Box
+              key={i}
+              component="span"
+              sx={{
+                position: 'absolute',
+                left: `${8 + i * 12}%`,
+                top: `${4 + (i % 4) * 23}%`,
+                fontSize: `${11 + (i % 3) * 4}px`,
+                color: 'rgba(255,255,255,0.22)',
+                userSelect: 'none'
+              }}
+            >
+              {s}
+            </Box>
+          ))}
+        </Box>
+      )}
+
       <Box
         sx={{
           width: '100%',
@@ -1154,6 +1260,8 @@ const SearchPage = () => {
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
+          position: 'relative',
+          zIndex: 1
         }}
       >
         {/* Header Bar */}
@@ -1172,27 +1280,32 @@ const SearchPage = () => {
                 width: 44,
                 height: 44,
                 borderRadius: '16px',
-                background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
-                color: '#ffffff',
+                background: isChristmasTheme
+                  ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
+                  : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                color: isChristmasTheme ? '#8B1E1E' : '#ffffff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 6px 18px rgba(0, 0, 0, 0.2)',
-                border: '1px solid rgba(255, 255, 255, 0.25)'
+                boxShadow: isChristmasTheme ? '0 6px 18px rgba(139, 30, 30, 0.35)' : '0 6px 18px rgba(0, 0, 0, 0.2)',
+                border: isChristmasTheme ? '2px solid #8B1E1E' : '1px solid rgba(255, 255, 255, 0.25)'
               }}
             >
-              <SearchIcon fontSize="medium" />
+              <SearchIcon fontSize="medium" sx={{ color: isChristmasTheme ? '#8B1E1E' : '#ffffff' }} />
             </Box>
             <Box>
               <Typography
                 variant="h6"
                 sx={{
                   fontWeight: 800,
-                  background: isDark
-                    ? 'linear-gradient(135deg, #ffffff 0%, var(--primary-color, #fda4af) 100%)'
-                    : 'linear-gradient(135deg, #1e1b2e 0%, var(--primary-color, #ff2d6c) 100%)',
-                  WebkitBackgroundClip: 'text',
-                  WebkitTextFillColor: 'transparent',
+                  background: isChristmasTheme
+                    ? 'none'
+                    : (isDark
+                      ? 'linear-gradient(135deg, #ffffff 0%, var(--primary-color, #fda4af) 100%)'
+                      : 'linear-gradient(135deg, #1e1b2e 0%, var(--primary-color, #ff2d6c) 100%)'),
+                  color: isChristmasTheme ? '#FAF3E6' : 'inherit',
+                  WebkitBackgroundClip: isChristmasTheme ? 'unset' : 'text',
+                  WebkitTextFillColor: isChristmasTheme ? '#FAF3E6' : 'transparent',
                   lineHeight: 1.2,
                   letterSpacing: '-0.3px',
                   fontSize: isMobile ? '1.25rem' : '1.45rem'
@@ -1200,7 +1313,7 @@ const SearchPage = () => {
               >
                 Search & Connect
               </Typography>
-              <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', fontWeight: 500 }}>
+              <Typography variant="caption" sx={{ color: isChristmasTheme ? 'rgba(250, 243, 230, 0.85)' : (isDark ? '#94a3b8' : '#64748b'), fontWeight: 500 }}>
                 Find people, sync contacts & manage friends
               </Typography>
             </Box>
@@ -1230,20 +1343,20 @@ const SearchPage = () => {
               display: 'flex',
               alignItems: 'center',
               borderRadius: '24px',
-              bgcolor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
+              bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(255, 255, 255, 0.05)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))'),
               backdropFilter: 'blur(12px)',
-              border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(125, 125, 125, 0.18)',
-              boxShadow: isDark ? '0 4px 18px rgba(0,0,0,0.25)' : '0 4px 18px rgba(0, 0, 0, 0.06)',
+              border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(125, 125, 125, 0.18)'),
+              boxShadow: isChristmasTheme ? '0 4px 18px rgba(0, 0, 0, 0.18)' : (isDark ? '0 4px 18px rgba(0,0,0,0.25)' : '0 4px 18px rgba(0, 0, 0, 0.06)'),
               transition: 'all 0.25s ease',
               '&:focus-within': {
-                borderColor: 'var(--primary-color, #ff2d6c)',
-                boxShadow: '0 6px 22px rgba(0, 0, 0, 0.15)',
+                borderColor: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
+                boxShadow: isChristmasTheme ? '0 6px 22px rgba(139, 30, 30, 0.3)' : '0 6px 22px rgba(0, 0, 0, 0.15)',
               },
               mb: 3
             }}
           >
             <InputAdornment position="start" sx={{ pl: 1 }}>
-              <SearchIcon sx={{ color: 'var(--primary-color, #ff2d6c)' }} />
+              <SearchIcon sx={{ color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)' }} />
             </InputAdornment>
             <TextField
               value={search}
@@ -1254,7 +1367,7 @@ const SearchPage = () => {
               InputProps={{
                 disableUnderline: true,
                 sx: {
-                  color: 'var(--text-color, #000000)',
+                  color: isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)',
                   px: 1,
                   py: 0.8,
                   fontSize: '0.95rem',
@@ -1262,7 +1375,7 @@ const SearchPage = () => {
               }}
             />
             {search && (
-              <IconButton onClick={() => setSearch('')} size="small" sx={{ mr: 1, color: 'var(--primary-color, #ff2d6c)', opacity: 0.8 }}>
+              <IconButton onClick={() => setSearch('')} size="small" sx={{ mr: 1, color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)', opacity: 0.8 }}>
                 <CloseIcon fontSize="small" />
               </IconButton>
             )}
@@ -1278,9 +1391,18 @@ const SearchPage = () => {
           {/* SEARCH RESULTS MODE */}
           {search.trim() !== '' && (
             <Box sx={{ width: '100%', mb: 3 }}>
-              <Typography variant="subtitle2" sx={{ mb: 1.5, color: isDark ? '#f8fafc' : '#0f172a', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Box sx={{ p: 0.6, borderRadius: '50%', background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))', color: '#fff', display: 'flex' }}>
-                  <SearchIcon sx={{ fontSize: 16 }} />
+              <Typography variant="subtitle2" sx={{ mb: 1.5, color: isChristmasTheme ? '#FAF3E6' : (isDark ? '#f8fafc' : '#0f172a'), fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Box sx={{
+                  p: 0.6,
+                  borderRadius: '50%',
+                  background: isChristmasTheme
+                    ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
+                    : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                  color: isChristmasTheme ? '#8B1E1E' : '#fff',
+                  border: isChristmasTheme ? '1px solid #8B1E1E' : 'none',
+                  display: 'flex'
+                }}>
+                  <SearchIcon sx={{ fontSize: 16, color: isChristmasTheme ? '#8B1E1E' : 'inherit' }} />
                 </Box>
                 Search Results ({filteredUsers.length})
               </Typography>
@@ -1288,12 +1410,12 @@ const SearchPage = () => {
                 <Paper
                   elevation={0}
                   sx={{
-                    bgcolor: isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))',
+                    bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))'),
                     backdropFilter: 'blur(14px)',
                     borderRadius: '24px',
                     p: 1.2,
-                    border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)',
-                    boxShadow: isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)'
+                    border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'),
+                    boxShadow: isChristmasTheme ? '0 8px 24px rgba(0, 0, 0, 0.22)' : (isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)')
                   }}
                 >
                   <List disablePadding>
@@ -1307,7 +1429,7 @@ const SearchPage = () => {
                             bgcolor: 'transparent',
                             transition: 'all 0.22s ease',
                             cursor: 'pointer',
-                            '&:hover': { bgcolor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(125, 125, 125, 0.06)' }
+                            '&:hover': { bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.05)' : (isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(125, 125, 125, 0.06)') }
                           }}
                           onClick={() => handleOpenProfile(user)}
                           secondaryAction={
@@ -1322,7 +1444,7 @@ const SearchPage = () => {
                                     e.stopPropagation();
                                     handleRemoveFriend(user._id);
                                   }}
-                                  sx={{ textTransform: 'none', borderRadius: '20px', px: 2, fontWeight: 650, borderColor: 'rgba(239, 68, 68, 0.4)' }}
+                                  sx={{ textTransform: 'none', borderRadius: '20px', px: 2, fontWeight: 650, borderColor: isChristmasTheme ? '#8B1E1E' : 'rgba(239, 68, 68, 0.4)', color: isChristmasTheme ? '#8B1E1E' : undefined }}
                                 >
                                   Remove
                                 </Button>
@@ -1336,15 +1458,21 @@ const SearchPage = () => {
                                     handleAddFriend(user._id);
                                   }}
                                   sx={{
-                                    background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
-                                    color: '#ffffff',
+                                    background: isChristmasTheme
+                                      ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                                      : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                                    color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
+                                    border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
                                     '&:hover': {
-                                      opacity: 0.9,
-                                      boxShadow: '0 6px 16px rgba(0, 0, 0, 0.3)'
+                                      opacity: 0.95,
+                                      background: isChristmasTheme
+                                        ? 'radial-gradient(circle at 35% 35%, #ffffff 0%, #ecd366 45%, #c5971a 100%) !important'
+                                        : undefined,
+                                      boxShadow: isChristmasTheme ? '0 6px 16px rgba(139, 30, 30, 0.35)' : '0 6px 16px rgba(0, 0, 0, 0.3)'
                                     },
                                     textTransform: 'none',
                                     borderRadius: '20px',
-                                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)',
+                                    boxShadow: isChristmasTheme ? '0 4px 12px rgba(139, 30, 30, 0.25)' : '0 4px 12px rgba(0, 0, 0, 0.2)',
                                     fontWeight: 650,
                                     px: 2.2
                                   }}
@@ -1358,9 +1486,9 @@ const SearchPage = () => {
                                     size="small"
                                     variant="outlined"
                                     sx={{
-                                      borderColor: 'var(--primary-color, #ff2d6c)',
-                                      bgcolor: 'rgba(125, 125, 125, 0.08)',
-                                      color: 'var(--primary-color, #ff2d6c)',
+                                      borderColor: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
+                                      bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.08)' : 'rgba(125, 125, 125, 0.08)',
+                                      color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
                                       fontWeight: 650,
                                       borderRadius: '16px'
                                     }}
@@ -1373,7 +1501,7 @@ const SearchPage = () => {
                                       e.stopPropagation();
                                       handleCancelRequest(user._id);
                                     }}
-                                    sx={{ textTransform: 'none', borderRadius: '20px', fontWeight: 650, borderColor: 'rgba(239, 68, 68, 0.4)' }}
+                                    sx={{ textTransform: 'none', borderRadius: '20px', fontWeight: 650, borderColor: isChristmasTheme ? '#8B1E1E' : 'rgba(239, 68, 68, 0.4)', color: isChristmasTheme ? '#8B1E1E' : undefined }}
                                   >
                                     Cancel
                                   </Button>
@@ -1387,19 +1515,19 @@ const SearchPage = () => {
                           </ListItemAvatar>
                           <ListItemText
                             primary={
-                              <Typography fontWeight={700} color="var(--text-color, #000000)">
+                              <Typography fontWeight={700} color={isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)'}>
                                 {user.name || user.username}
                               </Typography>
                             }
                             secondary={
-                              <Typography fontSize={13} color="var(--text-color, #000000)" sx={{ opacity: 0.6 }}>
+                              <Typography fontSize={13} color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.9 : 0.6 }}>
                                 @{user.username}
                               </Typography>
                             }
                           />
                         </ListItem>
                         {index < filteredUsers.length - 1 && (
-                          <Divider sx={{ my: 0.5, opacity: isDark ? 0.08 : 0.15 }} />
+                          <Divider sx={{ my: 0.5, borderColor: isChristmasTheme ? 'rgba(139, 30, 30, 0.12)' : undefined, opacity: isChristmasTheme ? 1 : (isDark ? 0.08 : 0.15) }} />
                         )}
                       </React.Fragment>
                     ))}
@@ -1409,15 +1537,15 @@ const SearchPage = () => {
                 <Paper
                   elevation={0}
                   sx={{
-                    bgcolor: isDark ? 'rgba(28, 22, 38, 0.75)' : 'rgba(255, 255, 255, 0.82)',
+                    bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(28, 22, 38, 0.75)' : 'rgba(255, 255, 255, 0.82)'),
                     backdropFilter: 'blur(14px)',
                     borderRadius: '24px',
                     p: 4,
                     textAlign: 'center',
-                    border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(255, 105, 150, 0.15)'
+                    border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(255, 105, 150, 0.15)')
                   }}
                 >
-                  <Typography variant="body1" color="var(--text-color, #000000)" sx={{ opacity: 0.7, fontWeight: 500 }}>
+                  <Typography variant="body1" color={isChristmasTheme ? '#734B4B' : 'var(--text-color, #000000)'} sx={{ opacity: 0.8, fontWeight: 500 }}>
                     No users found matching "{search.trim()}"
                   </Typography>
                 </Paper>
@@ -1431,21 +1559,30 @@ const SearchPage = () => {
               {/* Your Friends Section */}
               {userFriends.length > 0 && (
                 <Box sx={{ width: '100%', mb: 3.5 }}>
-                  <Typography variant="subtitle2" sx={{ mb: 1.5, color: isDark ? '#f8fafc' : '#0f172a', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Box sx={{ p: 0.6, borderRadius: '50%', background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))', color: '#fff', display: 'flex' }}>
-                      <GroupIcon sx={{ fontSize: 16 }} />
+                  <Typography variant="subtitle2" sx={{ mb: 1.5, color: isChristmasTheme ? '#FAF3E6' : (isDark ? '#f8fafc' : '#0f172a'), fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box sx={{
+                      p: 0.6,
+                      borderRadius: '50%',
+                      background: isChristmasTheme
+                        ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
+                        : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                      color: isChristmasTheme ? '#8B1E1E' : '#fff',
+                      border: isChristmasTheme ? '1px solid #8B1E1E' : 'none',
+                      display: 'flex'
+                    }}>
+                      <GroupIcon sx={{ fontSize: 16, color: isChristmasTheme ? '#8B1E1E' : 'inherit' }} />
                     </Box>
                     Your Friends ({userFriends.length})
                   </Typography>
                   <Paper
                     elevation={0}
                     sx={{
-                      bgcolor: isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))',
+                      bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))'),
                       backdropFilter: 'blur(14px)',
                       borderRadius: '24px',
                       p: 1.2,
-                      border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)',
-                      boxShadow: isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)'
+                      border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'),
+                      boxShadow: isChristmasTheme ? '0 8px 24px rgba(0, 0, 0, 0.22)' : (isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)')
                     }}
                   >
                     <List disablePadding>
@@ -1459,7 +1596,7 @@ const SearchPage = () => {
                               cursor: 'pointer',
                               bgcolor: 'transparent',
                               transition: 'all 0.22s ease',
-                              '&:hover': { bgcolor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(125, 125, 125, 0.06)' }
+                              '&:hover': { bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.05)' : (isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(125, 125, 125, 0.06)') }
                             }}
                             onClick={() => handleOpenProfile(user)}
                             secondaryAction={
@@ -1468,9 +1605,9 @@ const SearchPage = () => {
                                 size="small"
                                 variant="outlined"
                                 sx={{
-                                  borderColor: 'rgba(16, 185, 129, 0.35)',
-                                  bgcolor: 'rgba(16, 185, 129, 0.08)',
-                                  color: '#10b981',
+                                  borderColor: isChristmasTheme ? '#2e7d32' : 'rgba(16, 185, 129, 0.35)',
+                                  bgcolor: isChristmasTheme ? 'rgba(46, 125, 50, 0.08)' : 'rgba(16, 185, 129, 0.08)',
+                                  color: isChristmasTheme ? '#1b5e20' : '#10b981',
                                   fontWeight: 650,
                                   borderRadius: '16px'
                                 }}
@@ -1482,17 +1619,17 @@ const SearchPage = () => {
                             </ListItemAvatar>
                             <ListItemText
                               primary={
-                                <Typography fontWeight={700} color="var(--text-color, #000000)">
+                                <Typography fontWeight={700} color={isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)'}>
                                   {user.name || user.username}
                                 </Typography>
                               }
                               secondary={
                                 <>
-                                  <Typography component="span" variant="body2" color="var(--text-color, #000000)" sx={{ opacity: 0.6 }}>
+                                  <Typography component="span" variant="body2" color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.9 : 0.6 }}>
                                     @{user.username}
                                   </Typography>
                                   {user.phone && (
-                                    <Typography component="span" variant="caption" display="block" color="var(--text-color, #000000)" sx={{ opacity: 0.5 }}>
+                                    <Typography component="span" variant="caption" display="block" color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.8 : 0.5 }}>
                                       {user.phone}
                                     </Typography>
                                   )}
@@ -1501,7 +1638,7 @@ const SearchPage = () => {
                             />
                           </ListItem>
                           {index < userFriends.length - 1 && (
-                            <Divider sx={{ my: 0.5, opacity: isDark ? 0.08 : 0.15 }} />
+                            <Divider sx={{ my: 0.5, borderColor: isChristmasTheme ? 'rgba(139, 30, 30, 0.12)' : undefined, opacity: isChristmasTheme ? 1 : (isDark ? 0.08 : 0.15) }} />
                           )}
                         </React.Fragment>
                       ))}
@@ -1513,21 +1650,30 @@ const SearchPage = () => {
               {/* Synced Contacts Section */}
               {syncedUsers.length > 0 && (
                 <Box sx={{ width: '100%', mb: 3.5 }}>
-                  <Typography variant="subtitle2" sx={{ mb: 1.5, color: isDark ? '#f8fafc' : '#0f172a', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Box sx={{ p: 0.6, borderRadius: '50%', background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))', color: '#fff', display: 'flex' }}>
-                      <PermContactCalendarIcon sx={{ fontSize: 16 }} />
+                  <Typography variant="subtitle2" sx={{ mb: 1.5, color: isChristmasTheme ? '#FAF3E6' : (isDark ? '#f8fafc' : '#0f172a'), fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box sx={{
+                      p: 0.6,
+                      borderRadius: '50%',
+                      background: isChristmasTheme
+                        ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
+                        : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                      color: isChristmasTheme ? '#8B1E1E' : '#fff',
+                      border: isChristmasTheme ? '1px solid #8B1E1E' : 'none',
+                      display: 'flex'
+                    }}>
+                      <PermContactCalendarIcon sx={{ fontSize: 16, color: isChristmasTheme ? '#8B1E1E' : 'inherit' }} />
                     </Box>
                     Synced Contacts ({syncedUsers.length})
                   </Typography>
                   <Paper
                     elevation={0}
                     sx={{
-                      bgcolor: isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))',
+                      bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))'),
                       backdropFilter: 'blur(14px)',
                       borderRadius: '24px',
                       p: 1.2,
-                      border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)',
-                      boxShadow: isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)'
+                      border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'),
+                      boxShadow: isChristmasTheme ? '0 8px 24px rgba(0, 0, 0, 0.22)' : (isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)')
                     }}
                   >
                     <List disablePadding>
@@ -1541,7 +1687,7 @@ const SearchPage = () => {
                               cursor: 'pointer',
                               bgcolor: 'transparent',
                               transition: 'all 0.22s ease',
-                              '&:hover': { bgcolor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(125, 125, 125, 0.06)' }
+                              '&:hover': { bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.05)' : (isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(125, 125, 125, 0.06)') }
                             }}
                             onClick={() => handleOpenProfile(user)}
                             secondaryAction={
@@ -1555,15 +1701,21 @@ const SearchPage = () => {
                                     handleAddFriend(user._id);
                                   }}
                                   sx={{
-                                    background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
-                                    color: '#ffffff',
+                                    background: isChristmasTheme
+                                      ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                                      : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                                    color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
+                                    border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
                                     '&:hover': {
-                                      opacity: 0.9,
-                                      boxShadow: '0 6px 16px rgba(0, 0, 0, 0.3)'
+                                      opacity: 0.95,
+                                      background: isChristmasTheme
+                                        ? 'radial-gradient(circle at 35% 35%, #ffffff 0%, #ecd366 45%, #c5971a 100%) !important'
+                                        : undefined,
+                                      boxShadow: isChristmasTheme ? '0 6px 16px rgba(139, 30, 30, 0.35)' : '0 6px 16px rgba(0, 0, 0, 0.3)'
                                     },
                                     textTransform: 'none',
                                     borderRadius: '20px',
-                                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)',
+                                    boxShadow: isChristmasTheme ? '0 4px 12px rgba(139, 30, 30, 0.25)' : '0 4px 12px rgba(0, 0, 0, 0.2)',
                                     fontWeight: 650,
                                     px: 2.2
                                   }}
@@ -1576,9 +1728,15 @@ const SearchPage = () => {
                                   size="small"
                                   variant="outlined"
                                   sx={{
-                                    borderColor: userFriends.some(f => String(f._id) === String(user._id)) ? 'rgba(16, 185, 129, 0.35)' : 'var(--primary-color, #ff2d6c)',
-                                    bgcolor: userFriends.some(f => String(f._id) === String(user._id)) ? 'rgba(16, 185, 129, 0.08)' : 'rgba(125, 125, 125, 0.08)',
-                                    color: userFriends.some(f => String(f._id) === String(user._id)) ? '#10b981' : 'var(--primary-color, #ff2d6c)',
+                                    borderColor: userFriends.some(f => String(f._id) === String(user._id))
+                                      ? (isChristmasTheme ? '#2e7d32' : 'rgba(16, 185, 129, 0.35)')
+                                      : (isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)'),
+                                    bgcolor: userFriends.some(f => String(f._id) === String(user._id))
+                                      ? (isChristmasTheme ? 'rgba(46, 125, 50, 0.08)' : 'rgba(16, 185, 129, 0.08)')
+                                      : (isChristmasTheme ? 'rgba(139, 30, 30, 0.08)' : 'rgba(125, 125, 125, 0.08)'),
+                                    color: userFriends.some(f => String(f._id) === String(user._id))
+                                      ? (isChristmasTheme ? '#1b5e20' : '#10b981')
+                                      : (isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)'),
                                     fontWeight: 650,
                                     borderRadius: '16px'
                                   }}
@@ -1591,19 +1749,19 @@ const SearchPage = () => {
                             </ListItemAvatar>
                             <ListItemText
                               primary={
-                                <Typography fontWeight={700} color="var(--text-color, #000000)">
+                                <Typography fontWeight={700} color={isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)'}>
                                   {user.name || user.username}
                                 </Typography>
                               }
                               secondary={
-                                <Typography fontSize={13} color="var(--text-color, #000000)" sx={{ opacity: 0.6 }}>
+                                <Typography fontSize={13} color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.9 : 0.6 }}>
                                   @{user.username}
                                 </Typography>
                               }
                             />
                           </ListItem>
                           {index < syncedUsers.length - 1 && (
-                            <Divider sx={{ my: 0.5, opacity: isDark ? 0.08 : 0.15 }} />
+                            <Divider sx={{ my: 0.5, borderColor: isChristmasTheme ? 'rgba(139, 30, 30, 0.12)' : undefined, opacity: isChristmasTheme ? 1 : (isDark ? 0.08 : 0.15) }} />
                           )}
                         </React.Fragment>
                       ))}
@@ -1615,21 +1773,30 @@ const SearchPage = () => {
               {/* Recent Searches Section */}
               {recentSearches.length > 0 && (
                 <Box sx={{ width: '100%', mb: 3.5 }}>
-                  <Typography variant="subtitle2" sx={{ mb: 1.5, color: isDark ? '#f8fafc' : '#0f172a', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Box sx={{ p: 0.6, borderRadius: '50%', background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))', color: '#fff', display: 'flex' }}>
-                      <HistoryIcon sx={{ fontSize: 16 }} />
+                  <Typography variant="subtitle2" sx={{ mb: 1.5, color: isChristmasTheme ? '#FAF3E6' : (isDark ? '#f8fafc' : '#0f172a'), fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box sx={{
+                      p: 0.6,
+                      borderRadius: '50%',
+                      background: isChristmasTheme
+                        ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
+                        : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                      color: isChristmasTheme ? '#8B1E1E' : '#fff',
+                      border: isChristmasTheme ? '1px solid #8B1E1E' : 'none',
+                      display: 'flex'
+                    }}>
+                      <HistoryIcon sx={{ fontSize: 16, color: isChristmasTheme ? '#8B1E1E' : 'inherit' }} />
                     </Box>
                     Recent Searches
                   </Typography>
                   <Paper
                     elevation={0}
                     sx={{
-                      bgcolor: isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))',
+                      bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))'),
                       backdropFilter: 'blur(14px)',
                       borderRadius: '24px',
                       p: 1.2,
-                      border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)',
-                      boxShadow: isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)'
+                      border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'),
+                      boxShadow: isChristmasTheme ? '0 8px 24px rgba(0, 0, 0, 0.22)' : (isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)')
                     }}
                   >
                     <List disablePadding>
@@ -1643,14 +1810,14 @@ const SearchPage = () => {
                               cursor: 'pointer',
                               bgcolor: 'transparent',
                               transition: 'all 0.22s ease',
-                              '&:hover': { bgcolor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(125, 125, 125, 0.06)' }
+                              '&:hover': { bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.05)' : (isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(125, 125, 125, 0.06)') }
                             }}
                             onClick={() => handleOpenProfile(user)}
                             secondaryAction={
                               <IconButton
                                 edge="end"
                                 onClick={(e) => handleRemoveRecent(user._id, e)}
-                                sx={{ color: isDark ? '#94a3b8' : '#a0aec0', transition: 'all 0.2s', '&:hover': { color: '#ef4444' } }}
+                                sx={{ color: isChristmasTheme ? '#8B1E1E' : (isDark ? '#94a3b8' : '#a0aec0'), transition: 'all 0.2s', '&:hover': { color: '#ef4444' } }}
                               >
                                 <CloseIcon fontSize="small" />
                               </IconButton>
@@ -1661,17 +1828,17 @@ const SearchPage = () => {
                             </ListItemAvatar>
                             <ListItemText
                               primary={
-                                <Typography fontWeight={700} color="var(--text-color, #000000)">
+                                <Typography fontWeight={700} color={isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)'}>
                                   {user.name || user.username}
                                 </Typography>
                               }
                               secondary={
                                 <>
-                                  <Typography component="span" variant="body2" color="var(--text-color, #000000)" sx={{ opacity: 0.6 }}>
+                                  <Typography component="span" variant="body2" color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.9 : 0.6 }}>
                                     @{user.username}
                                   </Typography>
                                   {user.phone && (
-                                    <Typography component="span" variant="caption" display="block" color="var(--text-color, #000000)" sx={{ opacity: 0.5 }}>
+                                    <Typography component="span" variant="caption" display="block" color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.8 : 0.5 }}>
                                       {user.phone}
                                     </Typography>
                                   )}
@@ -1680,7 +1847,7 @@ const SearchPage = () => {
                             />
                           </ListItem>
                           {index < recentSearches.length - 1 && (
-                            <Divider sx={{ my: 0.5, opacity: isDark ? 0.08 : 0.15 }} />
+                            <Divider sx={{ my: 0.5, borderColor: isChristmasTheme ? 'rgba(139, 30, 30, 0.12)' : undefined, opacity: isChristmasTheme ? 1 : (isDark ? 0.08 : 0.15) }} />
                           )}
                         </React.Fragment>
                       ))}
@@ -1692,9 +1859,18 @@ const SearchPage = () => {
               {/* Suggested Users Section */}
               {filteredSuggestions.length > 0 && (
                 <Box sx={{ width: '100%', mb: 3.5 }}>
-                  <Typography variant="subtitle2" sx={{ mb: 2, color: isDark ? '#f8fafc' : '#0f172a', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Box sx={{ p: 0.6, borderRadius: '50%', background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))', color: '#fff', display: 'flex' }}>
-                      <AutoAwesomeIcon sx={{ fontSize: 16 }} />
+                  <Typography variant="subtitle2" sx={{ mb: 2, color: isChristmasTheme ? '#FAF3E6' : (isDark ? '#f8fafc' : '#0f172a'), fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box sx={{
+                      p: 0.6,
+                      borderRadius: '50%',
+                      background: isChristmasTheme
+                        ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
+                        : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                      color: isChristmasTheme ? '#8B1E1E' : '#fff',
+                      border: isChristmasTheme ? '1px solid #8B1E1E' : 'none',
+                      display: 'flex'
+                    }}>
+                      <AutoAwesomeIcon sx={{ fontSize: 16, color: isChristmasTheme ? '#8B1E1E' : 'inherit' }} />
                     </Box>
                     Suggested Users
                   </Typography>
@@ -1717,20 +1893,21 @@ const SearchPage = () => {
                           display: 'flex',
                           flexDirection: 'column',
                           alignItems: 'center',
-                          bgcolor: isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))',
+                          bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))'),
                           backdropFilter: 'blur(14px)',
                           borderRadius: '24px',
                           p: 2.2,
                           cursor: 'pointer',
-                          border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)',
-                          boxShadow: isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)',
+                          border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'),
+                          boxShadow: isChristmasTheme ? '0 6px 18px rgba(0, 0, 0, 0.18)' : (isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)'),
                           transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                           overflow: 'hidden',   // ✅ prevent card from stretching due to long names
                           minWidth: 0,          // ✅ allow flex children to shrink below content size
                           '&:hover': {
                             transform: 'translateY(-4px)',
-                            boxShadow: isDark ? '0 14px 32px rgba(0,0,0,0.45)' : '0 14px 32px rgba(0, 0, 0, 0.12)',
-                            borderColor: 'var(--primary-color, #ff2d6c)'
+                            boxShadow: isChristmasTheme ? '0 12px 28px rgba(139, 30, 30, 0.3)' : (isDark ? '0 14px 32px rgba(0,0,0,0.45)' : '0 14px 32px rgba(0, 0, 0, 0.12)'),
+                            borderColor: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
+                            bgcolor: isChristmasTheme ? '#FFF9EE' : undefined
                           }
                         }}
                         onClick={() => handleOpenProfile(user)}
@@ -1746,7 +1923,7 @@ const SearchPage = () => {
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
-                            color: 'var(--text-color, #000000)',
+                            color: isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)',
                             px: 0.5
                           }}
                         >
@@ -1754,9 +1931,9 @@ const SearchPage = () => {
                         </Typography>
                         <Typography
                           fontSize={11}
-                          color="var(--text-color, #000000)"
+                          color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'}
                           sx={{
-                            opacity: 0.6,
+                            opacity: isChristmasTheme ? 0.9 : 0.6,
                             textAlign: 'center',
                             mb: 2,
                             width: '100%',       // ✅ constrain to card width
@@ -1779,17 +1956,23 @@ const SearchPage = () => {
                               handleAddFriend(user._id);
                             }}
                             sx={{
-                              background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
-                              color: '#ffffff',
+                              background: isChristmasTheme
+                                ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                                : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                              color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
+                              border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
                               '&:hover': {
-                                opacity: 0.9,
-                                boxShadow: '0 6px 16px rgba(0, 0, 0, 0.3)'
+                                opacity: 0.95,
+                                background: isChristmasTheme
+                                  ? 'radial-gradient(circle at 35% 35%, #ffffff 0%, #ecd366 45%, #c5971a 100%) !important'
+                                  : undefined,
+                                boxShadow: isChristmasTheme ? '0 6px 16px rgba(139, 30, 30, 0.35)' : '0 6px 16px rgba(0, 0, 0, 0.3)'
                               },
                               textTransform: 'none',
                               fontSize: '0.75rem',
                               fontWeight: 700,
                               py: 0.7,
-                              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)',
+                              boxShadow: isChristmasTheme ? '0 4px 12px rgba(139, 30, 30, 0.25)' : '0 4px 12px rgba(0, 0, 0, 0.2)',
                               borderRadius: '20px',
                               minWidth: 0,       // ✅ allow button to shrink on small cards
                               width: '100%'
@@ -1813,7 +1996,8 @@ const SearchPage = () => {
                               py: 0.7,
                               borderRadius: '20px',
                               fontWeight: 650,
-                              borderColor: 'rgba(239, 68, 68, 0.4)',
+                              borderColor: isChristmasTheme ? '#8B1E1E' : 'rgba(239, 68, 68, 0.4)',
+                              color: isChristmasTheme ? '#8B1E1E' : undefined,
                               minWidth: 0,
                               width: '100%'
                             }}
@@ -1841,11 +2025,11 @@ const SearchPage = () => {
         PaperProps={{
           sx: {
             borderRadius: '28px',
-            bgcolor: isDark ? 'rgba(26, 20, 36, 0.95)' : 'var(--surface-color, rgba(255, 255, 255, 0.96))',
+            bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(26, 20, 36, 0.95)' : 'var(--surface-color, rgba(255, 255, 255, 0.96))'),
             backdropFilter: 'blur(20px)',
-            color: 'var(--text-color, #000000)',
-            boxShadow: isDark ? '0 24px 60px rgba(0,0,0,0.5)' : '0 24px 60px rgba(0, 0, 0, 0.18)',
-            border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(125, 125, 125, 0.2)',
+            color: isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)',
+            boxShadow: isChristmasTheme ? '0 24px 60px rgba(0, 0, 0, 0.35)' : (isDark ? '0 24px 60px rgba(0,0,0,0.5)' : '0 24px 60px rgba(0, 0, 0, 0.18)'),
+            border: isChristmasTheme ? '2px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(125, 125, 125, 0.2)'),
             p: 1.5
           }
         }}
@@ -1857,12 +2041,12 @@ const SearchPage = () => {
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              borderBottom: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.12)'
+              borderBottom: isChristmasTheme ? '1px solid rgba(139, 30, 30, 0.18)' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.12)')
             }}>
-              <Typography variant="h6" fontWeight={750} color="var(--text-color, #000000)">
+              <Typography variant="h6" fontWeight={750} color={isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)'}>
                 User Profile
               </Typography>
-              <IconButton onClick={handleCloseProfile} size="small" sx={{ color: isDark ? '#94a3b8' : '#a0aec0' }}>
+              <IconButton onClick={handleCloseProfile} size="small" sx={{ color: isChristmasTheme ? '#8B1E1E' : (isDark ? '#94a3b8' : '#a0aec0') }}>
                 <CloseIcon />
               </IconButton>
             </DialogTitle>
@@ -1872,20 +2056,24 @@ const SearchPage = () => {
                 <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2.5 }}>
                   <Box
                     sx={{
+                      position: 'relative',
                       p: '4px',
                       borderRadius: '50%',
-                      background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff8da1 100%))',
-                      boxShadow: '0 8px 28px rgba(0, 0, 0, 0.25)',
+                      background: isChristmasTheme
+                        ? 'linear-gradient(135deg, #A81818, #8C1010)'
+                        : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff8da1 100%))',
+                      boxShadow: isChristmasTheme ? '0 8px 28px rgba(139, 30, 30, 0.35)' : '0 8px 28px rgba(0, 0, 0, 0.25)',
                       display: 'inline-block'
                     }}
                   >
+                    {isChristmasTheme && <SantaHat size={56} />}
                     {selectedUser && (selectedUser.profileImage || selectedUser.profilePic) ? (
                       <Avatar
                         src={getProfileImageSrc(selectedUser.profileImage || selectedUser.profilePic)}
                         sx={{
                           width: 104,
                           height: 104,
-                          border: isDark ? '3px solid #1a1424' : '3px solid #ffffff'
+                          border: isChristmasTheme ? '3px solid #8B1E1E' : (isDark ? '3px solid #1a1424' : '3px solid #ffffff')
                         }}
                       />
                     ) : (
@@ -1893,11 +2081,13 @@ const SearchPage = () => {
                         sx={{
                           width: 104,
                           height: 104,
-                          background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                          background: isChristmasTheme
+                            ? 'linear-gradient(135deg, #A81818 0%, #8C1010 100%)'
+                            : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                           color: '#ffffff',
                           fontSize: 40,
                           fontWeight: 700,
-                          border: isDark ? '3px solid #1a1424' : '3px solid #ffffff'
+                          border: isChristmasTheme ? '3px solid #8B1E1E' : (isDark ? '3px solid #1a1424' : '3px solid #ffffff')
                         }}
                       >
                         {selectedUser.username?.charAt(0)?.toUpperCase()}
@@ -1907,11 +2097,11 @@ const SearchPage = () => {
                 </Box>
 
                 {/* User Info */}
-                <Typography variant="h6" fontWeight={750} sx={{ mb: 0.5 }} color="var(--text-color, #000000)">
+                <Typography variant="h6" fontWeight={750} sx={{ mb: 0.5 }} color={isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)'}>
                   {selectedUser.name || selectedUser.username}
                 </Typography>
 
-                <Typography variant="body2" color="var(--text-color, #000000)" sx={{ opacity: 0.6, mb: 2 }}>
+                <Typography variant="body2" color={isChristmasTheme ? '#8B1E1E' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.95 : 0.6, mb: 2, fontWeight: isChristmasTheme ? 600 : 400 }}>
                   @{selectedUser.username}
                 </Typography>
 
@@ -1922,17 +2112,17 @@ const SearchPage = () => {
                     sx={{
                       p: 1.8,
                       mb: 3,
-                      bgcolor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(125, 125, 125, 0.05)',
+                      bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.06)' : (isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(125, 125, 125, 0.05)'),
                       borderRadius: '18px',
                       width: '100%',
                       textAlign: 'center',
-                      border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'
+                      border: isChristmasTheme ? '1px solid rgba(139, 30, 30, 0.18)' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)')
                     }}
                   >
                     <Typography
                       variant="body2"
                       sx={{
-                        color: 'var(--text-color, #000000)',
+                        color: isChristmasTheme ? '#333333' : 'var(--text-color, #000000)',
                         fontStyle: 'italic'
                       }}
                     >
@@ -1950,7 +2140,7 @@ const SearchPage = () => {
                       color="error"
                       startIcon={<PersonRemoveIcon />}
                       onClick={() => handleRemoveFriend(selectedUser._id)}
-                      sx={{ borderRadius: '16px', py: 1.2, textTransform: 'none', fontWeight: 650, borderColor: 'rgba(239, 68, 68, 0.4)' }}
+                      sx={{ borderRadius: '16px', py: 1.2, textTransform: 'none', fontWeight: 650, borderColor: isChristmasTheme ? '#8B1E1E' : 'rgba(239, 68, 68, 0.4)', color: isChristmasTheme ? '#8B1E1E' : undefined }}
                     >
                       Remove Friend
                     </Button>
@@ -1961,7 +2151,7 @@ const SearchPage = () => {
                       color="error"
                       startIcon={<PersonRemoveIcon />}
                       onClick={() => handleCancelRequest(selectedUser._id)}
-                      sx={{ borderRadius: '16px', py: 1.2, textTransform: 'none', fontWeight: 650, borderColor: 'rgba(239, 68, 68, 0.4)' }}
+                      sx={{ borderRadius: '16px', py: 1.2, textTransform: 'none', fontWeight: 650, borderColor: isChristmasTheme ? '#8B1E1E' : 'rgba(239, 68, 68, 0.4)', color: isChristmasTheme ? '#8B1E1E' : undefined }}
                     >
                       Cancel Request
                     </Button>
@@ -1972,15 +2162,21 @@ const SearchPage = () => {
                       startIcon={<PersonAddIcon />}
                       onClick={() => handleAddFriend(selectedUser._id)}
                       sx={{
-                        background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
-                        color: '#ffffff',
+                        background: isChristmasTheme
+                          ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                          : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                        color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
+                        border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
                         '&:hover': {
-                          opacity: 0.9,
-                          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)'
+                          opacity: 0.95,
+                          background: isChristmasTheme
+                            ? 'radial-gradient(circle at 35% 35%, #ffffff 0%, #ecd366 45%, #c5971a 100%) !important'
+                            : undefined,
+                          boxShadow: isChristmasTheme ? '0 8px 24px rgba(139, 30, 30, 0.4)' : '0 8px 24px rgba(0, 0, 0, 0.35)'
                         },
                         borderRadius: '16px',
                         py: 1.3,
-                        boxShadow: '0 6px 18px rgba(0, 0, 0, 0.25)',
+                        boxShadow: isChristmasTheme ? '0 6px 18px rgba(139, 30, 30, 0.3)' : '0 6px 18px rgba(0, 0, 0, 0.25)',
                         textTransform: 'none',
                         fontWeight: 700
                       }}
@@ -1994,7 +2190,7 @@ const SearchPage = () => {
                     variant="text"
                     onClick={handleCloseProfile}
                     sx={{
-                      color: isDark ? '#94a3b8' : '#64748b',
+                      color: isChristmasTheme ? '#8B1E1E' : (isDark ? '#94a3b8' : '#64748b'),
                       borderRadius: '16px',
                       textTransform: 'none',
                       fontWeight: 600

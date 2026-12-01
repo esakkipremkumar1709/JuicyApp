@@ -56,6 +56,124 @@ import API_BASE_URL from './config/apiConfig';
 import { useSocket } from './context/socketContext';
 import { getProfileImageSrc } from './utils/imageUtils';
 
+// Animated falling snow for the Christmas theme background (visual only, no logic)
+const SNOW_GLYPHS = ['❄', '✦', '❅', '✧', '❆', '✦', '❄', '✧', '❅', '❆', '✦', '❄', '❅', '✧', '❆', '❄', '✦', '❅', '❆', '✧', '❄', '❅', '✦', '❆'];
+const SNOW_FLAKES = SNOW_GLYPHS.map((glyph, i) => ({
+  glyph,
+  left: (i * 37 + 5) % 96,
+  size: 10 + ((i * 7) % 5) * 3,
+  duration: 11 + ((i * 5) % 9),
+  delay: -((i * 13) % 17),
+  sway: 14 + ((i * 11) % 28),
+  opacity: 0.16 + ((i * 3) % 5) * 0.05,
+  spin: i % 2 === 0 ? 360 : -360,
+}));
+
+const ChristmasSnowfall = React.memo(() => (
+  <Box
+    aria-hidden="true"
+    sx={{
+      position: 'absolute',
+      inset: 0,
+      pointerEvents: 'none',
+      overflow: 'hidden',
+      zIndex: 0,
+      '@keyframes xmasSnowFall': {
+        '0%':   { transform: 'translate3d(0, -8vh, 0) rotate(0deg)' },
+        '25%':  { transform: 'translate3d(var(--sway), 28vh, 0) rotate(calc(var(--spin) * 0.25))' },
+        '50%':  { transform: 'translate3d(calc(var(--sway) * -0.6), 58vh, 0) rotate(calc(var(--spin) * 0.5))' },
+        '75%':  { transform: 'translate3d(var(--sway), 88vh, 0) rotate(calc(var(--spin) * 0.75))' },
+        '100%': { transform: 'translate3d(0, 112vh, 0) rotate(var(--spin))' },
+      },
+      '& .xmas-flake': {
+        position: 'absolute',
+        top: 0,
+        color: '#fff',
+        userSelect: 'none',
+        willChange: 'transform',
+        animationName: 'xmasSnowFall',
+        animationTimingFunction: 'linear',
+        animationIterationCount: 'infinite',
+      },
+      '@media (prefers-reduced-motion: reduce)': {
+        '& .xmas-flake': { animation: 'none', transform: 'translateY(30vh)' },
+      },
+    }}
+  >
+    {SNOW_FLAKES.map((f, i) => (
+      <Box
+        key={i}
+        component="span"
+        className="xmas-flake"
+        sx={{
+          left: `${f.left}%`,
+          fontSize: `${f.size}px`,
+          opacity: f.opacity,
+          animationDuration: `${f.duration}s`,
+          animationDelay: `${f.delay}s`,
+          '--sway': `${f.sway}px`,
+          '--spin': `${f.spin}deg`,
+        }}
+      >
+        {f.glyph}
+      </Box>
+    ))}
+  </Box>
+));
+
+// 🏆 Gold gradient (same look as this page's existing gold buttons)
+const GOLD_RADIAL = 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)';
+const GOLD_RADIAL_HOVER = 'radial-gradient(circle at 35% 35%, #fff7be 0%, #e6c46a 45%, #c99718 100%)';
+
+// Santa Hat for Christmas Theme
+const SantaHat = ({ size = 30 }) => (
+  <Box
+    component="span"
+    aria-hidden="true"
+    sx={{
+      position: 'absolute',
+      top: -(size * 0.38),
+      left: '50%',
+      width: size,
+      height: size * 0.88,
+      transform: 'translateX(-38%) rotate(14deg)',
+      transformOrigin: 'bottom center',
+      pointerEvents: 'none',
+      zIndex: 4,
+      filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.3))',
+      display: 'block',
+      willChange: 'transform',
+      animation: 'santaHatSway 2.8s ease-in-out infinite',
+      '@keyframes santaHatSway': {
+        '0%, 100%': { transform: 'translateX(-38%) rotate(14deg)' },
+        '25%': { transform: 'translateX(-38%) rotate(8deg) translateY(-1px)' },
+        '50%': { transform: 'translateX(-38%) rotate(17deg)' },
+        '75%': { transform: 'translateX(-38%) rotate(11deg) translateY(-1px)' }
+      },
+      '& .santa-pom': {
+        transformBox: 'fill-box',
+        transformOrigin: 'center',
+        animation: 'santaPomBounce 1.4s ease-in-out infinite'
+      },
+      '@keyframes santaPomBounce': {
+        '0%, 100%': { transform: 'translateY(0) scale(1)' },
+        '50%': { transform: 'translateY(2.5px) scale(1.12)' }
+      },
+      '@media (prefers-reduced-motion: reduce)': {
+        animation: 'none',
+        '& .santa-pom': { animation: 'none' }
+      }
+    }}
+  >
+    <svg viewBox="0 0 64 56" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+      <path d="M10 46 C12 22 28 8 50 10 C46 18 48 30 54 46 Z" fill="#e53935" />
+      <path d="M10 46 C11 34 16 24 24 17 C22 27 22 38 26 46 Z" fill="#c62828" opacity="0.55" />
+      <rect x="4" y="41" width="56" height="13" rx="6.5" fill="#ffffff" />
+      <circle className="santa-pom" cx="52" cy="10" r="7" fill="#ffffff" />
+    </svg>
+  </Box>
+);
+
 const UserProfile = ({
   friendRequestsList = [],
   onAcceptFriend,
@@ -77,8 +195,22 @@ const UserProfile = ({
   const theme = useTheme();
   const isMobile = useMediaQuery('(max-width: 1024px)');
 
+  const readIsChristmas = () => {
+    try {
+      const saved = localStorage.getItem('appTheme');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        const id = (parsed.id || '').toLowerCase();
+        return id.includes('christmas') || id.includes('xmas');
+      }
+    } catch (e) {}
+    return false;
+  };
+
+  const [isChristmasTheme, setIsChristmasTheme] = useState(readIsChristmas);
+
   // Theme & Dark mode detection matching Settings.js
-  const [currentIsDark] = useState(() => {
+  const [currentIsDark, setCurrentIsDark] = useState(() => {
     try {
       const saved = localStorage.getItem('appTheme');
       if (saved) {
@@ -96,6 +228,32 @@ const UserProfile = ({
     return theme.palette.mode === 'dark';
   });
   const isDark = currentIsDark;
+
+  useEffect(() => {
+    const handleThemeChange = () => {
+      setIsChristmasTheme(readIsChristmas());
+      try {
+        const saved = localStorage.getItem('appTheme');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          const bgCol = parsed?.colors?.background;
+          if (bgCol && bgCol.startsWith('#')) {
+            const hex = bgCol.replace('#', '').trim();
+            const r = parseInt(hex.substring(0, 2), 16);
+            const g = parseInt(hex.substring(2, 4), 16);
+            const b = parseInt(hex.substring(4, 6), 16);
+            setCurrentIsDark((r * 299 + g * 587 + b * 114) / 1000 < 128);
+          }
+        }
+      } catch (e) {}
+    };
+    window.addEventListener('themeChanged', handleThemeChange);
+    window.addEventListener('storage', handleThemeChange);
+    return () => {
+      window.removeEventListener('themeChanged', handleThemeChange);
+      window.removeEventListener('storage', handleThemeChange);
+    };
+  }, []);
 
   const [friends, setFriends] = useState([]);
   // ── Pre-fill from localStorage so `user` is never null on first render (no skeleton flash) ──
@@ -571,11 +729,19 @@ const UserProfile = ({
       sx={{
         height: '100%',
         width: '100%',
-        bgcolor: 'var(--background-color, #fff7f9)',
-        backgroundImage: isDark
-          ? 'radial-gradient(circle at 85% 10%, rgba(255, 255, 255, 0.05) 0%, transparent 40%), radial-gradient(circle at 15% 70%, rgba(255, 255, 255, 0.03) 0%, transparent 45%)'
-          : 'radial-gradient(circle at 90% 8%, rgba(0, 0, 0, 0.03) 0%, transparent 40%), radial-gradient(circle at 10% 65%, rgba(0, 0, 0, 0.02) 0%, transparent 45%)',
-        color: 'var(--text-color, #000000)',
+        bgcolor: isChristmasTheme ? '#8C1010' : 'var(--background-color, #fff7f9)',
+        backgroundImage: isChristmasTheme
+          ? `radial-gradient(2px 2px at 30px 40px, rgba(255,255,255,0.65), transparent),
+             radial-gradient(2px 2px at 110px 120px, rgba(255,215,0,0.55), transparent),
+             radial-gradient(1.5px 1.5px at 190px 60px, rgba(255,255,255,0.65), transparent),
+             radial-gradient(2px 2px at 260px 180px, rgba(255,255,255,0.5), transparent),
+             radial-gradient(1.5px 1.5px at 320px 90px, rgba(255,215,0,0.55), transparent),
+             linear-gradient(180deg, #A81818 0%, #8C1010 100%)`
+          : isDark
+            ? 'radial-gradient(circle at 85% 10%, rgba(255, 255, 255, 0.05) 0%, transparent 40%), radial-gradient(circle at 15% 70%, rgba(255, 255, 255, 0.03) 0%, transparent 45%)'
+            : 'radial-gradient(circle at 90% 8%, rgba(0, 0, 0, 0.03) 0%, transparent 40%), radial-gradient(circle at 10% 65%, rgba(0, 0, 0, 0.02) 0%, transparent 45%)',
+        backgroundSize: isChristmasTheme ? '340px 240px, 340px 240px, 340px 240px, 340px 240px, 340px 240px, 100% 100%' : 'auto',
+        color: isChristmasTheme ? '#FAF3E6' : 'var(--text-color, #000000)',
         fontFamily: 'Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
         display: 'flex',
         justifyContent: 'center',
@@ -584,6 +750,9 @@ const UserProfile = ({
         overflow: 'hidden',
       }}
     >
+      {/* 🎄 Christmas Falling Snow (animated) */}
+      {isChristmasTheme && <ChristmasSnowfall />}
+
       {/* Main scrollable container matching Settings.js */}
       <Box
         sx={{
@@ -627,14 +796,18 @@ const UserProfile = ({
               <IconButton
                 onClick={onBack}
                 sx={{
-                  color: isDark ? '#ffffff' : 'var(--text-color, #1e1b2e)',
-                  bgcolor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
+                  color: isChristmasTheme ? '#8B1E1E !important' : (isDark ? '#ffffff' : 'var(--text-color, #1e1b2e)'),
+                  bgcolor: isChristmasTheme ? undefined : (isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)'),
+                  background: isChristmasTheme ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important' : undefined,
+                  border: isChristmasTheme ? '2px solid #8B1E1E !important' : 'none',
+                  boxShadow: isChristmasTheme ? '0 3px 10px rgba(184, 134, 11, 0.35)' : 'none',
                   borderRadius: '14px',
                   p: 1.1,
                   mr: 0.5,
                   transition: 'all 0.2s ease',
                   '&:hover': {
-                    bgcolor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)',
+                    bgcolor: isChristmasTheme ? undefined : (isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)'),
+                    background: isChristmasTheme ? 'radial-gradient(circle at 35% 35%, #fff7be 0%, #e6c46a 45%, #c99718 100%) !important' : undefined,
                     transform: 'translateX(-2px)'
                   }
                 }}
@@ -648,13 +821,15 @@ const UserProfile = ({
                 width: 44,
                 height: 44,
                 borderRadius: '16px',
-                background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
-                color: '#ffffff',
+                background: isChristmasTheme
+                  ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                  : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 6px 18px rgba(0, 0, 0, 0.15)',
-                border: '1px solid rgba(255, 255, 255, 0.25)'
+                boxShadow: isChristmasTheme ? '0 4px 14px rgba(184, 134, 11, 0.35)' : '0 6px 18px rgba(0, 0, 0, 0.15)',
+                border: isChristmasTheme ? '2px solid #8B1E1E !important' : '1px solid rgba(255, 255, 255, 0.25)'
               }}
             >
               {hideProfileCard ? <PersonAddAlt1Icon fontSize="medium" /> : <PersonIcon fontSize="medium" />}
@@ -665,11 +840,14 @@ const UserProfile = ({
                 variant="h6"
                 sx={{
                   fontWeight: 800,
-                  background: isDark
-                    ? 'linear-gradient(135deg, #ffffff 0%, var(--primary-color, #fda4af) 100%)'
-                    : 'linear-gradient(135deg, var(--text-color, #1e1b2e) 0%, var(--primary-color, #ff2d6c) 100%)',
-                  WebkitBackgroundClip: 'text',
-                  WebkitTextFillColor: 'transparent',
+                  background: isChristmasTheme
+                    ? 'none'
+                    : isDark
+                      ? 'linear-gradient(135deg, #ffffff 0%, var(--primary-color, #fda4af) 100%)'
+                      : 'linear-gradient(135deg, var(--text-color, #1e1b2e) 0%, var(--primary-color, #ff2d6c) 100%)',
+                  WebkitBackgroundClip: isChristmasTheme ? 'unset' : 'text',
+                  WebkitTextFillColor: isChristmasTheme ? 'unset' : 'transparent',
+                  color: isChristmasTheme ? '#FAF3E6' : undefined,
                   lineHeight: 1.2,
                   letterSpacing: '-0.3px',
                   fontSize: isMobile ? '1.35rem' : '1.55rem'
@@ -677,7 +855,7 @@ const UserProfile = ({
               >
                 {hideProfileCard ? 'Friend Requests' : 'Profile & Connections'}
               </Typography>
-              <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', fontWeight: 500 }}>
+              <Typography variant="caption" sx={{ color: isChristmasTheme ? 'rgba(250, 243, 230, 0.85)' : (isDark ? '#94a3b8' : '#64748b'), fontWeight: 500 }}>
                 {hideProfileCard ? 'Respond to incoming requests & invites' : 'Manage your profile, friendships & interactions'}
               </Typography>
             </Box>
@@ -706,13 +884,15 @@ const UserProfile = ({
                 elevation={0}
                 sx={{
                   borderRadius: '24px',
-                  bgcolor: isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
+                  bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))'),
                   backdropFilter: 'blur(14px)',
                   WebkitBackdropFilter: 'blur(14px)',
-                  border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
-                  boxShadow: isDark
-                    ? '0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.06)'
-                    : '0 8px 24px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
+                  border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)'),
+                  boxShadow: isChristmasTheme
+                    ? '0 12px 32px rgba(139, 30, 30, 0.12), inset 0 1px 0 rgba(255,255,255,0.6)'
+                    : (isDark
+                      ? '0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.06)'
+                      : '0 8px 24px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9)'),
                   overflow: 'hidden',
                   position: 'relative',
                   transition: 'all 0.25s ease',
@@ -722,7 +902,9 @@ const UserProfile = ({
                 <Box
                   sx={{
                     height: isMobile ? '105px' : '120px',
-                    background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                    background: isChristmasTheme
+                      ? 'linear-gradient(135deg, #A81818 0%, #8C1010 100%)'
+                      : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                     position: 'relative',
                     '&::after': {
                       content: '""',
@@ -731,16 +913,19 @@ const UserProfile = ({
                       left: 0,
                       right: 0,
                       height: '55px',
-                      background: isDark
-                        ? 'linear-gradient(to top, rgba(28, 22, 38, 0.95), transparent)'
-                        : 'linear-gradient(to top, var(--surface-color, rgba(255,255,255,0.95)), transparent)',
+                      background: isChristmasTheme
+                        ? 'linear-gradient(to top, #FAF3E6, transparent)'
+                        : (isDark
+                          ? 'linear-gradient(to top, rgba(28, 22, 38, 0.95), transparent)'
+                          : 'linear-gradient(to top, var(--surface-color, rgba(255,255,255,0.95)), transparent)'),
                     },
                   }}
                 />
 
                 <Box sx={{ px: { xs: 2.5, sm: 3 }, pb: 3, position: 'relative', mt: '-52px' }}>
                   {/* Avatar with sleek ring and camera trigger */}
-                  <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2 }}>
+                  <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2, position: 'relative' }}>
+                    {isChristmasTheme && <SantaHat size={56} />}
                     <Badge
                       overlap="circular"
                       anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
@@ -750,16 +935,18 @@ const UserProfile = ({
                             size="small"
                             onClick={() => setEditingImg(prev => !prev)}
                             sx={{
-                              bgcolor: 'var(--primary-color, #ff2d6c)',
-                              color: '#ffffff',
+                              bgcolor: isChristmasTheme ? undefined : 'var(--primary-color, #ff2d6c)',
+                              background: isChristmasTheme ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important' : undefined,
+                              color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
                               width: 38,
                               height: 38,
                               borderRadius: '50%',
-                              border: isDark ? '3px solid #1c1626' : '3px solid #ffffff',
-                              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.25)',
+                              border: isChristmasTheme ? '2px solid #8B1E1E !important' : (isDark ? '3px solid #1c1626' : '3px solid #ffffff'),
+                              boxShadow: isChristmasTheme ? '0 4px 14px rgba(184, 134, 11, 0.45)' : '0 4px 14px rgba(0, 0, 0, 0.25)',
                               transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                               '&:hover': {
-                                bgcolor: 'var(--primary-color, #ff2d6c)',
+                                bgcolor: isChristmasTheme ? undefined : 'var(--primary-color, #ff2d6c)',
+                                background: isChristmasTheme ? 'radial-gradient(circle at 35% 35%, #fff7be 0%, #e6c46a 45%, #c99718 100%) !important' : undefined,
                                 transform: 'scale(1.12)',
                                 filter: 'brightness(1.1)',
                               },
@@ -774,14 +961,16 @@ const UserProfile = ({
                         sx={{
                           width: isMobile ? 96 : 108,
                           height: isMobile ? 96 : 108,
-                          bgcolor: isDark ? 'rgba(255, 45, 108, 0.2)' : 'var(--background-color, #ffe4ec)',
-                          color: 'var(--primary-color, #ff2d6c)',
+                          bgcolor: isChristmasTheme ? '#8C1010' : (isDark ? 'rgba(255, 45, 108, 0.2)' : 'var(--background-color, #ffe4ec)'),
+                          color: isChristmasTheme ? '#FAF3E6' : 'var(--primary-color, #ff2d6c)',
                           fontSize: isMobile ? 38 : 44,
                           fontWeight: 700,
-                          border: isDark ? '4px solid #1c1626' : '4px solid #ffffff',
-                          boxShadow: isDark
-                            ? '0 8px 24px rgba(0, 0, 0, 0.5)'
-                            : '0 8px 24px rgba(255, 45, 108, 0.18)',
+                          border: isChristmasTheme ? '3px solid #8B1E1E' : (isDark ? '4px solid #1c1626' : '4px solid #ffffff'),
+                          boxShadow: isChristmasTheme
+                            ? '0 6px 20px rgba(139, 30, 30, 0.25)'
+                            : (isDark
+                              ? '0 8px 24px rgba(0, 0, 0, 0.5)'
+                              : '0 8px 24px rgba(255, 45, 108, 0.18)'),
                           cursor: 'pointer',
                           transition: 'transform 0.25s ease',
                           '&:hover': { transform: 'scale(1.04)' },
@@ -851,6 +1040,17 @@ const UserProfile = ({
                             filter: 'brightness(1.08)',
                             boxShadow: '0 6px 18px rgba(0, 0, 0, 0.25)',
                           },
+                          ...(isChristmasTheme ? {
+                            background: `${GOLD_RADIAL} !important`,
+                            color: '#8B1E1E !important',
+                            border: '2px solid #8B1E1E !important',
+                            boxShadow: '0 4px 14px rgba(184, 134, 11, 0.4)',
+                            '&:hover': {
+                              background: `${GOLD_RADIAL_HOVER} !important`,
+                              filter: 'none',
+                              boxShadow: '0 6px 18px rgba(184, 134, 11, 0.55)',
+                            },
+                          } : {})
                         }}
                       >
                         Upload New
@@ -875,7 +1075,7 @@ const UserProfile = ({
                       variant="h6"
                       sx={{
                         fontWeight: 800,
-                        color: isDark ? '#f8fafc' : '#0f172a',
+                        color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'),
                         letterSpacing: '-0.3px',
                         fontSize: isMobile ? '1.15rem' : '1.3rem',
                         lineHeight: 1.3,
@@ -887,7 +1087,7 @@ const UserProfile = ({
                     <Typography
                       variant="body2"
                       sx={{
-                        color: 'var(--primary-color, #ff2d6c)',
+                        color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
                         fontWeight: 650,
                         fontSize: '0.92rem',
                       }}
@@ -933,7 +1133,7 @@ const UserProfile = ({
                           fontWeight: 750,
                           fontSize: '0.92rem',
                           letterSpacing: '-0.2px',
-                          color: 'var(--primary-color, #ff2d6c)',
+                          color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
                           display: 'flex',
                           alignItems: 'center',
                           gap: 1
@@ -949,13 +1149,13 @@ const UserProfile = ({
                             size="small"
                             onClick={handleEditDetails}
                             sx={{
-                              color: 'var(--primary-color, #ff2d6c)',
-                              bgcolor: isDark ? 'rgba(255,45,108,0.12)' : 'rgba(255,45,108,0.08)',
+                              color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
+                              bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.1)' : (isDark ? 'rgba(255,45,108,0.12)' : 'rgba(255,45,108,0.08)'),
                               borderRadius: '10px',
                               p: 0.7,
                               transition: 'all 0.2s ease',
                               '&:hover': {
-                                bgcolor: isDark ? 'rgba(255,45,108,0.22)' : 'rgba(255,45,108,0.16)',
+                                bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.18)' : (isDark ? 'rgba(255,45,108,0.22)' : 'rgba(255,45,108,0.16)'),
                                 transform: 'scale(1.08)',
                               }
                             }}
@@ -975,7 +1175,13 @@ const UserProfile = ({
                                 borderRadius: '10px',
                                 p: 0.7,
                                 transition: 'all 0.2s ease',
-                                '&:hover': { bgcolor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }
+                                '&:hover': { bgcolor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' },
+                                ...(isChristmasTheme ? {
+                                  color: '#8B1E1E !important',
+                                  background: `${GOLD_RADIAL} !important`,
+                                  border: '1.5px solid #8B1E1E !important',
+                                  '&:hover': { background: `${GOLD_RADIAL_HOVER} !important` }
+                                } : {})
                               }}
                             >
                               <CloseIcon sx={{ fontSize: 16 }} />
@@ -987,8 +1193,10 @@ const UserProfile = ({
                               onClick={handleSaveDetails}
                               disabled={savingDetails}
                               sx={{
-                                color: '#ffffff',
-                                bgcolor: 'var(--primary-color, #ff2d6c)',
+                                color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
+                                bgcolor: isChristmasTheme ? undefined : 'var(--primary-color, #ff2d6c)',
+                                background: isChristmasTheme ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important' : undefined,
+                                border: isChristmasTheme ? '1px solid #8B1E1E' : 'none',
                                 borderRadius: '10px',
                                 p: 0.7,
                                 transition: 'all 0.2s ease',
@@ -1005,8 +1213,8 @@ const UserProfile = ({
 
                     <Box
                       sx={{
-                        bgcolor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)',
-                        border: isDark ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid rgba(0, 0, 0, 0.06)',
+                        bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.05)' : (isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)'),
+                        border: isChristmasTheme ? '1px solid rgba(139, 30, 30, 0.15)' : (isDark ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid rgba(0, 0, 0, 0.06)'),
                         borderRadius: '20px',
                         p: 1.8,
                         display: 'flex',
@@ -1025,8 +1233,8 @@ const UserProfile = ({
                               width: 36,
                               height: 36,
                               borderRadius: '12px',
-                              bgcolor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(255, 45, 108, 0.08)',
-                              color: 'var(--primary-color, #ff2d6c)',
+                              bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.1)' : (isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(255, 45, 108, 0.08)'),
+                              color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -1039,7 +1247,7 @@ const UserProfile = ({
                             <Typography
                               variant="caption"
                               sx={{
-                                color: isDark ? '#94a3b8' : '#64748b',
+                                color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'),
                                 fontWeight: 650,
                                 fontSize: '0.7rem',
                                 textTransform: 'uppercase',
@@ -1062,16 +1270,16 @@ const UserProfile = ({
                                   '& .MuiOutlinedInput-root': {
                                     borderRadius: '10px',
                                     fontSize: '0.84rem',
-                                    color: isDark ? '#f8fafc' : '#0f172a',
-                                    bgcolor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.8)',
+                                    color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'),
+                                    bgcolor: isChristmasTheme ? '#FFFDF8' : (isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.8)'),
                                     '& fieldset': {
-                                      borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,45,108,0.25)',
+                                      borderColor: isChristmasTheme ? 'rgba(139, 30, 30, 0.35)' : (isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,45,108,0.25)'),
                                     },
                                     '&:hover fieldset': {
-                                      borderColor: 'var(--primary-color, #ff2d6c)',
+                                      borderColor: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
                                     },
                                     '&.Mui-focused fieldset': {
-                                      borderColor: 'var(--primary-color, #ff2d6c)',
+                                      borderColor: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
                                       borderWidth: '1.5px',
                                     },
                                   },
@@ -1084,7 +1292,7 @@ const UserProfile = ({
                             ) : (
                               <Typography
                                 sx={{
-                                  color: isDark ? '#f8fafc' : '#0f172a',
+                                  color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'),
                                   fontWeight: 550,
                                   fontSize: '0.86rem',
                                   whiteSpace: 'nowrap',
@@ -1108,9 +1316,9 @@ const UserProfile = ({
                     startIcon={<DeleteForeverIcon sx={{ fontSize: 20 }} />}
                     onClick={() => setDeleteDialogOpen(true)}
                     sx={{
-                      borderColor: 'rgba(239, 68, 68, 0.4)',
-                      bgcolor: 'rgba(239, 68, 68, 0.06)',
-                      color: '#ef4444',
+                      borderColor: isChristmasTheme ? 'rgba(139, 30, 30, 0.4)' : 'rgba(239, 68, 68, 0.4)',
+                      bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.06)' : 'rgba(239, 68, 68, 0.06)',
+                      color: isChristmasTheme ? '#8B1E1E' : '#ef4444',
                       fontWeight: 650,
                       borderRadius: '20px',
                       py: 1.2,
@@ -1118,9 +1326,9 @@ const UserProfile = ({
                       fontSize: '0.9rem',
                       transition: 'all 0.22s ease',
                       '&:hover': {
-                        backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                        borderColor: '#ef4444',
-                        color: '#dc2626',
+                        backgroundColor: isChristmasTheme ? 'rgba(139, 30, 30, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+                        borderColor: isChristmasTheme ? '#8B1E1E' : '#ef4444',
+                        color: isChristmasTheme ? '#600' : '#dc2626',
                         transform: 'translateY(-1px)'
                       }
                     }}
@@ -1138,13 +1346,15 @@ const UserProfile = ({
               elevation={0}
               sx={{
                 borderRadius: '24px',
-                bgcolor: isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
+                bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))'),
                 backdropFilter: 'blur(14px)',
                 WebkitBackdropFilter: 'blur(14px)',
-                border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
-                boxShadow: isDark
-                  ? '0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.06)'
-                  : '0 8px 24px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
+                border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)'),
+                boxShadow: isChristmasTheme
+                  ? '0 12px 32px rgba(139, 30, 30, 0.12), inset 0 1px 0 rgba(255,255,255,0.6)'
+                  : (isDark
+                    ? '0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.06)'
+                    : '0 8px 24px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9)'),
                 overflow: 'hidden',
                 height: isMobile ? 'auto' : (hideProfileCard ? 'calc(100vh - 150px)' : '620px'),
                 minHeight: isMobile ? '480px' : (hideProfileCard ? 'calc(100vh - 150px)' : '620px'),
@@ -1157,8 +1367,8 @@ const UserProfile = ({
               <Box sx={{ px: { xs: 1.5, sm: 2.5 }, pt: 2, pb: 1 }}>
                 <Box
                   sx={{
-                    bgcolor: isDark ? 'rgba(0, 0, 0, 0.35)' : 'rgba(0, 0, 0, 0.035)',
-                    border: isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(0,0,0,0.05)',
+                    bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.06)' : (isDark ? 'rgba(0, 0, 0, 0.35)' : 'rgba(0, 0, 0, 0.035)'),
+                    border: isChristmasTheme ? '1px solid rgba(139, 30, 30, 0.18)' : (isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(0,0,0,0.05)'),
                     borderRadius: '18px',
                     p: 0.6,
                   }}
@@ -1177,16 +1387,19 @@ const UserProfile = ({
                         fontWeight: 650,
                         fontSize: isMobile ? '0.84rem' : '0.92rem',
                         fontFamily: 'Poppins, sans-serif',
-                        color: isDark ? '#94a3b8' : '#64748b',
+                        color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'),
                         borderRadius: '14px',
                         transition: 'all 0.22s ease',
                         gap: 1,
                         py: 0.8,
                         '&.Mui-selected': {
-                          color: '#ffffff',
-                          background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                          color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
+                          background: isChristmasTheme
+                            ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                            : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                          border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
                           fontWeight: 750,
-                          boxShadow: '0 4px 14px rgba(255, 45, 108, 0.3)',
+                          boxShadow: isChristmasTheme ? '0 4px 14px rgba(184, 134, 11, 0.35)' : '0 4px 14px rgba(255, 45, 108, 0.3)',
                         },
                       },
                     }}
@@ -1208,8 +1421,13 @@ const UserProfile = ({
                             <Box
                               component="span"
                               sx={{
-                                bgcolor: activeTab === 1 ? '#ffffff' : 'var(--primary-color, #ff2d6c)',
-                                color: activeTab === 1 ? 'var(--primary-color, #ff2d6c)' : '#ffffff',
+                                bgcolor: activeTab === 1
+                                  ? (isChristmasTheme ? '#8B1E1E' : '#ffffff')
+                                  : (isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)'),
+                                color: activeTab === 1
+                                  ? (isChristmasTheme ? '#FAF3E6' : 'var(--primary-color, #ff2d6c)')
+                                  : (isChristmasTheme ? '#FAF3E6' : '#ffffff'),
+                                border: isChristmasTheme ? '1px solid #8B1E1E' : 'none',
                                 borderRadius: '20px',
                                 minWidth: 20,
                                 height: 20,
@@ -1220,7 +1438,9 @@ const UserProfile = ({
                                 fontSize: '0.68rem',
                                 fontWeight: 800,
                                 lineHeight: 1,
-                                boxShadow: activeTab === 1 ? '0 2px 6px rgba(0,0,0,0.15)' : '0 2px 6px rgba(255,45,108,0.4)',
+                                boxShadow: activeTab === 1
+                                  ? (isChristmasTheme ? '0 2px 6px rgba(139, 30, 30, 0.25)' : '0 2px 6px rgba(0,0,0,0.15)')
+                                  : (isChristmasTheme ? '0 2px 6px rgba(139, 30, 30, 0.35)' : '0 2px 6px rgba(255,45,108,0.4)'),
                               }}
                             >
                               {activePendingRequests.length}
@@ -1266,19 +1486,20 @@ const UserProfile = ({
                                 py: { xs: 1.2, sm: 1.4 },
                                 mb: 1.5,
                                 borderRadius: '18px',
-                                bgcolor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.95)',
-                                border: isDark ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid rgba(0, 0, 0, 0.05)',
-                                boxShadow: isDark ? '0 4px 14px rgba(0,0,0,0.25)' : '0 4px 14px rgba(0,0,0,0.03)',
+                                bgcolor: isChristmasTheme ? '#FFF9EE' : (isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.95)'),
+                                border: isChristmasTheme ? '1px solid rgba(139, 30, 30, 0.22)' : (isDark ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid rgba(0, 0, 0, 0.05)'),
+                                boxShadow: isChristmasTheme ? '0 4px 12px rgba(139, 30, 30, 0.06)' : (isDark ? '0 4px 14px rgba(0,0,0,0.25)' : '0 4px 14px rgba(0,0,0,0.03)'),
                                 transition: 'all 0.22s cubic-bezier(0.4, 0, 0.2, 1)',
                                 flexWrap: 'nowrap',
                                 '&:hover': {
                                   transform: 'translateY(-2px)',
-                                  boxShadow: isDark ? '0 8px 22px rgba(0,0,0,0.35)' : '0 8px 22px rgba(0,0,0,0.06)',
-                                  borderColor: 'var(--primary-color, rgba(255, 45, 108, 0.3))',
+                                  boxShadow: isChristmasTheme ? '0 8px 22px rgba(139, 30, 30, 0.12)' : (isDark ? '0 8px 22px rgba(0,0,0,0.35)' : '0 8px 22px rgba(0,0,0,0.06)'),
+                                  borderColor: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, rgba(255, 45, 108, 0.3))',
                                 },
                               }}
                             >
-                              <ListItemAvatar sx={{ minWidth: isMobile ? 44 : 52, mr: 1.2 }}>
+                              <ListItemAvatar sx={{ minWidth: isMobile ? 44 : 52, mr: 1.2, position: 'relative' }}>
+                                {isChristmasTheme && <SantaHat size={26} />}
                                 <Badge
                                   overlap="circular"
                                   anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
@@ -1289,7 +1510,7 @@ const UserProfile = ({
                                       width: isMobile ? 10 : 12,
                                       height: isMobile ? 10 : 12,
                                       borderRadius: '50%',
-                                      border: isDark ? '2px solid #1c1626' : '2px solid white',
+                                      border: isChristmasTheme ? '2px solid #FAF3E6' : (isDark ? '2px solid #1c1626' : '2px solid white'),
                                       boxShadow: '0 2px 4px rgba(0,0,0,0.15)',
                                       bgcolor: '#22c55e',
                                     },
@@ -1301,8 +1522,11 @@ const UserProfile = ({
                                       height: isMobile ? 44 : 50,
                                       boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
                                       flexShrink: 0,
+                                      border: isChristmasTheme ? '2px solid #8B1E1E' : 'none',
                                       ...(!getProfileImageSrc(friend.profilePic || friend.profileImage) && {
-                                        background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                                        background: isChristmasTheme
+                                          ? 'linear-gradient(135deg, #A81818 0%, #8C1010 100%)'
+                                          : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                                         color: '#fff',
                                         fontWeight: 700
                                       })
@@ -1321,7 +1545,7 @@ const UserProfile = ({
                                     sx={{
                                       fontWeight: 700,
                                       fontSize: isMobile ? '0.9rem' : '0.98rem',
-                                      color: isDark ? '#f8fafc' : '#0f172a',
+                                      color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'),
                                       display: 'block',
                                       whiteSpace: 'nowrap',
                                       overflow: 'hidden',
@@ -1336,7 +1560,7 @@ const UserProfile = ({
                                     component="span"
                                     sx={{
                                       fontSize: isMobile ? '0.74rem' : '0.8rem',
-                                      color: isDark ? '#94a3b8' : '#64748b',
+                                      color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'),
                                       fontWeight: 500,
                                       display: 'block',
                                       whiteSpace: 'nowrap',
@@ -1364,13 +1588,20 @@ const UserProfile = ({
                                       })
                                     }
                                     sx={{
-                                      color: '#ec4899',
-                                      bgcolor: isDark ? 'rgba(236, 72, 153, 0.12)' : 'rgba(236, 72, 153, 0.08)',
+                                      color: isChristmasTheme ? '#8B1E1E !important' : '#ec4899',
+                                      bgcolor: isChristmasTheme ? undefined : (isDark ? 'rgba(236, 72, 153, 0.12)' : 'rgba(236, 72, 153, 0.08)'),
+                                      background: isChristmasTheme ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important' : undefined,
+                                      border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
                                       width: isMobile ? 32 : 36,
                                       height: isMobile ? 32 : 36,
                                       borderRadius: '12px',
+                                      boxShadow: isChristmasTheme ? '0 2px 6px rgba(184, 134, 11, 0.3)' : 'none',
                                       transition: 'all 0.2s ease',
-                                      '&:hover': { bgcolor: 'rgba(236, 72, 153, 0.2)', transform: 'scale(1.08)' },
+                                      '&:hover': {
+                                        bgcolor: isChristmasTheme ? undefined : 'rgba(236, 72, 153, 0.2)',
+                                        background: isChristmasTheme ? 'radial-gradient(circle at 35% 35%, #fff7be 0%, #e6c46a 45%, #c99718 100%) !important' : undefined,
+                                        transform: 'scale(1.08)'
+                                      },
                                     }}
                                   >
                                     <ChatBubbleOutlineIcon fontSize="small" />
@@ -1381,14 +1612,15 @@ const UserProfile = ({
                                     size="small"
                                     onClick={() => setConfirmDialog({ open: true, action: 'remove', friend })}
                                     sx={{
-                                      color: '#ef4444',
-                                      bgcolor: isDark ? 'rgba(239, 68, 68, 0.12)' : 'rgba(239, 68, 68, 0.08)',
+                                      color: isChristmasTheme ? '#8B1E1E' : '#ef4444',
+                                      bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.1)' : (isDark ? 'rgba(239, 68, 68, 0.12)' : 'rgba(239, 68, 68, 0.08)'),
+                                      border: isChristmasTheme ? '1px solid rgba(139, 30, 30, 0.3)' : 'none',
                                       width: isMobile ? 32 : 36,
                                       height: isMobile ? 32 : 36,
                                       borderRadius: '12px',
                                       transition: 'all 0.2s ease',
                                       '&:hover': {
-                                        bgcolor: 'rgba(239, 68, 68, 0.2)',
+                                        bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.18)' : 'rgba(239, 68, 68, 0.2)',
                                         transform: 'scale(1.08)',
                                       },
                                     }}
@@ -1402,7 +1634,8 @@ const UserProfile = ({
                                     onClick={() => setConfirmDialog({ open: true, action: 'block', friend })}
                                     sx={{
                                       color: '#f97316',
-                                      bgcolor: isDark ? 'rgba(249, 115, 22, 0.12)' : 'rgba(249, 115, 22, 0.08)',
+                                      bgcolor: isChristmasTheme ? 'rgba(249, 115, 22, 0.12)' : (isDark ? 'rgba(249, 115, 22, 0.12)' : 'rgba(249, 115, 22, 0.08)'),
+                                      border: isChristmasTheme ? '1px solid rgba(249, 115, 22, 0.3)' : 'none',
                                       width: isMobile ? 32 : 36,
                                       height: isMobile ? 32 : 36,
                                       borderRadius: '12px',
@@ -1424,17 +1657,17 @@ const UserProfile = ({
                       {/* Show remaining friends (beyond 5) with scroll */}
                       {visibleFriends.filter(f => f.username && f.username !== 'Unknown').length > 5 && (
                         <>
-                          <Divider sx={{ my: 2, borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }}>
+                          <Divider sx={{ my: 2, borderColor: isChristmasTheme ? 'rgba(139, 30, 30, 0.2)' : (isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)') }}>
                             <Chip
                               label={`${visibleFriends.filter(f => f.username && f.username !== 'Unknown').length - 5} more friends`}
                               size="small"
                               sx={{
-                                bgcolor: isDark ? 'rgba(255, 45, 108, 0.15)' : 'rgba(255, 45, 108, 0.08)',
-                                color: 'var(--primary-color, #ff2d6c)',
+                                bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.1)' : (isDark ? 'rgba(255, 45, 108, 0.15)' : 'rgba(255, 45, 108, 0.08)'),
+                                color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
                                 fontWeight: 700,
                                 fontSize: '0.72rem',
                                 borderRadius: '12px',
-                                border: '1px solid rgba(255, 45, 108, 0.2)'
+                                border: isChristmasTheme ? '1px solid rgba(139, 30, 30, 0.25)' : '1px solid rgba(255, 45, 108, 0.2)'
                               }}
                             />
                           </Divider>
@@ -1450,19 +1683,20 @@ const UserProfile = ({
                                     py: { xs: 1.2, sm: 1.4 },
                                     mb: 1.5,
                                     borderRadius: '18px',
-                                    bgcolor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.95)',
-                                    border: isDark ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid rgba(0, 0, 0, 0.05)',
-                                    boxShadow: isDark ? '0 4px 14px rgba(0,0,0,0.25)' : '0 4px 14px rgba(0,0,0,0.03)',
+                                    bgcolor: isChristmasTheme ? '#FFF9EE' : (isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.95)'),
+                                    border: isChristmasTheme ? '1px solid rgba(139, 30, 30, 0.22)' : (isDark ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid rgba(0, 0, 0, 0.05)'),
+                                    boxShadow: isChristmasTheme ? '0 4px 12px rgba(139, 30, 30, 0.06)' : (isDark ? '0 4px 14px rgba(0,0,0,0.25)' : '0 4px 14px rgba(0,0,0,0.03)'),
                                     transition: 'all 0.22s cubic-bezier(0.4, 0, 0.2, 1)',
                                     flexWrap: 'nowrap',
                                     '&:hover': {
                                       transform: 'translateY(-2px)',
-                                      boxShadow: isDark ? '0 8px 22px rgba(0,0,0,0.35)' : '0 8px 22px rgba(0,0,0,0.06)',
-                                      borderColor: 'var(--primary-color, rgba(255, 45, 108, 0.3))',
+                                      boxShadow: isChristmasTheme ? '0 8px 22px rgba(139, 30, 30, 0.12)' : (isDark ? '0 8px 22px rgba(0,0,0,0.35)' : '0 8px 22px rgba(0,0,0,0.06)'),
+                                      borderColor: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, rgba(255, 45, 108, 0.3))',
                                     },
                                   }}
                                 >
-                                  <ListItemAvatar sx={{ minWidth: isMobile ? 44 : 52, mr: 1.2 }}>
+                                  <ListItemAvatar sx={{ minWidth: isMobile ? 44 : 52, mr: 1.2, position: 'relative' }}>
+                                    {isChristmasTheme && <SantaHat size={26} />}
                                     <Badge
                                       overlap="circular"
                                       anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
@@ -1473,7 +1707,7 @@ const UserProfile = ({
                                           width: isMobile ? 10 : 12,
                                           height: isMobile ? 10 : 12,
                                           borderRadius: '50%',
-                                          border: isDark ? '2px solid #1c1626' : '2px solid white',
+                                          border: isChristmasTheme ? '2px solid #FAF3E6' : (isDark ? '2px solid #1c1626' : '2px solid white'),
                                           boxShadow: '0 2px 4px rgba(0,0,0,0.15)',
                                           bgcolor: '#22c55e',
                                         },
@@ -1485,8 +1719,11 @@ const UserProfile = ({
                                           height: isMobile ? 44 : 50,
                                           boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
                                           flexShrink: 0,
+                                          border: isChristmasTheme ? '2px solid #8B1E1E' : 'none',
                                           ...(!getProfileImageSrc(friend.profilePic || friend.profileImage) && {
-                                            background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                                            background: isChristmasTheme
+                                              ? 'linear-gradient(135deg, #A81818 0%, #8C1010 100%)'
+                                              : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                                             color: '#fff',
                                             fontWeight: 700
                                           })
@@ -1505,7 +1742,7 @@ const UserProfile = ({
                                         sx={{
                                           fontWeight: 700,
                                           fontSize: isMobile ? '0.9rem' : '0.98rem',
-                                          color: isDark ? '#f8fafc' : '#0f172a',
+                                          color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'),
                                           display: 'block',
                                           whiteSpace: 'nowrap',
                                           overflow: 'hidden',
@@ -1520,7 +1757,7 @@ const UserProfile = ({
                                         component="span"
                                         sx={{
                                           fontSize: isMobile ? '0.74rem' : '0.8rem',
-                                          color: isDark ? '#94a3b8' : '#64748b',
+                                          color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'),
                                           fontWeight: 500,
                                           display: 'block',
                                           whiteSpace: 'nowrap',
@@ -1548,13 +1785,20 @@ const UserProfile = ({
                                           })
                                         }
                                         sx={{
-                                          color: '#ec4899',
-                                          bgcolor: isDark ? 'rgba(236, 72, 153, 0.12)' : 'rgba(236, 72, 153, 0.08)',
+                                          color: isChristmasTheme ? '#8B1E1E !important' : '#ec4899',
+                                          bgcolor: isChristmasTheme ? undefined : (isDark ? 'rgba(236, 72, 153, 0.12)' : 'rgba(236, 72, 153, 0.08)'),
+                                          background: isChristmasTheme ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important' : undefined,
+                                          border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
                                           width: isMobile ? 32 : 36,
                                           height: isMobile ? 32 : 36,
                                           borderRadius: '12px',
+                                          boxShadow: isChristmasTheme ? '0 2px 6px rgba(184, 134, 11, 0.3)' : 'none',
                                           transition: 'all 0.2s ease',
-                                          '&:hover': { bgcolor: 'rgba(236, 72, 153, 0.2)', transform: 'scale(1.08)' },
+                                          '&:hover': {
+                                            bgcolor: isChristmasTheme ? undefined : 'rgba(236, 72, 153, 0.2)',
+                                            background: isChristmasTheme ? 'radial-gradient(circle at 35% 35%, #fff7be 0%, #e6c46a 45%, #c99718 100%) !important' : undefined,
+                                            transform: 'scale(1.08)'
+                                          },
                                         }}
                                       >
                                         <ChatBubbleOutlineIcon fontSize="small" />
@@ -1565,14 +1809,15 @@ const UserProfile = ({
                                         size="small"
                                         onClick={() => setConfirmDialog({ open: true, action: 'remove', friend })}
                                         sx={{
-                                          color: '#ef4444',
-                                          bgcolor: isDark ? 'rgba(239, 68, 68, 0.12)' : 'rgba(239, 68, 68, 0.08)',
+                                          color: isChristmasTheme ? '#8B1E1E' : '#ef4444',
+                                          bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.1)' : (isDark ? 'rgba(239, 68, 68, 0.12)' : 'rgba(239, 68, 68, 0.08)') ,
+                                          border: isChristmasTheme ? '1px solid rgba(139, 30, 30, 0.3)' : 'none',
                                           width: isMobile ? 32 : 36,
                                           height: isMobile ? 32 : 36,
                                           borderRadius: '12px',
                                           transition: 'all 0.2s ease',
                                           '&:hover': {
-                                            bgcolor: 'rgba(239, 68, 68, 0.2)',
+                                            bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.18)' : 'rgba(239, 68, 68, 0.2)',
                                             transform: 'scale(1.08)',
                                           },
                                         }}
@@ -1586,7 +1831,8 @@ const UserProfile = ({
                                         onClick={() => setConfirmDialog({ open: true, action: 'block', friend })}
                                         sx={{
                                           color: '#f97316',
-                                          bgcolor: isDark ? 'rgba(249, 115, 22, 0.12)' : 'rgba(249, 115, 22, 0.08)',
+                                          bgcolor: isChristmasTheme ? 'rgba(249, 115, 22, 0.12)' : (isDark ? 'rgba(249, 115, 22, 0.12)' : 'rgba(249, 115, 22, 0.08)'),
+                                          border: isChristmasTheme ? '1px solid rgba(249, 115, 22, 0.3)' : 'none',
                                           width: isMobile ? 32 : 36,
                                           height: isMobile ? 32 : 36,
                                           borderRadius: '12px',
@@ -1615,41 +1861,47 @@ const UserProfile = ({
                               width: 72,
                               height: 72,
                               borderRadius: '22px',
-                              background: isDark ? 'rgba(255, 45, 108, 0.12)' : 'rgba(255, 45, 108, 0.06)',
+                              background: isChristmasTheme
+                                ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
+                                : (isDark ? 'rgba(255, 45, 108, 0.12)' : 'rgba(255, 45, 108, 0.06)'),
+                              border: isChristmasTheme ? '2px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 45, 108, 0.2)' : '1px solid rgba(255, 45, 108, 0.12)'),
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
                               mx: 'auto',
                               mb: 2,
-                              border: isDark ? '1px solid rgba(255, 45, 108, 0.2)' : '1px solid rgba(255, 45, 108, 0.12)',
                             }}
                           >
-                            <PeopleAltIcon sx={{ fontSize: 36, color: 'var(--primary-color, #ff2d6c)' }} />
+                            <PeopleAltIcon sx={{ fontSize: 36, color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)' }} />
                           </Box>
-                          <Typography variant="h6" sx={{ color: isDark ? '#f8fafc' : '#0f172a', fontWeight: 750, fontSize: '1.05rem', mb: 0.5 }}>
+                          <Typography variant="h6" sx={{ color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'), fontWeight: 750, fontSize: '1.05rem', mb: 0.5 }}>
                             No friends yet
                           </Typography>
-                          <Typography variant="body2" sx={{ color: isDark ? '#94a3b8' : '#64748b', mb: 3, fontSize: '0.85rem' }}>
+                          <Typography variant="body2" sx={{ color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'), mb: 3, fontSize: '0.85rem' }}>
                             Start connecting and building your circle today
                           </Typography>
                           <Button
                             variant="contained"
-                            startIcon={<PersonAddIcon />}
+                            startIcon={<PersonAddIcon sx={{ color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff' }} />}
                             onClick={() => navigate('/chat?tab=search')}
                             sx={{
-                              background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
-                              color: '#ffffff',
+                              background: isChristmasTheme
+                                ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                                : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                              border: isChristmasTheme ? '2px solid #8B1E1E !important' : 'none',
+                              color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
                               borderRadius: '20px',
                               textTransform: 'none',
                               fontWeight: 700,
                               px: 3.5,
                               py: 1.2,
                               fontSize: '0.9rem',
-                              boxShadow: '0 6px 20px rgba(0, 0, 0, 0.2)',
+                              boxShadow: isChristmasTheme ? '0 6px 20px rgba(184, 134, 11, 0.4)' : '0 6px 20px rgba(0, 0, 0, 0.2)',
                               transition: 'all 0.22s ease',
                               '&:hover': {
-                                filter: 'brightness(1.08)',
-                                boxShadow: '0 8px 24px rgba(0, 0, 0, 0.3)',
+                                background: isChristmasTheme ? 'radial-gradient(circle at 35% 35%, #fff7be 0%, #e6c46a 45%, #c99718 100%) !important' : undefined,
+                                filter: isChristmasTheme ? 'none' : 'brightness(1.08)',
+                                boxShadow: isChristmasTheme ? '0 8px 24px rgba(184, 134, 11, 0.55)' : '0 8px 24px rgba(0, 0, 0, 0.3)',
                                 transform: 'translateY(-2px)'
                               },
                             }}
@@ -1677,27 +1929,31 @@ const UserProfile = ({
                                 py: { xs: 1.2, sm: 1.4 },
                                 mb: 1.5,
                                 borderRadius: '18px',
-                                bgcolor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.95)',
-                                border: isDark ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid rgba(0, 0, 0, 0.05)',
-                                boxShadow: isDark ? '0 4px 14px rgba(0,0,0,0.25)' : '0 4px 14px rgba(0,0,0,0.03)',
+                                bgcolor: isChristmasTheme ? '#FFF9EE' : (isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.95)'),
+                                border: isChristmasTheme ? '1px solid rgba(139, 30, 30, 0.22)' : (isDark ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid rgba(0, 0, 0, 0.05)'),
+                                boxShadow: isChristmasTheme ? '0 4px 12px rgba(139, 30, 30, 0.06)' : (isDark ? '0 4px 14px rgba(0,0,0,0.25)' : '0 4px 14px rgba(0,0,0,0.03)'),
                                 transition: 'all 0.22s cubic-bezier(0.4, 0, 0.2, 1)',
                                 flexWrap: 'nowrap',
                                 '&:hover': {
                                   transform: 'translateY(-2px)',
-                                  boxShadow: isDark ? '0 8px 22px rgba(0,0,0,0.35)' : '0 8px 22px rgba(0,0,0,0.06)',
-                                  borderColor: 'var(--primary-color, rgba(255, 45, 108, 0.3))',
+                                  boxShadow: isChristmasTheme ? '0 8px 22px rgba(139, 30, 30, 0.12)' : (isDark ? '0 8px 22px rgba(0,0,0,0.35)' : '0 8px 22px rgba(0,0,0,0.06)'),
+                                  borderColor: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, rgba(255, 45, 108, 0.3))',
                                 },
                               }}
                             >
-                              <ListItemAvatar sx={{ minWidth: isMobile ? 44 : 52, mr: 1.2 }}>
+                              <ListItemAvatar sx={{ minWidth: isMobile ? 44 : 52, mr: 1.2, position: 'relative' }}>
+                                {isChristmasTheme && <SantaHat size={26} />}
                                 <Avatar
                                   sx={{
                                     width: isMobile ? 44 : 50,
                                     height: isMobile ? 44 : 50,
                                     boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
                                     flexShrink: 0,
+                                    border: isChristmasTheme ? '2px solid #8B1E1E' : 'none',
                                     ...(!getProfileImageSrc(displayAvatar) && {
-                                      background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                                      background: isChristmasTheme
+                                        ? 'linear-gradient(135deg, #A81818 0%, #8C1010 100%)'
+                                        : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                                       color: '#fff',
                                       fontWeight: 700
                                     })
@@ -1715,7 +1971,7 @@ const UserProfile = ({
                                     sx={{
                                       fontWeight: 700,
                                       fontSize: isMobile ? '0.9rem' : '0.98rem',
-                                      color: isDark ? '#f8fafc' : '#0f172a',
+                                      color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'),
                                       display: 'block',
                                       whiteSpace: 'nowrap',
                                       overflow: 'hidden',
@@ -1730,7 +1986,7 @@ const UserProfile = ({
                                     component="span"
                                     sx={{
                                       fontSize: isMobile ? '0.74rem' : '0.8rem',
-                                      color: isDark ? '#94a3b8' : '#64748b',
+                                      color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'),
                                       fontWeight: 500,
                                       display: 'block',
                                       whiteSpace: 'nowrap',
@@ -1749,16 +2005,20 @@ const UserProfile = ({
                                   <IconButton
                                     onClick={() => handleRequestAction(friend, 'accept')}
                                     sx={{
-                                      background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                                      color: '#ffffff',
+                                      background: isChristmasTheme
+                                        ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                                        : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                                      border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
+                                      color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
                                       width: isMobile ? 32 : 36,
                                       height: isMobile ? 32 : 36,
                                       borderRadius: '12px',
-                                      boxShadow: '0 3px 10px rgba(16, 185, 129, 0.3)',
+                                      boxShadow: isChristmasTheme ? '0 3px 10px rgba(184, 134, 11, 0.35)' : '0 3px 10px rgba(16, 185, 129, 0.3)',
                                       transition: 'all 0.2s ease',
                                       '&:hover': {
+                                        background: isChristmasTheme ? 'radial-gradient(circle at 35% 35%, #fff7be 0%, #e6c46a 45%, #c99718 100%) !important' : undefined,
                                         transform: 'scale(1.08)',
-                                        boxShadow: '0 5px 14px rgba(16, 185, 129, 0.4)',
+                                        boxShadow: isChristmasTheme ? '0 5px 14px rgba(184, 134, 11, 0.5)' : '0 5px 14px rgba(16, 185, 129, 0.4)',
                                       },
                                     }}
                                   >
@@ -1769,14 +2029,15 @@ const UserProfile = ({
                                   <IconButton
                                     onClick={() => handleRequestAction(friend, 'reject')}
                                     sx={{
-                                      bgcolor: isDark ? 'rgba(239, 68, 68, 0.12)' : 'rgba(239, 68, 68, 0.08)',
-                                      color: '#ef4444',
+                                      bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.1)' : (isDark ? 'rgba(239, 68, 68, 0.12)' : 'rgba(239, 68, 68, 0.08)'),
+                                      border: isChristmasTheme ? '1px solid rgba(139, 30, 30, 0.3)' : 'none',
+                                      color: isChristmasTheme ? '#8B1E1E' : '#ef4444',
                                       width: isMobile ? 32 : 36,
                                       height: isMobile ? 32 : 36,
                                       borderRadius: '12px',
                                       transition: 'all 0.2s ease',
                                       '&:hover': {
-                                        bgcolor: 'rgba(239, 68, 68, 0.2)',
+                                        bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.18)' : 'rgba(239, 68, 68, 0.2)',
                                         transform: 'scale(1.08)',
                                       },
                                     }}
@@ -1793,17 +2054,17 @@ const UserProfile = ({
                       {/* Show remaining requests (beyond 5) with scroll */}
                       {activePendingRequests.length > 5 && (
                         <>
-                          <Divider sx={{ my: 2, borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }}>
+                          <Divider sx={{ my: 2, borderColor: isChristmasTheme ? 'rgba(139, 30, 30, 0.2)' : (isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)') }}>
                             <Chip
                               label={`${activePendingRequests.length - 5} more requests`}
                               size="small"
                               sx={{
-                                bgcolor: isDark ? 'rgba(255, 45, 108, 0.15)' : 'rgba(255, 45, 108, 0.08)',
-                                color: 'var(--primary-color, #ff2d6c)',
+                                bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.1)' : (isDark ? 'rgba(255, 45, 108, 0.15)' : 'rgba(255, 45, 108, 0.08)'),
+                                color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
                                 fontWeight: 700,
                                 fontSize: '0.72rem',
                                 borderRadius: '12px',
-                                border: '1px solid rgba(255, 45, 108, 0.2)'
+                                border: isChristmasTheme ? '1px solid rgba(139, 30, 30, 0.25)' : '1px solid rgba(255, 45, 108, 0.2)'
                               }}
                             />
                           </Divider>
@@ -1821,27 +2082,31 @@ const UserProfile = ({
                                     py: { xs: 1.2, sm: 1.4 },
                                     mb: 1.5,
                                     borderRadius: '18px',
-                                    bgcolor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.95)',
-                                    border: isDark ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid rgba(0, 0, 0, 0.05)',
-                                    boxShadow: isDark ? '0 4px 14px rgba(0,0,0,0.25)' : '0 4px 14px rgba(0,0,0,0.03)',
+                                    bgcolor: isChristmasTheme ? '#FFF9EE' : (isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.95)'),
+                                    border: isChristmasTheme ? '1px solid rgba(139, 30, 30, 0.22)' : (isDark ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid rgba(0, 0, 0, 0.05)'),
+                                    boxShadow: isChristmasTheme ? '0 4px 12px rgba(139, 30, 30, 0.06)' : (isDark ? '0 4px 14px rgba(0,0,0,0.25)' : '0 4px 14px rgba(0,0,0,0.03)'),
                                     transition: 'all 0.22s cubic-bezier(0.4, 0, 0.2, 1)',
                                     flexWrap: 'nowrap',
                                     '&:hover': {
                                       transform: 'translateY(-2px)',
-                                      boxShadow: isDark ? '0 8px 22px rgba(0,0,0,0.35)' : '0 8px 22px rgba(0,0,0,0.06)',
-                                      borderColor: 'var(--primary-color, rgba(255, 45, 108, 0.3))',
+                                      boxShadow: isChristmasTheme ? '0 8px 22px rgba(139, 30, 30, 0.12)' : (isDark ? '0 8px 22px rgba(0,0,0,0.35)' : '0 8px 22px rgba(0,0,0,0.06)'),
+                                      borderColor: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, rgba(255, 45, 108, 0.3))',
                                     },
                                   }}
                                 >
-                                  <ListItemAvatar sx={{ minWidth: isMobile ? 44 : 52, mr: 1.2 }}>
+                                  <ListItemAvatar sx={{ minWidth: isMobile ? 44 : 52, mr: 1.2, position: 'relative' }}>
+                                    {isChristmasTheme && <SantaHat size={26} />}
                                     <Avatar
                                       sx={{
                                         width: isMobile ? 44 : 50,
                                         height: isMobile ? 44 : 50,
                                         boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
                                         flexShrink: 0,
+                                        border: isChristmasTheme ? '2px solid #8B1E1E' : 'none',
                                         ...(!getProfileImageSrc(displayAvatar) && {
-                                          background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                                          background: isChristmasTheme
+                                            ? 'linear-gradient(135deg, #A81818 0%, #8C1010 100%)'
+                                            : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                                           color: '#fff',
                                           fontWeight: 700
                                         })
@@ -1859,7 +2124,7 @@ const UserProfile = ({
                                         sx={{
                                           fontWeight: 700,
                                           fontSize: isMobile ? '0.9rem' : '0.98rem',
-                                          color: isDark ? '#f8fafc' : '#0f172a',
+                                          color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'),
                                           display: 'block',
                                           whiteSpace: 'nowrap',
                                           overflow: 'hidden',
@@ -1874,7 +2139,7 @@ const UserProfile = ({
                                         component="span"
                                         sx={{
                                           fontSize: isMobile ? '0.74rem' : '0.8rem',
-                                          color: isDark ? '#94a3b8' : '#64748b',
+                                          color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'),
                                           fontWeight: 500,
                                           display: 'block',
                                           whiteSpace: 'nowrap',
@@ -1893,16 +2158,20 @@ const UserProfile = ({
                                       <IconButton
                                         onClick={() => handleRequestAction(friend, 'accept')}
                                         sx={{
-                                          background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                                          color: '#ffffff',
+                                          background: isChristmasTheme
+                                            ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                                            : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                                          border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
+                                          color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
                                           width: isMobile ? 32 : 36,
                                           height: isMobile ? 32 : 36,
                                           borderRadius: '12px',
-                                          boxShadow: '0 3px 10px rgba(16, 185, 129, 0.3)',
+                                          boxShadow: isChristmasTheme ? '0 3px 10px rgba(184, 134, 11, 0.35)' : '0 3px 10px rgba(16, 185, 129, 0.3)',
                                           transition: 'all 0.2s ease',
                                           '&:hover': {
+                                            background: isChristmasTheme ? 'radial-gradient(circle at 35% 35%, #fff7be 0%, #e6c46a 45%, #c99718 100%) !important' : undefined,
                                             transform: 'scale(1.08)',
-                                            boxShadow: '0 5px 14px rgba(16, 185, 129, 0.4)',
+                                            boxShadow: isChristmasTheme ? '0 5px 14px rgba(184, 134, 11, 0.5)' : '0 5px 14px rgba(16, 185, 129, 0.4)',
                                           },
                                         }}
                                       >
@@ -1913,14 +2182,15 @@ const UserProfile = ({
                                       <IconButton
                                         onClick={() => handleRequestAction(friend, 'reject')}
                                         sx={{
-                                          bgcolor: isDark ? 'rgba(239, 68, 68, 0.12)' : 'rgba(239, 68, 68, 0.08)',
-                                          color: '#ef4444',
+                                          bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.1)' : (isDark ? 'rgba(239, 68, 68, 0.12)' : 'rgba(239, 68, 68, 0.08)'),
+                                          border: isChristmasTheme ? '1px solid rgba(139, 30, 30, 0.3)' : 'none',
+                                          color: isChristmasTheme ? '#8B1E1E' : '#ef4444',
                                           width: isMobile ? 32 : 36,
                                           height: isMobile ? 32 : 36,
                                           borderRadius: '12px',
                                           transition: 'all 0.2s ease',
                                           '&:hover': {
-                                            bgcolor: 'rgba(239, 68, 68, 0.2)',
+                                            bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.18)' : 'rgba(239, 68, 68, 0.2)',
                                             transform: 'scale(1.08)',
                                           },
                                         }}
@@ -1944,21 +2214,23 @@ const UserProfile = ({
                               width: 72,
                               height: 72,
                               borderRadius: '22px',
-                              background: isDark ? 'rgba(255, 45, 108, 0.12)' : 'rgba(255, 45, 108, 0.06)',
+                              background: isChristmasTheme
+                                ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
+                                : (isDark ? 'rgba(255, 45, 108, 0.12)' : 'rgba(255, 45, 108, 0.06)'),
+                              border: isChristmasTheme ? '2px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 45, 108, 0.2)' : '1px solid rgba(255, 45, 108, 0.12)'),
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
                               mx: 'auto',
                               mb: 2,
-                              border: isDark ? '1px solid rgba(255, 45, 108, 0.2)' : '1px solid rgba(255, 45, 108, 0.12)',
                             }}
                           >
-                            <PersonAddAlt1Icon sx={{ fontSize: 36, color: 'var(--primary-color, #ff2d6c)' }} />
+                            <PersonAddAlt1Icon sx={{ fontSize: 36, color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)' }} />
                           </Box>
-                          <Typography variant="h6" sx={{ color: isDark ? '#f8fafc' : '#0f172a', fontWeight: 750, fontSize: '1.05rem', mb: 0.5 }}>
+                          <Typography variant="h6" sx={{ color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'), fontWeight: 750, fontSize: '1.05rem', mb: 0.5 }}>
                             No pending requests
                           </Typography>
-                          <Typography variant="body2" sx={{ color: isDark ? '#94a3b8' : '#64748b', fontSize: '0.85rem' }}>
+                          <Typography variant="body2" sx={{ color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'), fontSize: '0.85rem' }}>
                             Incoming friend requests will appear here
                           </Typography>
                         </Box>
@@ -1981,9 +2253,9 @@ const UserProfile = ({
         PaperProps={{
           sx: {
             borderRadius: '28px',
-            bgcolor: isDark ? '#1a1424' : '#ffffff',
-            color: isDark ? '#f8fafc' : '#0f172a',
-            border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(239, 68, 68, 0.2)',
+            bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? '#1a1424' : '#ffffff'),
+            color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'),
+            border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(239, 68, 68, 0.2)'),
             boxShadow: '0 24px 60px rgba(0, 0, 0, 0.35)',
             p: 1
           },
@@ -2008,17 +2280,17 @@ const UserProfile = ({
               <Typography fontWeight={800} sx={{ color: '#ef4444', fontSize: '1.15rem' }}>
                 Delete Account
               </Typography>
-              <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', fontWeight: 500 }}>
+              <Typography variant="caption" sx={{ color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'), fontWeight: 500 }}>
                 Permanent action
               </Typography>
             </Box>
           </Box>
         </DialogTitle>
         <DialogContent sx={{ px: 3 }}>
-          <Typography sx={{ color: isDark ? '#cbd5e1' : '#64748b', fontSize: '0.9rem', mb: 2, lineHeight: 1.6 }}>
+          <Typography sx={{ color: isChristmasTheme ? '#6b5757' : (isDark ? '#cbd5e1' : '#64748b'), fontSize: '0.9rem', mb: 2, lineHeight: 1.6 }}>
             This action is permanent and cannot be undone. All your chat history, contacts, and personal data will be erased.
           </Typography>
-          <Typography sx={{ color: isDark ? '#f8fafc' : '#0f172a', fontSize: '0.85rem', mb: 1, fontWeight: 650 }}>
+          <Typography sx={{ color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'), fontSize: '0.85rem', mb: 1, fontWeight: 650 }}>
             Type <Box component="span" sx={{ color: '#ef4444', fontWeight: 750 }}>"Delete My Account"</Box> to confirm:
           </Typography>
           <TextField
@@ -2031,12 +2303,12 @@ const UserProfile = ({
             sx={{
               '& .MuiOutlinedInput-root': {
                 borderRadius: '16px',
-                bgcolor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(239, 68, 68, 0.03)',
-                color: isDark ? '#f8fafc' : '#0f172a',
+                bgcolor: isChristmasTheme ? '#FFFDF8' : (isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(239, 68, 68, 0.03)'),
+                color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'),
                 fontFamily: 'Poppins, sans-serif',
                 fontSize: '0.9rem',
                 '& fieldset': {
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(239, 68, 68, 0.25)',
+                  borderColor: isChristmasTheme ? 'rgba(139, 30, 30, 0.35)' : (isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(239, 68, 68, 0.25)'),
                 },
                 '&:hover fieldset': {
                   borderColor: '#ef4444',
@@ -2052,7 +2324,7 @@ const UserProfile = ({
           <Button
             onClick={() => setDeleteDialogOpen(false)}
             sx={{
-              color: isDark ? '#94a3b8' : '#64748b',
+              color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'),
               borderRadius: '18px',
               textTransform: 'none',
               fontWeight: 650,
@@ -2099,14 +2371,14 @@ const UserProfile = ({
           sx: {
             borderRadius: '28px',
             overflow: 'hidden',
-            bgcolor: isDark ? '#1a1424' : '#ffffff',
+            bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? '#1a1424' : '#ffffff'),
             boxShadow: '0 24px 60px rgba(0, 0, 0, 0.4)',
-            border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.1)',
+            border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.1)'),
           },
         }}
       >
         <DialogTitle sx={{
-          bgcolor: isDark ? '#140f1d' : '#1e1b2e',
+          bgcolor: isChristmasTheme ? '#8C1010' : (isDark ? '#140f1d' : '#1e1b2e'),
           color: '#fff',
           py: 2.2,
           px: 3,
@@ -2128,8 +2400,8 @@ const UserProfile = ({
             />
           )}
         </DialogContent>
-        <Box sx={{ px: 3, py: 2, bgcolor: isDark ? '#1a1424' : '#ffffff' }}>
-          <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', mb: 1, display: 'block', fontWeight: 650 }}>
+        <Box sx={{ px: 3, py: 2, bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? '#1a1424' : '#ffffff') }}>
+          <Typography variant="caption" sx={{ color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'), mb: 1, display: 'block', fontWeight: 650 }}>
             Zoom Level
           </Typography>
           <Slider
@@ -2139,18 +2411,18 @@ const UserProfile = ({
             step={0.1}
             onChange={(_, value) => setZoom(value)}
             sx={{
-              color: 'var(--primary-color, #ff2d6c)',
+              color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
               '& .MuiSlider-thumb': {
-                boxShadow: '0 2px 10px rgba(255, 45, 108, 0.4)',
+                boxShadow: isChristmasTheme ? '0 2px 10px rgba(139, 30, 30, 0.4)' : '0 2px 10px rgba(255, 45, 108, 0.4)',
               },
             }}
           />
         </Box>
-        <DialogActions sx={{ px: 3, pb: 2.5, bgcolor: isDark ? '#1a1424' : '#ffffff', gap: 1.5 }}>
+        <DialogActions sx={{ px: 3, pb: 2.5, bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? '#1a1424' : '#ffffff'), gap: 1.5 }}>
           <Button
             onClick={() => setCropModalOpen(false)}
             sx={{
-              color: isDark ? '#94a3b8' : '#64748b',
+              color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'),
               borderRadius: '18px',
               textTransform: 'none',
               fontWeight: 650,
@@ -2188,16 +2460,20 @@ const UserProfile = ({
               }).catch(err => console.error('Failed to save profile image to backend:', err));
             }}
             sx={{
-              background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
-              color: '#fff',
+              background: isChristmasTheme
+                ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+              border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
+              color: isChristmasTheme ? '#8B1E1E !important' : '#fff',
               borderRadius: '18px',
               textTransform: 'none',
-              fontWeight: 700,
+              fontWeight: 750,
               px: 3.5,
               py: 1,
-              boxShadow: '0 4px 16px rgba(255, 45, 108, 0.35)',
+              boxShadow: isChristmasTheme ? '0 4px 16px rgba(184, 134, 11, 0.4)' : '0 4px 16px rgba(255, 45, 108, 0.35)',
               '&:hover': {
-                filter: 'brightness(1.08)',
+                background: isChristmasTheme ? 'radial-gradient(circle at 35% 35%, #fff7be 0%, #e6c46a 45%, #c99718 100%) !important' : undefined,
+                filter: isChristmasTheme ? 'none' : 'brightness(1.08)',
               },
             }}
           >
@@ -2229,19 +2505,21 @@ const UserProfile = ({
             flexDirection: 'column',
             alignItems: 'center',
             p: 2,
+            position: 'relative',
           }}
         >
+          {isChristmasTheme && <SantaHat size={110} />}
           <Avatar
             src={getProfileImageSrc(user.profileImage)}
             sx={{
               width: isMobile ? 250 : 300,
               height: isMobile ? 250 : 300,
-              bgcolor: isDark ? '#2a1a2e' : '#ffe4ec',
-              border: '4px solid #ffffff',
+              bgcolor: isChristmasTheme ? '#8C1010' : (isDark ? '#2a1a2e' : '#ffe4ec'),
+              border: isChristmasTheme ? '4px solid #8B1E1E' : '4px solid #ffffff',
               boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
               fontSize: isMobile ? 80 : 100,
               fontWeight: 700,
-              color: 'var(--primary-color, #ff2d6c)',
+              color: isChristmasTheme ? '#FAF3E6' : 'var(--primary-color, #ff2d6c)',
             }}
           >
             {(user.name?.[0] || user.username?.[0] || 'U').toUpperCase()}
@@ -2250,18 +2528,20 @@ const UserProfile = ({
             onClick={() => setPreviewOpen(false)}
             sx={{
               mt: 3,
-              color: '#fff',
-              bgcolor: 'rgba(255,255,255,0.18)',
+              color: isChristmasTheme ? '#8B1E1E !important' : '#fff',
+              background: isChristmasTheme ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important' : undefined,
+              bgcolor: isChristmasTheme ? undefined : 'rgba(255,255,255,0.18)',
               backdropFilter: 'blur(16px)',
               borderRadius: '20px',
-              fontWeight: 650,
+              fontWeight: 750,
               textTransform: 'none',
               px: 4,
               py: 1.1,
-              border: '1px solid rgba(255,255,255,0.3)',
-              boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
+              border: isChristmasTheme ? '2px solid #8B1E1E !important' : '1px solid rgba(255,255,255,0.3)',
+              boxShadow: isChristmasTheme ? '0 8px 24px rgba(184, 134, 11, 0.45)' : '0 8px 24px rgba(0,0,0,0.3)',
               '&:hover': {
-                bgcolor: 'rgba(255,255,255,0.28)',
+                bgcolor: isChristmasTheme ? undefined : 'rgba(255,255,255,0.28)',
+                background: isChristmasTheme ? 'radial-gradient(circle at 35% 35%, #fff7be 0%, #e6c46a 45%, #c99718 100%) !important' : undefined,
               },
             }}
           >
@@ -2279,8 +2559,8 @@ const UserProfile = ({
         PaperProps={{
           sx: {
             borderRadius: '28px',
-            bgcolor: isDark ? '#1a1424' : '#ffffff',
-            border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.08)',
+            bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? '#1a1424' : '#ffffff'),
+            border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.08)'),
             boxShadow: '0 24px 60px rgba(0,0,0,0.35)',
             p: 1
           },
@@ -2306,19 +2586,19 @@ const UserProfile = ({
               )}
             </Box>
             <Box>
-              <Typography fontWeight={800} sx={{ color: isDark ? '#f8fafc' : '#0f172a', fontSize: '1.15rem' }}>
+              <Typography fontWeight={800} sx={{ color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#f8fafc' : '#0f172a'), fontSize: '1.15rem' }}>
                 {confirmDialog.action === 'remove' ? 'Remove Friend' : 'Block User'}
               </Typography>
-              <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', fontWeight: 500 }}>
+              <Typography variant="caption" sx={{ color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'), fontWeight: 500 }}>
                 Please confirm action
               </Typography>
             </Box>
           </Box>
         </DialogTitle>
         <DialogContent sx={{ px: 3 }}>
-          <Typography sx={{ color: isDark ? '#cbd5e1' : '#64748b', fontSize: '0.92rem', lineHeight: 1.6 }}>
-            Are you sure you want to <Box component="span" sx={{ fontWeight: 700, color: isDark ? '#fff' : '#0f172a' }}>{confirmDialog.action}</Box>{' '}
-            <Box component="span" sx={{ fontWeight: 750, color: 'var(--primary-color, #ff2d6c)' }}>
+          <Typography sx={{ color: isChristmasTheme ? '#6b5757' : (isDark ? '#cbd5e1' : '#64748b'), fontSize: '0.92rem', lineHeight: 1.6 }}>
+            Are you sure you want to <Box component="span" sx={{ fontWeight: 700, color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#fff' : '#0f172a') }}>{confirmDialog.action}</Box>{' '}
+            <Box component="span" sx={{ fontWeight: 750, color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)' }}>
               {confirmDialog.friend?.username}
             </Box>?
             {confirmDialog.action === 'remove' && ' They will be removed from your friends list.'}
@@ -2329,7 +2609,7 @@ const UserProfile = ({
           <Button
             onClick={() => setConfirmDialog({ ...confirmDialog, open: false })}
             sx={{
-              color: isDark ? '#94a3b8' : '#64748b',
+              color: isChristmasTheme ? '#6b5757' : (isDark ? '#94a3b8' : '#64748b'),
               borderRadius: '18px',
               textTransform: 'none',
               fontWeight: 650,

@@ -42,6 +42,55 @@ import API_BASE_URL from './config/apiConfig';
 import { getUserProfileLocally, saveUserProfileLocally } from './db/offlineDb';
 import { getProfileImageSrc } from './utils/imageUtils';
 
+// Santa Hat for Christmas Theme
+const SantaHat = ({ size = 30 }) => (
+  <Box
+    component="span"
+    aria-hidden="true"
+    sx={{
+      position: 'absolute',
+      top: -(size * 0.38),
+      left: '50%',
+      width: size,
+      height: size * 0.88,
+      transform: 'translateX(-38%) rotate(14deg)',
+      transformOrigin: 'bottom center',
+      pointerEvents: 'none',
+      zIndex: 4,
+      filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.3))',
+      display: 'block',
+      willChange: 'transform',
+      animation: 'santaHatSway 2.8s ease-in-out infinite',
+      '@keyframes santaHatSway': {
+        '0%, 100%': { transform: 'translateX(-38%) rotate(14deg)' },
+        '25%': { transform: 'translateX(-38%) rotate(8deg) translateY(-1px)' },
+        '50%': { transform: 'translateX(-38%) rotate(17deg)' },
+        '75%': { transform: 'translateX(-38%) rotate(11deg) translateY(-1px)' }
+      },
+      '& .santa-pom': {
+        transformBox: 'fill-box',
+        transformOrigin: 'center',
+        animation: 'santaPomBounce 1.4s ease-in-out infinite'
+      },
+      '@keyframes santaPomBounce': {
+        '0%, 100%': { transform: 'translateY(0) scale(1)' },
+        '50%': { transform: 'translateY(2.5px) scale(1.12)' }
+      },
+      '@media (prefers-reduced-motion: reduce)': {
+        animation: 'none',
+        '& .santa-pom': { animation: 'none' }
+      }
+    }}
+  >
+    <svg viewBox="0 0 64 56" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+      <path d="M10 46 C12 22 28 8 50 10 C46 18 48 30 54 46 Z" fill="#e53935" />
+      <path d="M10 46 C11 34 16 24 24 17 C22 27 22 38 26 46 Z" fill="#c62828" opacity="0.55" />
+      <rect x="4" y="41" width="56" height="13" rx="6.5" fill="#ffffff" />
+      <circle className="santa-pom" cx="52" cy="10" r="7" fill="#ffffff" />
+    </svg>
+  </Box>
+);
+
 const EditProfile = ({ onBack }) => {
   const [image, setImage] = useState(() => {
     try {
@@ -79,8 +128,22 @@ const EditProfile = ({ onBack }) => {
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const navigate = useNavigate();
 
+  const readIsChristmas = () => {
+    try {
+      const saved = localStorage.getItem('appTheme');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        const id = (parsed.id || '').toLowerCase();
+        return id.includes('christmas') || id.includes('xmas');
+      }
+    } catch (e) {}
+    return false;
+  };
+
+  const [isChristmasTheme, setIsChristmasTheme] = useState(readIsChristmas);
+
   // Dark mode detection matching Settings.js and Yourmood.js
-  const [currentIsDark] = useState(() => {
+  const [currentIsDark, setCurrentIsDark] = useState(() => {
     try {
       const saved = localStorage.getItem('appTheme');
       if (saved) {
@@ -98,6 +161,32 @@ const EditProfile = ({ onBack }) => {
     return theme.palette.mode === 'dark';
   });
   const isDark = currentIsDark;
+
+  useEffect(() => {
+    const handleThemeChange = () => {
+      setIsChristmasTheme(readIsChristmas());
+      try {
+        const saved = localStorage.getItem('appTheme');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          const bgCol = parsed?.colors?.background;
+          if (bgCol && bgCol.startsWith('#')) {
+            const hex = bgCol.replace('#', '').trim();
+            const r = parseInt(hex.substring(0, 2), 16);
+            const g = parseInt(hex.substring(2, 4), 16);
+            const b = parseInt(hex.substring(4, 6), 16);
+            setCurrentIsDark((r * 299 + g * 587 + b * 114) / 1000 < 128);
+          }
+        }
+      } catch (e) {}
+    };
+    window.addEventListener('themeChanged', handleThemeChange);
+    window.addEventListener('storage', handleThemeChange);
+    return () => {
+      window.removeEventListener('themeChanged', handleThemeChange);
+      window.removeEventListener('storage', handleThemeChange);
+    };
+  }, []);
 
   const handleBack = () => {
     if (typeof onBack === 'function') {
@@ -317,24 +406,28 @@ const EditProfile = ({ onBack }) => {
   };
 
   // Color tokens
-  const primaryPink = '#e52e71';
-  const primaryPinkHover = '#ff4d86';
-  const primaryGradient = 'linear-gradient(135deg, #ff4d86 0%, #e52e71 100%)';
-  const cardBg = isDark ? '#1a1824' : '#ffffff';
-  const cardBorder = isDark ? '1px solid rgba(255, 77, 134, 0.18)' : '1px solid rgba(229, 46, 113, 0.12)';
-  const fieldBg = isDark ? '#232032' : '#ffffff';
-  const textPrimary = isDark ? '#ffffff' : '#172033';
-  const textSecondary = isDark ? '#a8b2c1' : '#718096';
+  const primaryPink = isChristmasTheme ? '#8B1E1E' : '#e52e71';
+  const primaryPinkHover = isChristmasTheme ? '#a82424' : '#ff4d86';
+  const primaryGradient = isChristmasTheme
+    ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
+    : 'linear-gradient(135deg, #ff4d86 0%, #e52e71 100%)';
+  const cardBg = isChristmasTheme ? '#FAF3E6' : (isDark ? '#1a1824' : '#ffffff');
+  const cardBorder = isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 77, 134, 0.18)' : '1px solid rgba(229, 46, 113, 0.12)');
+  const fieldBg = isChristmasTheme ? '#FFFDF8' : (isDark ? '#232032' : '#ffffff');
+  const textPrimary = isChristmasTheme ? '#1a1a1a' : (isDark ? '#ffffff' : '#172033');
+  const textSecondary = isChristmasTheme ? '#6b5757' : (isDark ? '#a8b2c1' : '#718096');
 
   // 3D Input Style helper
   const getInputStyle = (fieldName) => ({
     padding: '14px 16px 14px 44px',
     borderRadius: '16px',
     border: focusedField === fieldName
-      ? '1.8px solid #ff4d86'
-      : isDark
-        ? '1.5px solid rgba(255, 77, 134, 0.22)'
-        : '1.5px solid rgba(229, 46, 113, 0.18)',
+      ? (isChristmasTheme ? '1.8px solid #8B1E1E' : '1.8px solid #ff4d86')
+      : isChristmasTheme
+        ? '1.5px solid rgba(139, 30, 30, 0.35)'
+        : isDark
+          ? '1.5px solid rgba(255, 77, 134, 0.22)'
+          : '1.5px solid rgba(229, 46, 113, 0.18)',
     backgroundColor: fieldBg,
     color: textPrimary,
     fontSize: '14.5px',
@@ -345,7 +438,7 @@ const EditProfile = ({ onBack }) => {
     width: '100%',
     boxSizing: 'border-box',
     boxShadow: focusedField === fieldName
-      ? '0 6px 20px rgba(229, 46, 113, 0.16), inset 0 2px 4px rgba(0,0,0,0.02)'
+      ? (isChristmasTheme ? '0 6px 20px rgba(139, 30, 30, 0.16), inset 0 2px 4px rgba(0,0,0,0.02)' : '0 6px 20px rgba(229, 46, 113, 0.16), inset 0 2px 4px rgba(0,0,0,0.02)')
       : '0 2px 8px rgba(0, 0, 0, 0.02)',
   });
 
@@ -371,7 +464,7 @@ const EditProfile = ({ onBack }) => {
     left: '14px',
     top: '50%',
     transform: 'translateY(-50%)',
-    color: focusedField ? '#e52e71' : '#ff4d86',
+    color: isChristmasTheme ? '#8B1E1E' : (focusedField ? '#e52e71' : '#ff4d86'),
     fontSize: '20px',
     zIndex: 2,
     opacity: 0.85,
@@ -387,26 +480,59 @@ const EditProfile = ({ onBack }) => {
       width: '100%',
       display: 'flex',
       flexDirection: 'column',
-      bgcolor: isDark ? '#121018' : 'var(--background-color, #fffafb)',
+      bgcolor: isChristmasTheme ? '#8C1010' : (isDark ? '#121018' : 'var(--background-color, #fffafb)'),
+      backgroundImage: isChristmasTheme
+        ? `radial-gradient(2px 2px at 30px 40px, rgba(255,255,255,0.65), transparent),
+           radial-gradient(2px 2px at 110px 120px, rgba(255,215,0,0.55), transparent),
+           radial-gradient(1.5px 1.5px at 190px 60px, rgba(255,255,255,0.65), transparent),
+           radial-gradient(2px 2px at 260px 180px, rgba(255,255,255,0.5), transparent),
+           radial-gradient(1.5px 1.5px at 320px 90px, rgba(255,215,0,0.55), transparent),
+           linear-gradient(180deg, #A81818 0%, #8C1010 100%)`
+        : 'none',
+      backgroundSize: isChristmasTheme ? '340px 240px, 340px 240px, 340px 240px, 340px 240px, 340px 240px, 100% 100%' : 'auto',
       fontFamily: 'Poppins, sans-serif',
       overflow: 'hidden',
       position: 'relative',
       boxSizing: 'border-box',
     }}>
+      {/* 🎄 Christmas Floating Sparkles */}
+      {isChristmasTheme && (
+        <Box sx={{ position: 'fixed', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 0 }}>
+          {['❄', '✦', '❅', '✧', '❆', '✦', '❄', '✧'].map((s, i) => (
+            <Box
+              key={i}
+              component="span"
+              sx={{
+                position: 'absolute',
+                left: `${8 + i * 12}%`,
+                top: `${6 + (i % 4) * 24}%`,
+                fontSize: `${11 + (i % 3) * 4}px`,
+                color: 'rgba(255,255,255,0.22)',
+                userSelect: 'none'
+              }}
+            >
+              {s}
+            </Box>
+          ))}
+        </Box>
+      )}
+
       {/* 3D Glassmorphic Top AppBar */}
       <AppBar
         position="static"
         elevation={0}
         sx={{
           flexShrink: 0,
-          bgcolor: isDark ? 'rgba(26, 24, 36, 0.88)' : 'rgba(255, 255, 255, 0.85)',
+          bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(26, 24, 36, 0.88)' : 'rgba(255, 255, 255, 0.85)'),
           backdropFilter: 'blur(16px)',
           WebkitBackdropFilter: 'blur(16px)',
           color: textPrimary,
-          borderBottom: isDark ? '1px solid rgba(255, 77, 134, 0.15)' : '1px solid rgba(229, 46, 113, 0.12)',
-          boxShadow: isDark
-            ? '0 4px 20px rgba(0, 0, 0, 0.35)'
-            : '0 4px 20px rgba(229, 46, 113, 0.06)',
+          borderBottom: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 77, 134, 0.15)' : '1px solid rgba(229, 46, 113, 0.12)'),
+          boxShadow: isChristmasTheme
+            ? '0 4px 18px rgba(139, 30, 30, 0.12)'
+            : (isDark
+              ? '0 4px 20px rgba(0, 0, 0, 0.35)'
+              : '0 4px 20px rgba(229, 46, 113, 0.06)'),
           zIndex: 10,
           pt: 'env(safe-area-inset-top, 0px)',
         }}
@@ -421,17 +547,22 @@ const EditProfile = ({ onBack }) => {
                 width: 40,
                 height: 40,
                 borderRadius: '14px',
-                bgcolor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(229, 46, 113, 0.08)',
-                color: primaryPink,
-                boxShadow: isDark
-                  ? '0 2px 8px rgba(0,0,0,0.3)'
-                  : '0 2px 8px rgba(229, 46, 113, 0.15)',
+                bgcolor: isChristmasTheme ? undefined : (isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(229, 46, 113, 0.08)'),
+                background: isChristmasTheme ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important' : undefined,
+                border: isChristmasTheme ? '2px solid #8B1E1E !important' : 'none',
+                color: isChristmasTheme ? '#8B1E1E !important' : primaryPink,
+                boxShadow: isChristmasTheme
+                  ? '0 3px 10px rgba(184, 134, 11, 0.35)'
+                  : (isDark
+                    ? '0 2px 8px rgba(0,0,0,0.3)'
+                    : '0 2px 8px rgba(229, 46, 113, 0.15)'),
                 transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                 '&:hover': {
-                  bgcolor: primaryPink,
-                  color: '#fff',
+                  bgcolor: isChristmasTheme ? undefined : primaryPink,
+                  background: isChristmasTheme ? 'radial-gradient(circle at 35% 35%, #fff7be 0%, #e6c46a 45%, #c99718 100%) !important' : undefined,
+                  color: isChristmasTheme ? '#8B1E1E !important' : '#fff',
                   transform: 'scale(1.05) translateY(-1px)',
-                  boxShadow: '0 6px 16px rgba(229, 46, 113, 0.35)',
+                  boxShadow: isChristmasTheme ? '0 6px 16px rgba(184, 134, 11, 0.5)' : '0 6px 16px rgba(229, 46, 113, 0.35)',
                 },
                 '&:active': {
                   transform: 'scale(0.96)',
@@ -509,14 +640,18 @@ const EditProfile = ({ onBack }) => {
               border: cardBorder,
               position: 'relative',
               overflow: 'hidden',
-              boxShadow: isDark
-                ? '0 16px 40px rgba(0, 0, 0, 0.45), 0 4px 12px rgba(255, 77, 134, 0.08)'
-                : '0 16px 40px rgba(229, 46, 113, 0.08), 0 4px 12px rgba(0, 0, 0, 0.03)',
+              boxShadow: isChristmasTheme
+                ? '0 12px 32px rgba(139, 30, 30, 0.12), 0 4px 12px rgba(0, 0, 0, 0.04)'
+                : (isDark
+                  ? '0 16px 40px rgba(0, 0, 0, 0.45), 0 4px 12px rgba(255, 77, 134, 0.08)'
+                  : '0 16px 40px rgba(229, 46, 113, 0.08), 0 4px 12px rgba(0, 0, 0, 0.03)'),
               transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
               '&:hover': {
-                boxShadow: isDark
-                  ? '0 20px 48px rgba(0, 0, 0, 0.55), 0 6px 16px rgba(255, 77, 134, 0.12)'
-                  : '0 20px 48px rgba(229, 46, 113, 0.13), 0 6px 16px rgba(0, 0, 0, 0.04)',
+                boxShadow: isChristmasTheme
+                  ? '0 18px 40px rgba(139, 30, 30, 0.18), 0 6px 16px rgba(0, 0, 0, 0.05)'
+                  : (isDark
+                    ? '0 20px 48px rgba(0, 0, 0, 0.55), 0 6px 16px rgba(255, 77, 134, 0.12)'
+                    : '0 20px 48px rgba(229, 46, 113, 0.13), 0 6px 16px rgba(0, 0, 0, 0.04)'),
               },
             }}
           >
@@ -530,17 +665,25 @@ const EditProfile = ({ onBack }) => {
               borderRadius: '50%',
               background: 'radial-gradient(circle, rgba(255, 77, 134, 0.15) 0%, rgba(255, 77, 134, 0) 70%)',
               pointerEvents: 'none',
+              display: isChristmasTheme ? 'none' : 'block',
             }} />
 
             {/* Avatar & Camera 3D Stage */}
             <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mb: 2.5 }}>
               <Box sx={{ position: 'relative', display: 'inline-block' }}>
+                {/* Santa hat for Christmas Theme */}
+                {isChristmasTheme && <SantaHat size={56} />}
+
                 {/* 3D Glowing Gradient Ring */}
                 <Box sx={{
                   p: '4px',
                   borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #ff4d86 0%, #e52e71 50%, #ff8dae 100%)',
-                  boxShadow: '0 8px 26px rgba(229, 46, 113, 0.3)',
+                  background: isChristmasTheme
+                    ? 'linear-gradient(135deg, #A81818 0%, #8C1010 100%)'
+                    : 'linear-gradient(135deg, #ff4d86 0%, #e52e71 50%, #ff8dae 100%)',
+                  boxShadow: isChristmasTheme
+                    ? '0 6px 20px rgba(139, 30, 30, 0.25)'
+                    : '0 8px 26px rgba(229, 46, 113, 0.3)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -565,9 +708,9 @@ const EditProfile = ({ onBack }) => {
                       height: { xs: 104, sm: 116 },
                       borderRadius: '50%',
                       objectFit: 'cover',
-                      border: '3px solid #ffffff',
-                      bgcolor: isDark ? '#2b2333' : '#fff0f5',
-                      color: primaryPink,
+                      border: isChristmasTheme ? '3px solid #8B1E1E' : '3px solid #ffffff',
+                      bgcolor: isChristmasTheme ? '#8C1010' : (isDark ? '#2b2333' : '#fff0f5'),
+                      color: isChristmasTheme ? '#FAF3E6' : primaryPink,
                       fontSize: '2.5rem',
                       fontWeight: 700,
                       fontFamily: 'Poppins, sans-serif',
@@ -588,24 +731,30 @@ const EditProfile = ({ onBack }) => {
                       width: { xs: 36, sm: 40 },
                       height: { xs: 36, sm: 40 },
                       borderRadius: '50%',
-                      background: primaryGradient,
+                      background: isChristmasTheme
+                        ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                        : primaryGradient,
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       cursor: 'pointer',
-                      border: '3px solid #ffffff',
-                      boxShadow: '0 4px 14px rgba(229, 46, 113, 0.5)',
+                      border: isChristmasTheme ? '2px solid #8B1E1E !important' : '3px solid #ffffff',
+                      boxShadow: isChristmasTheme
+                        ? '0 4px 14px rgba(184, 134, 11, 0.5)'
+                        : '0 4px 14px rgba(229, 46, 113, 0.5)',
                       transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                       '&:hover': {
                         transform: 'scale(1.15) translateY(-2px)',
-                        boxShadow: '0 6px 18px rgba(229, 46, 113, 0.7)',
+                        boxShadow: isChristmasTheme
+                          ? '0 6px 18px rgba(184, 134, 11, 0.7)'
+                          : '0 6px 18px rgba(229, 46, 113, 0.7)',
                       },
                       '&:active': {
                         transform: 'scale(0.96)',
                       },
                     }}
                   >
-                    <CameraAltIcon sx={{ color: '#fff', fontSize: { xs: 18, sm: 20 } }} />
+                    <CameraAltIcon sx={{ color: isChristmasTheme ? '#8B1E1E' : '#fff', fontSize: { xs: 18, sm: 20 } }} />
                   </Box>
                 </label>
                 <input id="image-upload" type="file" accept="image/*" onChange={handleImageChange} hidden />
@@ -681,8 +830,8 @@ const EditProfile = ({ onBack }) => {
               gap: { xs: 1, sm: 1.5 },
               p: { xs: 1.2, sm: 1.5 },
               borderRadius: '18px',
-              bgcolor: isDark ? '#221f2f' : '#fff5f8',
-              border: isDark ? '1px solid rgba(255, 77, 134, 0.12)' : '1px solid rgba(229, 46, 113, 0.1)',
+              bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.06)' : (isDark ? '#221f2f' : '#fff5f8'),
+              border: isChristmasTheme ? '1px solid rgba(139, 30, 30, 0.2)' : (isDark ? '1px solid rgba(255, 77, 134, 0.12)' : '1px solid rgba(229, 46, 113, 0.1)'),
               boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.03)',
             }}>
               {/* Stat 1: Friends */}
@@ -1117,7 +1266,7 @@ const EditProfile = ({ onBack }) => {
                       transform: 'translateX(22px)',
                       color: '#fff',
                       '& + .MuiSwitch-track': {
-                        backgroundColor: '#e52e71',
+                        backgroundColor: isChristmasTheme ? '#8B1E1E' : '#e52e71',
                         opacity: 1,
                         border: 0,
                       },
@@ -1147,10 +1296,13 @@ const EditProfile = ({ onBack }) => {
               fullWidth
               onClick={handleSave}
               disabled={isSaving}
-              startIcon={<CheckCircleRoundedIcon sx={{ fontSize: 22 }} />}
+              startIcon={<CheckCircleRoundedIcon sx={{ fontSize: 22, color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff' }} />}
               sx={{
-                background: primaryGradient,
-                color: '#ffffff',
+                background: isChristmasTheme
+                  ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                  : primaryGradient,
+                border: isChristmasTheme ? '2px solid #8B1E1E !important' : 'none',
+                color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
                 fontWeight: 700,
                 fontSize: { xs: '1rem', sm: '1.05rem' },
                 fontFamily: 'Poppins, sans-serif',
@@ -1158,16 +1310,24 @@ const EditProfile = ({ onBack }) => {
                 borderRadius: '18px',
                 py: { xs: 1.6, sm: 1.8 },
                 letterSpacing: 0.3,
-                boxShadow: '0 10px 28px rgba(229, 46, 113, 0.4), inset 0 1px 1px rgba(255,255,255,0.4)',
+                boxShadow: isChristmasTheme
+                  ? '0 8px 24px rgba(184, 134, 11, 0.4)'
+                  : '0 10px 28px rgba(229, 46, 113, 0.4), inset 0 1px 1px rgba(255,255,255,0.4)',
                 transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                 '&:hover': {
-                  background: 'linear-gradient(135deg, #ff5c8d 0%, #d81b60 100%)',
-                  boxShadow: '0 14px 34px rgba(229, 46, 113, 0.55)',
+                  background: isChristmasTheme
+                    ? 'radial-gradient(circle at 35% 35%, #fff7be 0%, #e6c46a 45%, #c99718 100%) !important'
+                    : 'linear-gradient(135deg, #ff5c8d 0%, #d81b60 100%)',
+                  boxShadow: isChristmasTheme
+                    ? '0 12px 30px rgba(184, 134, 11, 0.55)'
+                    : '0 14px 34px rgba(229, 46, 113, 0.55)',
                   transform: 'translateY(-2.5px)',
                 },
                 '&:active': {
                   transform: 'translateY(1px)',
-                  boxShadow: '0 6px 18px rgba(229, 46, 113, 0.35)',
+                  boxShadow: isChristmasTheme
+                    ? '0 4px 14px rgba(184, 134, 11, 0.35)'
+                    : '0 6px 18px rgba(229, 46, 113, 0.35)',
                 },
               }}
             >
@@ -1202,22 +1362,22 @@ const EditProfile = ({ onBack }) => {
           display: 'flex',
           alignItems: 'center',
           gap: 1.8,
-          bgcolor: cardBg,
+          bgcolor: isChristmasTheme ? '#FAF3E6' : cardBg,
           borderRadius: '20px',
           px: { xs: 3, sm: 4 },
           py: 1.8,
-          boxShadow: '0 16px 40px rgba(0,0,0,0.18)',
-          border: '1.5px solid rgba(16, 185, 129, 0.35)',
+          boxShadow: isChristmasTheme ? '0 16px 40px rgba(139, 30, 30, 0.18)' : '0 16px 40px rgba(0,0,0,0.18)',
+          border: isChristmasTheme ? '1.5px solid #8B1E1E' : '1.5px solid rgba(16, 185, 129, 0.35)',
           animation: 'slideDown 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
           '@keyframes slideDown': {
             from: { opacity: 0, transform: 'translateY(-20px)' },
             to: { opacity: 1, transform: 'translateY(0)' },
           },
         }}>
-          <CheckCircleRoundedIcon sx={{ color: '#10b981', fontSize: { xs: 28, sm: 32 } }} />
+          <CheckCircleRoundedIcon sx={{ color: isChristmasTheme ? '#8B1E1E' : '#10b981', fontSize: { xs: 28, sm: 32 } }} />
           <Typography
             sx={{
-              color: textPrimary,
+              color: isChristmasTheme ? '#1a1a1a' : textPrimary,
               fontWeight: 700,
               fontFamily: 'Poppins, sans-serif',
               fontSize: { xs: '0.95rem', sm: '1.05rem' },

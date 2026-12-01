@@ -364,6 +364,34 @@ const formatRemainingTime = (timestamp) => {
   return `${hours}h left`;
 };
 
+// ================= Overall (all-games) leaderboard =================
+// Overall score = sum of each user's best score across every game (7-day window).
+const DARK_GOLD_ROW = 'linear-gradient(135deg,#2b1203 0%,#5e3f08 50%,#2b1203 100%)';
+const DARK_GOLD_ME = 'linear-gradient(135deg,#5c4306 0%,#a67c00 50%,#4a3305 100%)';
+const DARK_GOLD_TOP = 'linear-gradient(135deg,#8a6508 0%,#D4AF37 38%,#FFE98A 55%,#B8860B 100%)';
+const DARK_GOLD_BAR = 'linear-gradient(135deg,#1f0505 0%,#5e3f08 55%,#B8860B 100%)';
+const OVERALL_ID = 'overall';
+const OVERALL_META = { id: OVERALL_ID, label: 'Overall (All Games)', emoji: '🏆', color: '#FFB300', image: logoImage };
+
+const buildOverallBoard = (board) => {
+  const users = {};
+  SOLO_GAMES.forEach((g) => {
+    (Array.isArray(board?.[g.id]) ? board[g.id] : []).forEach((e) => {
+      if (!e || !e.userId || !(e.score > 0)) return;
+      const u = users[e.userId] || (users[e.userId] = { userId: e.userId, username: e.username, profilePic: e.profilePic, score: 0, games: 0, bestGame: '', bestScore: 0, timestamp: 0 });
+      u.score += e.score;
+      u.games += 1;
+      if (e.score >= u.bestScore) { u.bestScore = e.score; u.bestGame = g.label; }
+      u.username = e.username || u.username;
+      u.profilePic = e.profilePic || u.profilePic;
+      u.timestamp = Math.max(u.timestamp, e.timestamp || 0);
+    });
+  });
+  return Object.values(users).sort((a, b) => b.score - a.score || b.games - a.games).slice(0, 50);
+};
+
+const getBoardFor = (board, gameId) => (gameId === OVERALL_ID ? buildOverallBoard(board) : (board?.[gameId] || []));
+
 // ================= Juicy App Theme Tokens =================
 // Reads the same CSS variables App.js sets from the saved app theme
 // (--primary-color, --primary-gradient, --primary-rgb, --background-color ...)
@@ -372,20 +400,106 @@ const PRIMARY = 'var(--primary-color, #ff2d6c)';
 const PRIMARY_GRADIENT = 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))';
 const primaryA = (a) => `rgba(var(--primary-rgb, 255, 45, 108), ${a})`;
 
-const getHubTheme = (isDark) => ({
-  isDark,
+// 🎄 Christmas palette helpers (only used when the Christmas theme is active)
+const GOLD_BG = 'linear-gradient(135deg, #FFE98A 0%, #FFD700 45%, #D4AF37 100%)';
+const GOLD_BTN_SX = {
+  background: GOLD_BG,
+  color: '#8B1E1E',
+  border: '1.5px solid rgba(255, 244, 170, 0.9)',
+  boxShadow: '0 3px 10px rgba(0, 0, 0, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.55)',
+  '&:hover': {
+    background: 'linear-gradient(135deg, #FFF0A8 0%, #FFE04D 45%, #E0B93A 100%)',
+    boxShadow: '0 5px 14px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.6)'
+  }
+};
+
+const getHubTheme = (isDark, isChristmas = false) => ({
+  isDark: isChristmas ? false : isDark,
+  isChristmas,
   primary: PRIMARY,
-  gradient: PRIMARY_GRADIENT,
-  bg: isDark ? '#120f17' : 'var(--background-color, #fff7f9)',
-  surface: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
-  surfaceHover: isDark ? 'rgba(255,255,255,0.1)' : primaryA(0.06),
-  border: isDark ? 'rgba(255,255,255,0.1)' : primaryA(0.16),
-  text: isDark ? '#ffffff' : 'var(--text-color, #2b1f26)',
-  muted: isDark ? 'rgba(255,255,255,0.55)' : 'rgba(43,31,38,0.6)',
+  gradient: isChristmas ? 'linear-gradient(135deg, #C8102E 0%, #8B1E1E 100%)' : PRIMARY_GRADIENT,
+  bg: isChristmas ? 'radial-gradient(circle at 20% 15%, #C41E1E 0%, #8C1010 60%, #6B0D0D 100%)' : (isDark ? '#120f17' : 'var(--background-color, #fff7f9)'),
+  surface: isChristmas ? '#FFF9EE' : (isDark ? 'rgba(255,255,255,0.06)' : '#ffffff'),
+  surfaceHover: isChristmas ? '#FFF1CC' : (isDark ? 'rgba(255,255,255,0.1)' : primaryA(0.06)),
+  border: isChristmas ? 'rgba(212, 175, 55, 0.55)' : (isDark ? 'rgba(255,255,255,0.1)' : primaryA(0.16)),
+  text: isChristmas ? '#3a1a1a' : (isDark ? '#ffffff' : 'var(--text-color, #2b1f26)'),
+  muted: isChristmas ? 'rgba(58,26,26,0.62)' : (isDark ? 'rgba(255,255,255,0.55)' : 'rgba(43,31,38,0.6)'),
   chipBg: isDark ? 'rgba(255,255,255,0.08)' : primaryA(0.08),
-  shadow: isDark ? '0 8px 24px -10px rgba(0,0,0,0.6)' : `0 8px 22px -10px ${primaryA(0.35)}`,
+  shadow: isChristmas ? '0 8px 22px -8px rgba(0,0,0,0.45)' : (isDark ? '0 8px 24px -10px rgba(0,0,0,0.6)' : `0 8px 22px -10px ${primaryA(0.35)}`),
   iconBtnBg: isDark ? 'rgba(255,255,255,0.1)' : '#ffffff',
+  // Text/accents that sit directly on the page background (not inside a card)
+  onBg: isChristmas ? '#FFF3D6' : (isDark ? '#ffffff' : 'var(--text-color, #2b1f26)'),
+  onBgMuted: isChristmas ? 'rgba(255,243,214,0.8)' : (isDark ? 'rgba(255,255,255,0.55)' : 'rgba(43,31,38,0.6)'),
+  accentOnBg: isChristmas ? '#FFD700' : PRIMARY,
+  titleGradient: isChristmas ? GOLD_BG : PRIMARY_GRADIENT,
+  menuBg: isChristmas ? '#FFF9EE' : null,
+  goldBtnSx: isChristmas ? GOLD_BTN_SX : {},
 });
+
+// Animated falling snow for the Christmas theme (visual only, no logic)
+const SNOW_GLYPHS = ['❄', '✦', '❅', '✧', '❆', '✦', '❄', '✧', '❅', '❆', '✦', '❄', '❅', '✧', '❆', '❄', '✦', '❅', '❆', '✧', '❄', '❅', '✦', '❆'];
+const SNOW_FLAKES = SNOW_GLYPHS.map((glyph, i) => ({
+  glyph,
+  left: (i * 37 + 5) % 96,
+  size: 10 + ((i * 7) % 5) * 3,
+  duration: 11 + ((i * 5) % 9),
+  delay: -((i * 13) % 17),
+  sway: 14 + ((i * 11) % 28),
+  opacity: 0.16 + ((i * 3) % 5) * 0.05,
+  spin: i % 2 === 0 ? 360 : -360,
+}));
+
+const ChristmasSnowfall = React.memo(({ zIndex = 0 }) => (
+  <Box
+    aria-hidden="true"
+    sx={{
+      position: 'absolute',
+      inset: 0,
+      pointerEvents: 'none',
+      overflow: 'hidden',
+      zIndex,
+      '@keyframes xmasSnowFall': {
+        '0%':   { transform: 'translate3d(0, -8vh, 0) rotate(0deg)' },
+        '25%':  { transform: 'translate3d(var(--sway), 28vh, 0) rotate(calc(var(--spin) * 0.25))' },
+        '50%':  { transform: 'translate3d(calc(var(--sway) * -0.6), 58vh, 0) rotate(calc(var(--spin) * 0.5))' },
+        '75%':  { transform: 'translate3d(var(--sway), 88vh, 0) rotate(calc(var(--spin) * 0.75))' },
+        '100%': { transform: 'translate3d(0, 112vh, 0) rotate(var(--spin))' },
+      },
+      '& .xmas-flake': {
+        position: 'absolute',
+        top: 0,
+        color: '#fff',
+        userSelect: 'none',
+        willChange: 'transform',
+        animationName: 'xmasSnowFall',
+        animationTimingFunction: 'linear',
+        animationIterationCount: 'infinite',
+      },
+      '@media (prefers-reduced-motion: reduce)': {
+        '& .xmas-flake': { animation: 'none', transform: 'translateY(30vh)' },
+      },
+    }}
+  >
+    {SNOW_FLAKES.map((f, i) => (
+      <Box
+        key={i}
+        component="span"
+        className="xmas-flake"
+        sx={{
+          left: `${f.left}%`,
+          fontSize: `${f.size}px`,
+          opacity: f.opacity,
+          animationDuration: `${f.duration}s`,
+          animationDelay: `${f.delay}s`,
+          '--sway': `${f.sway}px`,
+          '--spin': `${f.spin}deg`,
+        }}
+      >
+        {f.glyph}
+      </Box>
+    ))}
+  </Box>
+));
 
 // Responsive content width: full on phones, centred column on tablets/desktop
 const CONTENT_MAX_WIDTH = { xs: '100%', sm: 720, md: 980, lg: 1160 };
@@ -405,7 +519,7 @@ const HubMenu = ({ anchorEl, onClose, t, items }) => (
     PaperProps={{
       sx: {
         mt: 0.8, minWidth: 210, borderRadius: '16px',
-        background: t.isDark ? '#1e1a26' : '#ffffff',
+        background: t.menuBg || (t.isDark ? '#1e1a26' : '#ffffff'),
         color: t.isDark ? '#fff' : '#2b1f26',
         border: `1px solid ${t.border}`,
         boxShadow: `0 14px 34px -8px ${primaryA(0.4)}`
@@ -428,29 +542,46 @@ const HubMenu = ({ anchorEl, onClose, t, items }) => (
   </Menu>
 );
 
+// 🥇🥈🥉 Rank skins for the Christmas leaderboard (1st gold, 2nd silver, 3rd bronze; others use the normal row colour)
+const RANK_SKINS = [
+  { bg: 'linear-gradient(135deg,#8a6508 0%,#D4AF37 38%,#FFE98A 55%,#B8860B 100%)', border: '#FFE98A', avatar: '#FFD700', text: '#2a1500', sub: 'rgba(42,21,0,0.75)', medal: '#5a3a00',
+    glow: '0 8px 22px -6px rgba(255,215,0,0.75), inset 0 1px 0 rgba(255,255,255,0.5)',
+    chipBg: 'linear-gradient(135deg,#1f0505 0%,#5a1010 100%)', chipBorder: '#2a1500', chipScore: '#FFE98A', chipPts: '#FFD700' },
+  { bg: 'linear-gradient(135deg,#6b7280 0%,#C0C0C0 38%,#F7F7F7 55%,#9aa0a6 100%)', border: '#F2F2F2', avatar: '#F5F5F5', text: '#1b1f24', sub: 'rgba(27,31,36,0.72)', medal: '#2b3138',
+    glow: '0 8px 22px -6px rgba(200,200,210,0.7), inset 0 1px 0 rgba(255,255,255,0.55)',
+    chipBg: 'linear-gradient(135deg,#1c2128 0%,#3b4450 100%)', chipBorder: '#1b1f24', chipScore: '#F2F2F2', chipPts: '#C0C0C0' },
+  { bg: 'linear-gradient(135deg,#6b3410 0%,#CD7F32 38%,#F0B27A 55%,#A0522D 100%)', border: '#E8A86B', avatar: '#E8A86B', text: '#2b1305', sub: 'rgba(43,19,5,0.75)', medal: '#4a2208',
+    glow: '0 8px 22px -6px rgba(205,127,50,0.7), inset 0 1px 0 rgba(255,225,190,0.45)',
+    chipBg: 'linear-gradient(135deg,#2b1305 0%,#5a2d0c 100%)', chipBorder: '#2b1305', chipScore: '#FFD2A0', chipPts: '#E8A86B' }
+];
+
 const RankMedal = ({ rank, t }) => {
+  if (t.isChristmas && rank <= 3) {
+    const MedalIcon = rank === 1 ? LooksOneIcon : rank === 2 ? LooksTwoIcon : Looks3Icon;
+    return <MedalIcon sx={{ color: RANK_SKINS[rank - 1].medal, fontSize: { xs: 22, sm: 26 } }} />;
+  }
   if (rank === 1) return <LooksOneIcon sx={{ color: '#FFD700', fontSize: { xs: 22, sm: 26 } }} />;
   if (rank === 2) return <LooksTwoIcon sx={{ color: '#C0C0C0', fontSize: { xs: 22, sm: 26 } }} />;
   if (rank === 3) return <Looks3Icon sx={{ color: '#CD7F32', fontSize: { xs: 22, sm: 26 } }} />;
-  return <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: t.muted, minWidth: 22, textAlign: 'center' }}>#{rank}</Typography>;
+  return <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: t.isChristmas ? '#FFE98A' : t.muted, minWidth: 22, textAlign: 'center' }}>#{rank}</Typography>;
 };
 
 const GlobalLeaderboard = ({ gameId, userId, onClose, t }) => {
   const [selectedGame, setSelectedGame] = useState(gameId || SOLO_GAMES[0].id);
-  const [board, setBoard] = useState(() => (loadGlobalBoard()[selectedGame] || []));
+  const [board, setBoard] = useState(() => getBoardFor(loadGlobalBoard(), selectedGame));
   const [isSyncing, setIsSyncing] = useState(false);
   const [menuAnchor, setMenuAnchor] = useState(null);
 
   const loadData = useCallback(async () => {
     // 1. Instant local display
-    setBoard(loadGlobalBoard()[selectedGame] || []);
+    setBoard(getBoardFor(loadGlobalBoard(), selectedGame));
 
     // 2. Fetch fresh from DB (which purges expired DB & localStorage scores)
     setIsSyncing(true);
     try {
       const synced = await syncGlobalBoardWithDB(userId);
-      if (synced && synced[selectedGame]) {
-        setBoard(synced[selectedGame]);
+      if (synced && (selectedGame === OVERALL_ID || synced[selectedGame])) {
+        setBoard(getBoardFor(synced, selectedGame));
       }
     } finally {
       setIsSyncing(false);
@@ -461,15 +592,18 @@ const GlobalLeaderboard = ({ gameId, userId, onClose, t }) => {
     loadData();
   }, [loadData]);
 
-  const currentGame = SOLO_GAMES.find(g => g.id === selectedGame);
+  const isOverall = selectedGame === OVERALL_ID;
+  const currentGame = isOverall ? OVERALL_META : SOLO_GAMES.find(g => g.id === selectedGame);
   const accent = currentGame?.color || '#ff2d6c';
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', background: t.bg, overflow: 'hidden' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', background: t.bg, overflow: 'hidden', ...(t.isChristmas ? { position: 'relative', isolation: 'isolate' } : {}) }}>
+      {/* Christmas Falling Snow (animated) */}
+      {t.isChristmas && <ChristmasSnowfall zIndex={-1} />}
       {/* Header (full-bleed, themed) */}
-      <Box sx={{ background: t.gradient, pt: `calc(${SAFE_TOP} + 12px)`, pb: 1.8, px: { xs: 1.5, sm: 3 }, boxShadow: `0 8px 24px -10px ${primaryA(0.5)}`, flexShrink: 0 }}>
+      <Box sx={{ background: t.isChristmas ? DARK_GOLD_BAR : t.gradient, pt: `calc(${SAFE_TOP} + 12px)`, pb: 1.8, px: { xs: 1.5, sm: 3 }, boxShadow: `0 8px 24px -10px ${primaryA(0.5)}`, flexShrink: 0, ...(t.isChristmas ? { borderBottom: '1px solid #D4AF37' } : {}) }}>
         <Box sx={{ maxWidth: CONTENT_MAX_WIDTH, mx: 'auto', display: 'flex', alignItems: 'center', gap: 1.2 }}>
-          <IconButton onClick={onClose} aria-label="Back" sx={{ color: '#fff', bgcolor: 'rgba(255,255,255,0.18)', p: 0.8, '&:hover': { bgcolor: 'rgba(255,255,255,0.28)' } }}><ArrowBackIcon /></IconButton>
+          <IconButton onClick={onClose} aria-label="Back" sx={{ color: '#fff', bgcolor: 'rgba(255,255,255,0.18)', p: 0.8, '&:hover': { bgcolor: 'rgba(255,255,255,0.28)' }, ...t.goldBtnSx }}><ArrowBackIcon /></IconButton>
           <LeaderboardIcon sx={{ color: '#fff', fontSize: { xs: 26, sm: 30 } }} />
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
@@ -480,7 +614,7 @@ const GlobalLeaderboard = ({ gameId, userId, onClose, t }) => {
               )}
             </Box>
             <Typography sx={{ fontSize: { xs: '0.7rem', sm: '0.8rem' }, color: 'rgba(255,255,255,0.9)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {currentGame?.label} · Top Scores (Saved for 7 days in DB & Local)
+              {isOverall ? 'All games combined · Total points (last 7 days)' : `${currentGame?.label} · Top Scores (Saved for 7 days in DB & Local)`}
             </Typography>
           </Box>
           <Tooltip title="Select game" placement="left">
@@ -489,7 +623,7 @@ const GlobalLeaderboard = ({ gameId, userId, onClose, t }) => {
               aria-label="Select game"
               aria-haspopup="true"
               aria-expanded={Boolean(menuAnchor)}
-              sx={{ color: '#fff', bgcolor: 'rgba(255,255,255,0.18)', p: 0.8, '&:hover': { bgcolor: 'rgba(255,255,255,0.3)' } }}
+              sx={{ color: '#fff', bgcolor: 'rgba(255,255,255,0.18)', p: 0.8, '&:hover': { bgcolor: 'rgba(255,255,255,0.3)' }, ...t.goldBtnSx }}
             >
               <MoreVertIcon />
             </IconButton>
@@ -498,7 +632,7 @@ const GlobalLeaderboard = ({ gameId, userId, onClose, t }) => {
       </Box>
 
       {/* Current game strip (tap to change) + 3-dot game picker menu */}
-      <Box sx={{ flexShrink: 0, borderBottom: `1px solid ${t.border}` }}>
+      <Box sx={{ flexShrink: 0, borderBottom: `1px solid ${t.border}`, ...(t.isChristmas ? { background: DARK_GOLD_ROW, borderBottom: '1px solid #D4AF37' } : {}) }}>
         <Box
           onClick={(e) => setMenuAnchor(e.currentTarget)}
           role="button"
@@ -508,8 +642,8 @@ const GlobalLeaderboard = ({ gameId, userId, onClose, t }) => {
           sx={{ maxWidth: CONTENT_MAX_WIDTH, mx: 'auto', display: 'flex', alignItems: 'center', gap: 1.2, px: { xs: 1.5, sm: 3 }, py: 1, cursor: 'pointer', outline: 'none' }}
         >
           <Box component="img" src={currentGame?.image} alt="" sx={{ width: 34, height: 34, borderRadius: '10px', objectFit: 'cover', border: `2px solid ${accent}77` }} />
-          <Typography sx={{ flex: 1, fontWeight: 800, fontSize: { xs: '0.9rem', sm: '1rem' }, color: t.text }}>{currentGame?.label}</Typography>
-          <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: PRIMARY }}>Change game</Typography>
+          <Typography sx={{ flex: 1, fontWeight: 800, fontSize: { xs: '0.9rem', sm: '1rem' }, color: t.isChristmas ? '#FFF3D6' : t.onBg }}>{currentGame?.label}</Typography>
+          <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: t.isChristmas ? '#FFD700' : t.accentOnBg }}>Change game</Typography>
         </Box>
       </Box>
 
@@ -526,7 +660,7 @@ const GlobalLeaderboard = ({ gameId, userId, onClose, t }) => {
             width: { xs: 'min(280px, 88vw)', sm: 320 },
             maxHeight: { xs: '65dvh', sm: '70dvh' },
             borderRadius: '18px',
-            background: t.isDark ? '#1c1724' : '#ffffff',
+            background: t.menuBg || (t.isDark ? '#1c1724' : '#ffffff'),
             color: t.text,
             border: `1px solid ${t.border}`,
             boxShadow: `0 16px 40px -10px ${primaryA(0.45)}`
@@ -535,7 +669,7 @@ const GlobalLeaderboard = ({ gameId, userId, onClose, t }) => {
         MenuListProps={{ sx: { py: 0.8 } }}
       >
         <Typography sx={{ px: 2, pt: 0.5, pb: 0.8, fontSize: '0.7rem', fontWeight: 800, color: t.muted, letterSpacing: 0.8 }}>SELECT GAME</Typography>
-        {SOLO_GAMES.map(g => {
+        {[OVERALL_META, ...SOLO_GAMES].map(g => {
           const active = selectedGame === g.id;
           return (
             <MenuItem
@@ -562,10 +696,11 @@ const GlobalLeaderboard = ({ gameId, userId, onClose, t }) => {
           {board.length === 0 ? (
             <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, pt: 8 }}>
               <Typography sx={{ fontSize: '3rem', animation: 'bounce 2s ease infinite', ...reduceMotion, '@keyframes bounce': { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-12px)' } } }}>{currentGame?.emoji}</Typography>
-              <Typography sx={{ color: t.muted, fontWeight: 600, textAlign: 'center', fontSize: '0.9rem' }}>No scores in the last 7 days! Be the first to play.</Typography>
+              <Typography sx={{ color: t.onBgMuted, fontWeight: 600, textAlign: 'center', fontSize: '0.9rem' }}>{isOverall ? 'No scores yet in the last 7 days! Play any game to appear here.' : 'No scores in the last 7 days! Be the first to play.'}</Typography>
             </Box>
           ) : board.map((entry, idx) => {
             const isMe = entry.userId === userId;
+            const skin = t.isChristmas ? RANK_SKINS[idx] : undefined;
             return (
               <Box
                 key={entry.userId + idx}
@@ -574,6 +709,11 @@ const GlobalLeaderboard = ({ gameId, userId, onClose, t }) => {
                   background: isMe ? primaryA(0.12) : idx === 0 ? 'rgba(255,215,0,0.14)' : t.surface,
                   border: isMe ? `1.5px solid ${primaryA(0.5)}` : idx === 0 ? '1.5px solid rgba(255,190,0,0.45)' : `1px solid ${t.border}`,
                   boxShadow: isMe ? `0 6px 18px -8px ${primaryA(0.5)}` : t.isDark ? 'none' : '0 2px 10px rgba(0,0,0,0.04)',
+                  ...(t.isChristmas ? {
+                    background: skin ? skin.bg : isMe ? DARK_GOLD_ME : DARK_GOLD_ROW,
+                    border: isMe ? '2px solid #FFD700' : skin ? `1.5px solid ${skin.border}` : '1.5px solid rgba(212,175,55,0.75)',
+                    boxShadow: skin ? skin.glow : '0 6px 16px -8px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,215,0,0.18)'
+                  } : {}),
                   animation: 'leaderFadeIn 0.35s ease both', animationDelay: `${Math.min(idx, 12) * 40}ms`,
                   ...reduceMotion,
                   '@keyframes leaderFadeIn': { '0%': { opacity: 0, transform: 'translateX(-12px)' }, '100%': { opacity: 1, transform: 'translateX(0)' } },
@@ -582,19 +722,19 @@ const GlobalLeaderboard = ({ gameId, userId, onClose, t }) => {
                 }}
               >
                 <RankMedal rank={idx + 1} t={t} />
-                <Avatar src={entry.profilePic} sx={{ width: { xs: 38, sm: 46 }, height: { xs: 38, sm: 46 }, border: isMe ? `2px solid ${PRIMARY}` : `2px solid ${t.border}`, background: t.gradient, color: '#fff', fontSize: '0.9rem', fontWeight: 700 }}>{(entry.username || '?')[0].toUpperCase()}</Avatar>
+                <Avatar src={entry.profilePic} sx={{ width: { xs: 38, sm: 46 }, height: { xs: 38, sm: 46 }, border: t.isChristmas ? `2px solid ${skin ? skin.avatar : '#FFD700'}` : isMe ? `2px solid ${PRIMARY}` : `2px solid ${t.border}`, background: t.gradient, color: '#fff', fontSize: '0.9rem', fontWeight: 700 }}>{(entry.username || '?')[0].toUpperCase()}</Avatar>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography sx={{ fontWeight: 800, fontSize: { xs: '0.88rem', sm: '1rem' }, color: t.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <Typography component="div" sx={{ fontWeight: 800, fontSize: { xs: '0.88rem', sm: '1rem' }, color: t.isChristmas ? (skin ? skin.text : '#FFF3D6') : t.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {entry.username}
-                    {isMe && <Chip label="YOU" size="small" sx={{ ml: 0.8, height: 16, fontSize: '0.55rem', fontWeight: 900, background: t.gradient, color: '#fff' }} />}
+                    {isMe && <Chip label="YOU" size="small" sx={{ ml: 0.8, height: 16, fontSize: '0.55rem', fontWeight: 900, background: t.isChristmas ? GOLD_BG : t.gradient, color: t.isChristmas ? '#2a1500' : '#fff' }} />}
                   </Typography>
-                  <Typography sx={{ fontSize: { xs: '0.62rem', sm: '0.72rem' }, color: t.muted, fontWeight: 600 }}>
-                    ⏱ {formatRemainingTime(entry.timestamp)}
+                  <Typography sx={{ fontSize: { xs: '0.62rem', sm: '0.72rem' }, color: t.isChristmas ? (skin ? skin.sub : 'rgba(255,233,138,0.8)') : t.muted, fontWeight: 600 }}>
+                    {isOverall ? `🎮 ${entry.games} game${entry.games > 1 ? 's' : ''} · Best: ${entry.bestGame}` : `⏱ ${formatRemainingTime(entry.timestamp)}`}
                   </Typography>
                 </Box>
-                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', px: 1.3, py: 0.5, minWidth: 56, borderRadius: '12px', background: idx === 0 ? 'linear-gradient(135deg,#FFD700,#FFA500)' : primaryA(0.12), border: idx === 0 ? '1px solid #FFD70099' : `1px solid ${primaryA(0.25)}` }}>
-                  <Typography sx={{ fontWeight: 900, fontSize: { xs: '1rem', sm: '1.1rem' }, lineHeight: 1.1, color: idx === 0 ? '#1a0800' : t.isDark ? '#fff' : PRIMARY }}>{entry.score.toLocaleString()}</Typography>
-                  <Typography sx={{ fontSize: '0.55rem', fontWeight: 700, color: idx === 0 ? '#3d1f00' : t.muted, letterSpacing: 0.5 }}>PTS</Typography>
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', px: 1.3, py: 0.5, minWidth: 56, borderRadius: '12px', background: idx === 0 ? 'linear-gradient(135deg,#FFD700,#FFA500)' : primaryA(0.12), border: idx === 0 ? '1px solid #FFD70099' : `1px solid ${primaryA(0.25)}`, ...(t.isChristmas ? (skin ? { background: skin.chipBg, border: `1px solid ${skin.chipBorder}` } : { background: GOLD_BG, border: '1px solid #FFE98A' }) : {}) }}>
+                  <Typography sx={{ fontWeight: 900, fontSize: { xs: '1rem', sm: '1.1rem' }, lineHeight: 1.1, color: t.isChristmas ? (skin ? skin.chipScore : '#2a1500') : idx === 0 ? '#1a0800' : t.isDark ? '#fff' : PRIMARY }}>{entry.score.toLocaleString()}</Typography>
+                  <Typography sx={{ fontSize: '0.55rem', fontWeight: 700, color: t.isChristmas ? (skin ? skin.chipPts : '#5a3a00') : idx === 0 ? '#3d1f00' : t.muted, letterSpacing: 0.5 }}>PTS</Typography>
                 </Box>
               </Box>
             );
@@ -640,8 +780,8 @@ const GameCard = ({ game, myBest, onClick, onLeaderboard, t, index }) => (
       )}
     </Box>
     <Box onClick={onLeaderboard} role="button" aria-label={`${game.label} leaderboard`} sx={{ display: 'flex', alignItems: 'center', gap: 0.3, cursor: 'pointer', py: 0.3, px: 0.8, '&:hover': { opacity: 0.75 } }}>
-      <LeaderboardIcon sx={{ fontSize: { xs: 10, sm: 13 }, color: PRIMARY }} />
-      <Typography sx={{ fontSize: { xs: '0.56rem', sm: '0.7rem' }, color: PRIMARY, fontWeight: 800 }}>Board</Typography>
+      <LeaderboardIcon sx={{ fontSize: { xs: 10, sm: 13 }, color: t.accentOnBg }} />
+      <Typography sx={{ fontSize: { xs: '0.56rem', sm: '0.7rem' }, color: t.accentOnBg, fontWeight: 800 }}>Board</Typography>
     </Box>
   </Box>
 );
@@ -755,7 +895,7 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
         '@media (orientation: landscape) and (max-height: 500px)': { pt: `calc(${SAFE_TOP} + 4px)`, pb: 0.5 }
       }}>
         <Box sx={{ maxWidth: CONTENT_MAX_WIDTH, mx: 'auto', display: 'flex', alignItems: 'center', gap: { xs: 1.1, sm: 1.6 } }}>
-          <IconButton onClick={onClose} aria-label="Back" sx={{ color: '#fff', bgcolor: 'rgba(255,255,255,0.18)', p: 0.7, '&:hover': { bgcolor: 'rgba(255,255,255,0.3)' } }}>
+          <IconButton onClick={onClose} aria-label="Back" sx={{ color: '#fff', bgcolor: 'rgba(255,255,255,0.18)', p: 0.7, '&:hover': { bgcolor: 'rgba(255,255,255,0.3)' }, ...t.goldBtnSx }}>
             <ArrowBackIcon />
           </IconButton>
           <Box component="img" src={game.image} alt="" sx={{ width: { xs: 34, sm: 42 }, height: { xs: 34, sm: 42 }, borderRadius: '10px', objectFit: 'cover', border: '2px solid rgba(255,255,255,0.55)' }} />
@@ -785,7 +925,8 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
               textTransform: 'none',
               whiteSpace: 'nowrap',
               flexShrink: 0,
-              '&:hover': { bgcolor: '#fff' }
+              '&:hover': { bgcolor: '#fff' },
+              ...t.goldBtnSx
             }}
           >
             Play Again
@@ -794,7 +935,7 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
           <IconButton
             onClick={(e) => setMenuAnchor(e.currentTarget)}
             aria-label="More options"
-            sx={{ display: { xs: 'inline-flex', sm: 'none' }, color: '#fff', bgcolor: 'rgba(255,255,255,0.18)', p: 0.7, '&:hover': { bgcolor: 'rgba(255,255,255,0.3)' } }}
+            sx={{ display: { xs: 'inline-flex', sm: 'none' }, color: '#fff', bgcolor: 'rgba(255,255,255,0.18)', p: 0.7, '&:hover': { bgcolor: 'rgba(255,255,255,0.3)' }, ...t.goldBtnSx }}
           >
             <MoreVertIcon />
           </IconButton>
@@ -924,7 +1065,11 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
                   background: t.gradient,
                   transform: 'translateY(-2px)',
                   boxShadow: `0 14px 30px -6px ${primaryA(0.75)}`
-                }
+                },
+                ...(t.isChristmas ? {
+                  ...t.goldBtnSx,
+                  '&:hover': { ...t.goldBtnSx['&:hover'], transform: 'translateY(-2px)' }
+                } : {})
               }}
             >
               Play Again
@@ -936,7 +1081,58 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
   );
 };
 
-const JuicyGameHub = ({ open, onClose, user, isDarkTheme }) => {
+export const getOverallTopPlayer = () => {
+  try {
+    const board = loadGlobalBoard();
+    const stats = {};
+    SOLO_GAMES.forEach((g) => {
+      const list = (Array.isArray(board[g.id]) ? board[g.id] : []).filter(e => e && e.userId && e.score > 0).sort((a, b) => b.score - a.score);
+      list.slice(0, 3).forEach((e, idx) => {
+        const s = stats[e.userId] || (stats[e.userId] = { userId: e.userId, username: e.username, profilePic: e.profilePic, wins: 0, top3: 0, bestScore: 0, gameLabel: '', gameEmoji: '', ts: 0 });
+        s.top3 += 1;
+        if (idx === 0) {
+          s.wins += 1;
+          if (e.score >= s.bestScore) { s.bestScore = e.score; s.gameLabel = g.label; s.gameEmoji = g.emoji; }
+        }
+        s.username = e.username || s.username;
+        s.profilePic = e.profilePic || s.profilePic;
+        s.ts = Math.max(s.ts, e.timestamp || 0);
+      });
+    });
+    const arr = Object.values(stats).filter(s => s.wins > 0);
+    if (!arr.length) return null;
+    arr.sort((a, b) => b.wins - a.wins || b.top3 - a.top3 || b.ts - a.ts);
+    return arr[0];
+  } catch { return null; }
+};
+
+// Returns top-3 overall champions — includes ANY player with a top-3 finish in any game
+export const getTop3Players = () => {
+  try {
+    const board = loadGlobalBoard();
+    const stats = {};
+    SOLO_GAMES.forEach((g) => {
+      const list = (Array.isArray(board[g.id]) ? board[g.id] : []).filter(e => e && e.userId && e.score > 0).sort((a, b) => b.score - a.score);
+      list.slice(0, 3).forEach((e, idx) => {
+        const s = stats[e.userId] || (stats[e.userId] = { userId: e.userId, username: e.username, profilePic: e.profilePic, wins: 0, top3: 0, bestScore: 0, gameLabel: '', gameEmoji: '', ts: 0 });
+        s.top3 += 1;
+        if (idx === 0) s.wins += 1;
+        // Track best score for ALL positions (not just #1) so 2nd/3rd users have a score to display
+        if (e.score >= s.bestScore) { s.bestScore = e.score; s.gameLabel = g.label; s.gameEmoji = g.emoji; }
+        s.username = e.username || s.username;
+        s.profilePic = e.profilePic || s.profilePic;
+        s.ts = Math.max(s.ts, e.timestamp || 0);
+      });
+    });
+    // Include every player who appears in ANY game's top-3 (not just winners)
+    const arr = Object.values(stats).filter(s => s.top3 > 0);
+    if (!arr.length) return [];
+    arr.sort((a, b) => b.wins - a.wins || b.top3 - a.top3 || b.bestScore - a.bestScore || b.ts - a.ts);
+    return arr.slice(0, 3);
+  } catch { return []; }
+};
+
+const JuicyGameHub = ({ open, onClose, user, isDarkTheme, initialView }) => {
   const userId = user?._id || user?.id || 'guest';
   const username = user?.username || user?.name || 'You';
   const profilePic = user?.profilePic || user?.profileImage || '';
@@ -945,21 +1141,51 @@ const JuicyGameHub = ({ open, onClose, user, isDarkTheme }) => {
   const [soloScores, setSoloScores] = useState(loadSoloScores);
   const [leaderboardGame, setLeaderboardGame] = useState(null);
   const [menuAnchor, setMenuAnchor] = useState(null);
-  const t = React.useMemo(() => getHubTheme(!!isDarkTheme), [isDarkTheme]);
+  // 🎄 Christmas theme detection (same logic as Settings; Christmas is the default theme)
+  const [isChristmasTheme, setIsChristmasTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem('appTheme');
+      if (saved) {
+        const id = (JSON.parse(saved).id || '').toLowerCase();
+        return id.includes('christmas') || id.includes('xmas');
+      }
+    } catch (e) { }
+    return true;
+  });
+  useEffect(() => {
+    const onThemeChanged = () => {
+      try {
+        const saved = localStorage.getItem('appTheme');
+        if (saved) {
+          const id = (JSON.parse(saved).id || '').toLowerCase();
+          setIsChristmasTheme(id.includes('christmas') || id.includes('xmas'));
+        }
+      } catch (e) { }
+    };
+    window.addEventListener('themeChanged', onThemeChanged);
+    return () => window.removeEventListener('themeChanged', onThemeChanged);
+  }, []);
+  const t = React.useMemo(() => getHubTheme(!!isDarkTheme, isChristmasTheme), [isDarkTheme, isChristmasTheme]);
   const openTimeRef = useRef(Date.now());
 
   useEffect(() => {
     if (open) {
       openTimeRef.current = Date.now();
       setSoloScores(loadSoloScores());
-      setView('grid');
-      setActiveGame(null);
+      if (initialView === 'leaderboard') {
+        setView('leaderboard');
+        setLeaderboardGame(OVERALL_META);
+        setActiveGame(null);
+      } else {
+        setView('grid');
+        setActiveGame(null);
+      }
       // Synchronize with database and purge expired scores (both DB & localStorage)
       syncGlobalBoardWithDB(userId).then(() => {
         setSoloScores(loadSoloScores());
       });
     }
-  }, [open, userId]);
+  }, [open, userId, initialView]);
 
   const handlePlayGame = useCallback((game) => {
     // Prevent ghost clicks / accidental clicks right after opening the Arcade
@@ -1004,23 +1230,26 @@ const JuicyGameHub = ({ open, onClose, user, isDarkTheme }) => {
             <Box sx={{ position: 'absolute', top: -40, left: '25%', width: 240, height: 240, borderRadius: '50%', background: `radial-gradient(circle, ${primaryA(0.22)}, transparent 70%)`, pointerEvents: 'none', filter: 'blur(24px)', animation: 'blobPulse 6s ease-in-out infinite', ...reduceMotion, '@keyframes blobPulse': { '0%,100%': { transform: 'scale(1)' }, '50%': { transform: 'scale(1.15)' } } }} />
             <Box sx={{ position: 'absolute', bottom: -60, right: '-5%', width: 260, height: 260, borderRadius: '50%', background: `radial-gradient(circle, ${primaryA(0.14)}, transparent 70%)`, pointerEvents: 'none', filter: 'blur(28px)' }} />
 
+            {/* Christmas Falling Snow (animated) */}
+            {t.isChristmas && <ChristmasSnowfall />}
+
             {/* Header */}
             <Box sx={{ flexShrink: 0, position: 'relative', pt: `calc(${SAFE_TOP} + 14px)`, pb: 1.5, px: { xs: 2, sm: 3 } }}>
               <Box sx={{ maxWidth: CONTENT_MAX_WIDTH, mx: 'auto', display: 'flex', alignItems: 'center', gap: { xs: 1.3, sm: 2 } }}>
-                <IconButton onClick={onClose} aria-label="Close arcade" sx={{ color: t.text, bgcolor: t.iconBtnBg, border: `1px solid ${t.border}`, boxShadow: t.isDark ? 'none' : `0 4px 12px -4px ${primaryA(0.3)}`, '&:hover': { bgcolor: t.surfaceHover } }}><CloseIcon /></IconButton>
+                <IconButton onClick={onClose} aria-label="Close arcade" sx={{ color: t.text, bgcolor: t.iconBtnBg, border: `1px solid ${t.border}`, boxShadow: t.isDark ? 'none' : `0 4px 12px -4px ${primaryA(0.3)}`, '&:hover': { bgcolor: t.surfaceHover }, ...t.goldBtnSx }}><CloseIcon /></IconButton>
                 <Box component="img" src={logoImage} alt="Juicy" sx={{ height: { xs: 30, sm: 38 }, width: 'auto', display: { xs: 'none', sm: 'block' } }} />
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography sx={{ fontWeight: 900, fontSize: { xs: '1.45rem', sm: '1.8rem' }, background: t.gradient, WebkitBackgroundClip: 'text', backgroundClip: 'text', WebkitTextFillColor: 'transparent', color: 'transparent', lineHeight: 1.15 }}>Juicy Arcade 🎮</Typography>
-                  <Typography sx={{ color: t.muted, fontSize: { xs: '0.72rem', sm: '0.85rem' }, fontWeight: 600 }}>Solo play · Beat your best score</Typography>
+                  <Typography sx={{ fontWeight: 900, fontSize: { xs: '1.45rem', sm: '1.8rem' }, background: t.titleGradient, WebkitBackgroundClip: 'text', backgroundClip: 'text', WebkitTextFillColor: 'transparent', color: 'transparent', lineHeight: 1.15 }}>Juicy Arcade 🎮</Typography>
+                  <Typography sx={{ color: t.onBgMuted, fontSize: { xs: '0.72rem', sm: '0.85rem' }, fontWeight: 600 }}>Solo play · Beat your best score</Typography>
                 </Box>
                 <Tooltip title="Global Leaderboard" placement="left">
-                  <IconButton onClick={() => handleOpenLeaderboard(SOLO_GAMES[0])} aria-label="Global leaderboard" sx={{ display: { xs: 'none', sm: 'inline-flex' }, color: '#fff', background: t.gradient, boxShadow: `0 6px 16px -4px ${primaryA(0.55)}`, transition: 'transform 0.2s ease', '&:hover': { background: t.gradient, transform: 'scale(1.08)' } }}><EmojiEventsIcon /></IconButton>
+                  <IconButton onClick={() => handleOpenLeaderboard(SOLO_GAMES[0])} aria-label="Global leaderboard" sx={{ display: { xs: 'none', sm: 'inline-flex' }, color: '#fff', background: t.gradient, boxShadow: `0 6px 16px -4px ${primaryA(0.55)}`, transition: 'transform 0.2s ease', '&:hover': { background: t.gradient, transform: 'scale(1.08)' }, ...(t.isChristmas ? { ...t.goldBtnSx, '&:hover': { ...t.goldBtnSx['&:hover'], transform: 'scale(1.08)' } } : {}) }}><EmojiEventsIcon /></IconButton>
                 </Tooltip>
                 {/* Mobile: 3-dot options */}
                 <IconButton
                   onClick={(e) => setMenuAnchor(e.currentTarget)}
                   aria-label="More options"
-                  sx={{ display: { xs: 'inline-flex', sm: 'none' }, color: t.text, bgcolor: t.iconBtnBg, border: `1px solid ${t.border}`, boxShadow: t.isDark ? 'none' : `0 4px 12px -4px ${primaryA(0.3)}`, '&:hover': { bgcolor: t.surfaceHover } }}
+                  sx={{ display: { xs: 'inline-flex', sm: 'none' }, color: t.text, bgcolor: t.iconBtnBg, border: `1px solid ${t.border}`, boxShadow: t.isDark ? 'none' : `0 4px 12px -4px ${primaryA(0.3)}`, '&:hover': { bgcolor: t.surfaceHover }, ...t.goldBtnSx }}
                 >
                   <MoreVertIcon />
                 </IconButton>

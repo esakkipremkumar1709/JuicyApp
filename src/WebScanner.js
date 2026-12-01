@@ -45,6 +45,13 @@ import API_BASE_URL from './config/apiConfig';
 import logo5Digit from './logo/5digit.png';
 import logojuicy2 from './logo/new juicy.png';
 import juicyMascot from './bot/juicy_ai_hand_wave_3sec.gif';
+import xmasSnowFalling from './X-mas/1.gif';
+import xmasTopSnow from './X-mas/2.gif';
+import xmasBottomSnow from './X-mas/3.gif';
+import xmasGarland from './X-mas/4.gif';
+import xmasSanta from './X-mas/5.gif';
+import xmasBell from './X-mas/bell.gif';
+import xmasMusic from './assets/xmass.mp3';
 
 const NAV_FEATURES = [
     { id: 'feature-1', icon: '💬', label: 'Message + Reaction', bg: '#fce7f3', color: '#db2777' },
@@ -97,6 +104,38 @@ export default function WebScanner() {
     const socket = useSocket();
     const isMobile = useMediaQuery('(max-width: 1024px)');
     const [mobileNavOpen, setMobileNavOpen] = useState(false);
+    const [showXmasDecor, setShowXmasDecor] = useState(true);
+    const audioRef = useRef(null);
+
+    // Auto-play background Christmas music on mount (loops forever)
+    useEffect(() => {
+        const audio = new Audio(xmasMusic);
+        audio.loop = true;
+        audio.volume = 0.35;
+        audioRef.current = audio;
+
+        const playAudio = () => {
+            audio.play().catch(() => {
+                // Browser blocked autoplay — play on first user interaction
+                const resume = () => {
+                    audio.play().catch(() => {});
+                    window.removeEventListener('click', resume);
+                    window.removeEventListener('keydown', resume);
+                    window.removeEventListener('touchstart', resume);
+                };
+                window.addEventListener('click', resume, { once: true });
+                window.addEventListener('keydown', resume, { once: true });
+                window.addEventListener('touchstart', resume, { once: true });
+            });
+        };
+
+        playAudio();
+
+        return () => {
+            audio.pause();
+            audio.src = '';
+        };
+    }, []);
 
     // SPA Route & Anchor State
     const [activeTab, setActiveTab] = useState(() => {
@@ -699,6 +738,19 @@ export default function WebScanner() {
                     cursor: pointer !important;
                     text-decoration: none !important;
                 }
+                @keyframes xmasGarlandSway {
+                    0%, 100% { transform: scale(1) rotate(0deg); }
+                    50% { transform: scale(1.01) rotate(0.4deg); }
+                }
+                @keyframes santaWiggle {
+                    0%, 100% { transform: translateY(0) rotate(0deg); }
+                    25% { transform: translateY(-7px) rotate(-1.5deg); }
+                    75% { transform: translateY(-3px) rotate(1.5deg); }
+                }
+                @keyframes xmasBadgePulse {
+                    0% { transform: scale(1); }
+                    100% { transform: scale(1.04); }
+                }
             `}</style>
             {/* ── AMBIENT GLOW ORBS ── */}
             <Box sx={{
@@ -762,6 +814,127 @@ export default function WebScanner() {
                     </svg>
                 </Box>
             ))}
+
+            {/* ── X-MAS EVENT ANIMATION & DECORATIONS ── */}
+            {showXmasDecor && (
+                <>
+                    {/* 1. Full-screen Ambient Snowfall (1.gif) */}
+                    <Box
+                        aria-hidden="true"
+                        sx={{
+                            position: 'fixed',
+                            inset: 0,
+                            width: '100vw',
+                            height: '100vh',
+                            pointerEvents: 'none',
+                            zIndex: 1,
+                            overflow: 'hidden',
+                            opacity: 0.78,
+                        }}
+                    >
+                        <img
+                            src={xmasSnowFalling}
+                            alt=""
+                            style={{
+                                width: '100%',
+                                height: '100%',
+                                objectFit: 'cover',
+                                display: 'block',
+                                filter: 'brightness(1.15)',
+                            }}
+                        />
+                    </Box>
+
+                    {/* 3. Top Hanging Festive Garland (4.gif) */}
+                    <Box
+                        aria-hidden="true"
+                        sx={{
+                            position: 'fixed',
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            width: '100%',
+                            height: { xs: 45, sm: 65, md: 85 },
+                            pointerEvents: 'none',
+                            zIndex: 38,
+                            overflow: 'hidden',
+                            display: 'flex',
+                            justifyContent: 'center',
+                            animation: 'xmasGarlandSway 6.5s ease-in-out infinite',
+                            transformOrigin: 'top center',
+                        }}
+                    >
+                        <img
+                            src={xmasGarland}
+                            alt=""
+                            style={{
+                                width: '100%',
+                                maxWidth: 1400,
+                                height: 'auto',
+                                objectFit: 'contain',
+                                objectPosition: 'top center',
+                                display: 'block',
+                                filter: 'drop-shadow(0 4px 12px rgba(236,72,153,0.35))',
+                            }}
+                        />
+                    </Box>
+
+                    {/* Hanging Christmas Bells on Garland (Left & Right) */}
+                    <Box
+                        aria-hidden="true"
+                        sx={{
+                            position: 'fixed',
+                            top: { xs: 0, sm: 2, md: 6 },
+                            left: { xs: 8, sm: 22, md: 45 },
+                            zIndex: 60,
+                            pointerEvents: 'none',
+                            width: { xs: 46, sm: 58, md: 74 },
+                            filter: 'drop-shadow(0 6px 14px rgba(236,72,153,0.35))',
+                            animation: 'bellGentleBob 3s ease-in-out infinite alternate',
+                            '@keyframes bellGentleBob': {
+                                '0%': { transform: 'translateY(0)' },
+                                '100%': { transform: 'translateY(5px)' },
+                            }
+                        }}
+                    >
+                        <img
+                            src={xmasBell}
+                            alt="Christmas Bell"
+                            style={{
+                                width: '100%',
+                                height: 'auto',
+                                display: 'block',
+                                objectFit: 'contain',
+                            }}
+                        />
+                    </Box>
+                    <Box
+                        aria-hidden="true"
+                        sx={{
+                            position: 'fixed',
+                            top: { xs: 0, sm: 2, md: 6 },
+                            right: { xs: 8, sm: 22, md: 45 },
+                            zIndex: 60,
+                            pointerEvents: 'none',
+                            width: { xs: 46, sm: 58, md: 74 },
+                            filter: 'drop-shadow(0 6px 14px rgba(236,72,153,0.35))',
+                            animation: 'bellGentleBob 3s 0.6s ease-in-out infinite alternate',
+                        }}
+                    >
+                        <img
+                            src={xmasBell}
+                            alt="Christmas Bell"
+                            style={{
+                                width: '100%',
+                                height: 'auto',
+                                display: 'block',
+                                objectFit: 'contain',
+                            }}
+                        />
+                    </Box>
+
+                </>
+            )}
 
             {/* ── TOP CAPSULE ISLAND NAVBAR (HOME, FEATURE, HELP ONLY SET) ── */}
             {/* ── TOP CAPSULE ISLAND NAVBAR (HOME, FEATURE, HELP ONLY SET) ── */}
@@ -890,6 +1063,46 @@ export default function WebScanner() {
 
                         {/* Right: Live Security Badge & Google Play Button & Sign In Button */}
                         <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 1.5 }}>
+                            {/* X-Mas Jingle Bell Navbar Pill */}
+                            {showXmasDecor && (
+                                <Box sx={{
+                                    display: { xs: 'none', lg: 'flex' },
+                                    alignItems: 'center',
+                                    gap: 0.8,
+                                    px: 1.6,
+                                    py: 0.6,
+                                    borderRadius: '9999px',
+                                    background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.98), rgba(254, 242, 242, 0.95))',
+                                    border: '1.5px solid rgba(251, 113, 133, 0.65)',
+                                    boxShadow: '0 2px 14px rgba(244, 63, 94, 0.18)',
+                                    animation: 'xmasBadgePulse 2.5s ease-in-out infinite alternate',
+                                }}>
+                                    <img
+                                        src={xmasBell}
+                                        alt="Christmas Bell"
+                                        style={{
+                                            width: 24,
+                                            height: 24,
+                                            objectFit: 'contain',
+                                            display: 'block',
+                                            filter: 'drop-shadow(0 2px 6px rgba(236,72,153,0.3))'
+                                        }}
+                                    />
+                                    <Typography sx={{
+                                        fontSize: '0.73rem',
+                                        lineHeight: '1rem',
+                                        fontWeight: 800,
+                                        background: 'linear-gradient(135deg, #e11d48, #db2777)',
+                                        WebkitBackgroundClip: 'text',
+                                        WebkitTextFillColor: 'transparent',
+                                        letterSpacing: '0.02em',
+                                        whiteSpace: 'nowrap'
+                                    }}>
+                                        Jingle Bells
+                                    </Typography>
+                                </Box>
+                            )}
+
                             {/* Live Encrypted Pill */}
                             <Box sx={{
                                 display: 'flex', alignItems: 'center', gap: 1,
@@ -1303,6 +1516,27 @@ export default function WebScanner() {
                         }}>
                             {/* Hero Heading */}
                             <Box sx={{ textAlign: 'center', mb: 1 }}>
+                                {showXmasDecor && (
+                                    <Box sx={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: 0.8,
+                                        mb: 1.2,
+                                        px: 1.8,
+                                        py: 0.45,
+                                        borderRadius: '9999px',
+                                        background: 'linear-gradient(135deg, rgba(255,255,255,0.92), rgba(255,241,242,0.92))',
+                                        backdropFilter: 'blur(10px)',
+                                        border: '1.5px solid rgba(244, 63, 94, 0.35)',
+                                        boxShadow: '0 4px 16px rgba(244, 63, 94, 0.16)',
+                                    }}>
+                                        <img src={xmasBell} alt="" style={{ width: 18, height: 18, objectFit: 'contain' }} />
+                                        <Typography sx={{ fontSize: '0.74rem', fontWeight: 700, color: '#e11d48', letterSpacing: '0.02em' }}>
+                                            Juicy Christmas Event 2026
+                                        </Typography>
+                                        <span style={{ fontSize: '13px' }}>❄️</span>
+                                    </Box>
+                                )}
                                 <Typography sx={{
                                     fontWeight: 800,
                                     fontSize: { xs: '1.6rem', sm: '1.9rem', lg: 'clamp(1.7rem, 4.4vh, 2.2rem)' },
@@ -1468,6 +1702,50 @@ export default function WebScanner() {
                                     '50%': { transform: 'translateY(-10px)' }
                                 }
                             }}>
+                                {/* Mascot + Santa on both sides */}
+                                <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                    {showXmasDecor && (
+                                        <>
+                                    <Box
+                                        aria-hidden="true"
+                                        sx={{
+                                            position: 'absolute',
+                                            top: 0, bottom: 0, margin: 'auto 0',
+                                            left: 'calc(100% + 6px)',
+                                            width: { xs: 64, sm: 'clamp(76px, 16vh, 120px)' },
+                                            height: { xs: 64, sm: 'clamp(76px, 16vh, 120px)' },
+                                            pointerEvents: 'none',
+                                            filter: 'drop-shadow(0 8px 18px rgba(225, 29, 72, 0.28))',
+                                            animation: 'santaWiggle 4s ease-in-out infinite',
+                                        }}
+                                    >
+                                        <img
+                                            src={xmasSanta}
+                                            alt="Santa Claus"
+                                            style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                                        />
+                                    </Box>
+                                    <Box
+                                        aria-hidden="true"
+                                        sx={{
+                                            position: 'absolute',
+                                            top: 0, bottom: 0, margin: 'auto 0',
+                                            right: 'calc(100% + 6px)',
+                                            width: { xs: 64, sm: 'clamp(76px, 16vh, 120px)' },
+                                            height: { xs: 64, sm: 'clamp(76px, 16vh, 120px)' },
+                                            pointerEvents: 'none',
+                                            filter: 'drop-shadow(0 8px 18px rgba(225, 29, 72, 0.28))',
+                                            animation: 'santaWiggle 4s 0.8s ease-in-out infinite',
+                                        }}
+                                    >
+                                        <img
+                                            src={xmasSanta}
+                                            alt="Santa Claus"
+                                            style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', transform: "scaleX(-1)" }}
+                                        />
+                                    </Box>
+                                        </>
+                                    )}
                                 <Box sx={{
                                     width: 'clamp(76px, 15vh, 110px)', height: 'clamp(76px, 15vh, 110px)', flexShrink: 0,
                                     borderRadius: '50%',
@@ -1492,6 +1770,7 @@ export default function WebScanner() {
                                         }}
                                     />
                                 </Box>
+                                </Box>
                                 <Box sx={{
                                     px: 1.5, py: 0.4,
                                     background: 'rgba(255,255,255,0.55)',
@@ -1500,7 +1779,7 @@ export default function WebScanner() {
                                     border: '1px solid rgba(236,72,153,0.15)',
                                 }}>
                                     <Typography sx={{ fontSize: '0.72rem', fontWeight: 600, color: '#be185d' }}>
-                                        Hi! I'm Jerry Bot 🤍
+                                        {showXmasDecor ? "Hi! I'm Jerry Bot 🎅 Happy Holidays! 🎄" : "Hi! I'm Jerry Bot 🤍"}
                                     </Typography>
                                 </Box>
                             </Box>

@@ -229,6 +229,72 @@ const subtleFadeIn = keyframes`
   }
 `;
 
+// ============================================================
+// 🎄 CHRISTMAS EVENT THEME (visual-only layer)
+// ------------------------------------------------------------
+// CHRISTMAS_THEME_FORCE:  true  = always ON (for testing)
+//                         false = always OFF
+//                         null  = AUTO (Nov 15 -> Jan 2)
+// To remove the event theme completely, set it to false.
+// ============================================================
+const CHRISTMAS_THEME_FORCE = null;
+
+const isChristmasSeason = () => {
+  if (CHRISTMAS_THEME_FORCE !== null) return CHRISTMAS_THEME_FORCE;
+  const now = new Date();
+  const m = now.getMonth(); // 0 = Jan ... 11 = Dec
+  const d = now.getDate();
+  return (m === 10 && d >= 15) || m === 11 || (m === 0 && d <= 2);
+};
+
+const XMAS = {
+  red: '#d32f2f',
+  green: '#2e7d32',
+  gold: '#f9a825',
+  blue: '#1e88e5',
+};
+
+// Falling snow
+const snowFall = keyframes`
+  0%   { transform: translate3d(0, -10vh, 0); opacity: 0; }
+  10%  { opacity: 1; }
+  100% { transform: translate3d(var(--drift), 110vh, 0); opacity: 0.9; }
+`;
+
+// Twinkling string lights
+const bulbTwinkle = keyframes`
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.35; transform: scale(0.88); }
+`;
+
+// Gentle sway for the Merry Christmas chip
+const chipSway = keyframes`
+  0%, 100% { transform: rotate(-1.5deg); }
+  50%      { transform: rotate(1.5deg); }
+`;
+
+// Static (deterministic) snowflake config
+const SNOWFLAKES = Array.from({ length: 34 }, (_, i) => ({
+  left: `${(i * 37) % 100}%`,
+  size: 4 + ((i * 7) % 7),
+  duration: 9 + ((i * 5) % 9),
+  delay: -((i * 3) % 14),
+  drift: (i % 2 === 0 ? 1 : -1) * (14 + ((i * 11) % 30)),
+}));
+
+// String-light bulbs hanging along a curved wire (quadratic curve)
+const BULB_COUNT = 15;
+const LIGHT_BULBS = Array.from({ length: BULB_COUNT }, (_, i) => {
+  const t = i / (BULB_COUNT - 1);
+  const y = (1 - t) * (1 - t) * 2 + 2 * (1 - t) * t * 22 + t * t * 2; // viewBox units
+  return {
+    left: `${(t * 100).toFixed(2)}%`,
+    top: `${(y * 2).toFixed(1)}px`,
+    color: [XMAS.red, XMAS.gold, XMAS.green, XMAS.blue][i % 4],
+    delay: (i % 4) * 0.3,
+  };
+});
+
 const Transition = React.forwardRef(function Transition(props, ref) {
   return <Slide direction="up" ref={ref} {...props} />;
 });
@@ -295,9 +361,11 @@ function SignInPage() {
     return `${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}`;
   };
 
-  const solidPrimary = getSolidPrimary(activeTheme.colors.primary);
+  // 🎄 Christmas event flag (visual only)
+  const isChristmas = isChristmasSeason() || (activeTheme.id || '').toLowerCase().includes('christmas') || (activeTheme.id || '').toLowerCase().includes('xmas');
+  const solidPrimary = isChristmas ? XMAS.red : getSolidPrimary(activeTheme.colors.primary);
   const rgbText = hexToRgb(activeTheme.colors.text);
-  const isGradient = activeTheme.colors.primary && activeTheme.colors.primary.startsWith('linear-gradient');
+  const isGradient = !isChristmas && activeTheme.colors.primary && activeTheme.colors.primary.startsWith('linear-gradient');
   const isDark = activeTheme.id?.includes('dark') || (activeTheme.colors.background && (activeTheme.colors.background === '#121212' || activeTheme.colors.background.startsWith('#1')));
 
   // Dynamic Theme Colors overriding WhatsApp Palette locally in this scope
@@ -305,7 +373,11 @@ function SignInPage() {
   const WHATSAPP_DARK_GREEN = solidPrimary;
   const WHATSAPP_TEAL = solidPrimary;
   const WHITE = activeTheme.colors.surface;
-  const LIGHT_GRAY = activeTheme.colors.background;
+  const LIGHT_GRAY = isChristmas && !(activeTheme.id?.includes('dark') || activeTheme.colors.background?.startsWith('#1'))
+    ? '#fff4f3'
+    : activeTheme.colors.background;
+  const orbGreen = isChristmas ? XMAS.green : solidPrimary;
+  const orbGold = isChristmas ? XMAS.gold : solidPrimary;
   const INPUT_TEXT_COLOR = activeTheme.colors.text || '#000000';
   const TEXT_GRAY = `rgba(${rgbText}, 0.65)`;
   const BORDER_GRAY = `rgba(${rgbText}, 0.12)`;
@@ -1144,7 +1216,12 @@ function SignInPage() {
         sx={{
           minHeight: "100dvh",
           width: "100%",
-          backgroundColor: activeTheme.colors.background,
+          backgroundColor: isChristmas ? (isDark ? '#0c1a12' : '#fff4f2') : activeTheme.colors.background,
+          backgroundImage: isChristmas
+            ? (isDark
+                ? 'linear-gradient(180deg, #1a0d0f 0%, #0c1a12 100%)'
+                : 'linear-gradient(180deg, #fff0ee 0%, #f4fbf5 100%)')
+            : 'none',
           display: "flex",
           justifyContent: "center",
           alignItems: "center",
@@ -1174,6 +1251,88 @@ function SignInPage() {
             overflow: 'hidden',
           }}
         >
+          {/* 🎄 CHRISTMAS: snowfall, string lights, snow ground (decorative only) */}
+          {isChristmas && (
+            <>
+              {SNOWFLAKES.map((f, idx) => (
+                <Box
+                  key={`snow-${idx}`}
+                  aria-hidden="true"
+                  sx={{
+                    position: 'absolute',
+                    top: 0,
+                    left: f.left,
+                    width: f.size,
+                    height: f.size,
+                    borderRadius: '50%',
+                    backgroundColor: '#ffffff',
+                    boxShadow: isDark ? '0 0 6px rgba(255,255,255,0.8)' : '0 0 5px rgba(120,170,220,0.85)',
+                    '--drift': `${f.drift}px`,
+                    opacity: 0,
+                    animation: isLoaded ? `${snowFall} ${f.duration}s linear ${f.delay}s infinite` : 'none',
+                    '@media (prefers-reduced-motion: reduce)': { animation: 'none', opacity: 0 },
+                  }}
+                />
+              ))}
+
+              {/* String lights */}
+              <Box
+                aria-hidden="true"
+                sx={{ position: 'absolute', top: 0, left: 0, right: 0, height: 52 }}
+              >
+                <svg
+                  viewBox="0 0 100 20"
+                  preserveAspectRatio="none"
+                  style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: 40 }}
+                >
+                  <path
+                    d="M0,2 Q50,22 100,2"
+                    fill="none"
+                    stroke="rgba(36,86,52,0.75)"
+                    strokeWidth="2"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+                {LIGHT_BULBS.map((b, idx) => (
+                  <Box
+                    key={`bulb-${idx}`}
+                    sx={{
+                      position: 'absolute',
+                      left: b.left,
+                      top: b.top,
+                      width: 9,
+                      height: 12,
+                      ml: '-4.5px',
+                      borderRadius: '50% 50% 50% 50% / 40% 40% 60% 60%',
+                      backgroundColor: b.color,
+                      boxShadow: `0 0 10px 2px ${b.color}`,
+                      animation: isLoaded ? `${bulbTwinkle} 1.6s ease-in-out ${b.delay}s infinite` : 'none',
+                      '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+                    }}
+                  />
+                ))}
+              </Box>
+
+              {/* Snow drifts at the bottom */}
+              <Box
+                aria-hidden="true"
+                sx={{
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: { xs: 44, sm: 64 },
+                  background: `
+                    radial-gradient(ellipse 55% 100% at 15% 100%, #ffffff 0 62%, transparent 63%),
+                    radial-gradient(ellipse 50% 90% at 55% 100%, #ffffff 0 62%, transparent 63%),
+                    radial-gradient(ellipse 55% 100% at 92% 100%, #ffffff 0 62%, transparent 63%)`,
+                  opacity: isDark ? 0.85 : 1,
+                  filter: isDark ? 'none' : 'drop-shadow(0 -3px 6px rgba(130,170,210,0.35))',
+                }}
+              />
+            </>
+          )}
+
           {/* Top-Left Ambient Orb */}
           <Box
             sx={{
@@ -1198,8 +1357,8 @@ function SignInPage() {
               width: { xs: 70, sm: 110 },
               height: { xs: 70, sm: 110 },
               borderRadius: '50%',
-              background: `radial-gradient(circle at 30% 25%, rgba(255,255,255,0.95), ${solidPrimary}88 45%, ${solidPrimary}12 100%)`,
-              boxShadow: `0 0 30px ${solidPrimary}35`,
+              background: `radial-gradient(circle at 30% 25%, rgba(255,255,255,0.95), ${orbGreen}88 45%, ${orbGreen}12 100%)`,
+              boxShadow: `0 0 30px ${orbGreen}35`,
               animation: isLoaded ? `${orbDriftTwo} 6.8s ease-in-out infinite 0.5s` : 'none',
             }}
           />
@@ -1213,8 +1372,8 @@ function SignInPage() {
               width: { xs: 50, sm: 80 },
               height: { xs: 50, sm: 80 },
               borderRadius: '50%',
-              background: `radial-gradient(circle at 30% 25%, rgba(255,255,255,0.9), ${solidPrimary}77 45%, ${solidPrimary}10 100%)`,
-              boxShadow: `0 0 25px ${solidPrimary}30`,
+              background: `radial-gradient(circle at 30% 25%, rgba(255,255,255,0.9), ${orbGold}77 45%, ${orbGold}10 100%)`,
+              boxShadow: `0 0 25px ${orbGold}30`,
               animation: isLoaded ? `${orbDriftThree} 7.2s ease-in-out infinite 1s` : 'none',
             }}
           />
@@ -1350,6 +1509,30 @@ function SignInPage() {
             </Box>
           </Box>
 
+          {/* 🎄 CHRISTMAS GREETING CHIP */}
+          {isChristmas && (
+            <Box
+              sx={{
+                mt: 0.5,
+                px: 2,
+                py: 0.45,
+                borderRadius: '999px',
+                fontFamily: '"Pacifico", cursive',
+                fontSize: { xs: '0.85rem', sm: '0.95rem' },
+                color: '#ffffff',
+                background: `linear-gradient(135deg, ${XMAS.red}, #b71c1c 55%, ${XMAS.green})`,
+                border: `1.5px solid ${XMAS.gold}`,
+                boxShadow: `0 6px 16px -4px ${XMAS.red}66`,
+                opacity: isLoaded ? 1 : 0,
+                transition: 'opacity 0.6s ease-out 0.1s',
+                animation: isLoaded ? `${chipSway} 4s ease-in-out infinite` : 'none',
+                '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+              }}
+            >
+              🎄 Merry Christmas 🎅
+            </Box>
+          )}
+
           {/* ---------------------------------------------------
               WELCOME TITLE & SUBTITLE
               --------------------------------------------------- */}
@@ -1399,13 +1582,29 @@ function SignInPage() {
               padding: { xs: 2.75, sm: 3.5 },
               bgcolor: isDark ? '#1e1e1e' : (activeTheme.colors.surface || '#ffffff'),
               color: INPUT_TEXT_COLOR,
-              border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)'}`,
+              border: `1px solid ${isChristmas ? (isDark ? 'rgba(239,83,80,0.35)' : 'rgba(211,47,47,0.2)') : (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)')}`,
               boxShadow: isDark
                 ? `0 20px 40px -10px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.06), 0 8px 20px -6px ${solidPrimary}20`
                 : `0 16px 36px -8px rgba(0,0,0,0.06), 0 0 0 1px rgba(255,255,255,0.9) inset, 0 8px 24px -4px ${solidPrimary}12`,
               animation: isLoaded ? `${cardEntrance} 0.55s ease-out 0.1s forwards` : 'none',
               opacity: isLoaded ? 1 : 0,
               transform: 'none',
+              ...(isChristmas
+                ? {
+                    position: 'relative',
+                    '&::before': {
+                      content: '""',
+                      position: 'absolute',
+                      top: 0,
+                      left: 28,
+                      right: 28,
+                      height: 5,
+                      borderRadius: '0 0 6px 6px',
+                      background: `repeating-linear-gradient(135deg, ${XMAS.red} 0 8px, #ffffff 8px 16px)`,
+                      pointerEvents: 'none',
+                    },
+                  }
+                : {}),
             }}
           >
             <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%" }}>

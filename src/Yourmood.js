@@ -24,25 +24,208 @@ import {
 } from './db/offlineDb';
 // import { generateUniqueId } from './utils/uniqueIdGenerator';
 
-const moodEmojis = [
-  { emoji: "😊", name: "Happy" },
-  { emoji: "🤢", name: "Sick" },
-  { emoji: "😢", name: "Sad" },
-  { emoji: "😴", name: "Tired" },
-  { emoji: "😐", name: "Neutral" },
-  { emoji: "⚡", name: "Energetic" },
-  { emoji: "🥰", name: "In Love" },
-  { emoji: "😎", name: "Cool" },
-  { emoji: "🤔", name: "Thinking" },
-  { emoji: "😤", name: "Frustrated" },
-  { emoji: "🎮", name: "Gaming" },
-  { emoji: "🎵", name: "Music" },
-  { emoji: "🍽️", name: "Eating" },
-  { emoji: "💪", name: "Working Out" },
-  { emoji: "📚", name: "Studying" }
-];
+// 🎅 Santa hat overlay for profile avatars in Christmas theme
+const SantaHat = ({ size = 26 }) => (
+  <Box
+    component="span"
+    aria-hidden="true"
+    sx={{
+      position: 'absolute',
+      top: -(size * 0.38),
+      left: '50%',
+      width: size,
+      height: size * 0.88,
+      transform: 'translateX(-38%) rotate(14deg)',
+      transformOrigin: 'bottom center',
+      pointerEvents: 'none',
+      zIndex: 4,
+      filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.3))',
+      display: 'block',
+      willChange: 'transform',
+      animation: 'santaHatSway 2.8s ease-in-out infinite',
+      '@keyframes santaHatSway': {
+        '0%, 100%': { transform: 'translateX(-38%) rotate(14deg)' },
+        '25%': { transform: 'translateX(-38%) rotate(8deg) translateY(-1px)' },
+        '50%': { transform: 'translateX(-38%) rotate(17deg)' },
+        '75%': { transform: 'translateX(-38%) rotate(11deg) translateY(-1px)' }
+      },
+      '& .santa-pom': {
+        transformBox: 'fill-box',
+        transformOrigin: 'center',
+        animation: 'santaPomBounce 1.4s ease-in-out infinite'
+      },
+      '@keyframes santaPomBounce': {
+        '0%, 100%': { transform: 'translateY(0) scale(1)' },
+        '50%': { transform: 'translateY(2.5px) scale(1.12)' }
+      },
+      '@media (prefers-reduced-motion: reduce)': {
+        animation: 'none',
+        '& .santa-pom': { animation: 'none' }
+      }
+    }}
+  >
+    <svg viewBox="0 0 64 56" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+      <path d="M10 46 C12 22 28 8 50 10 C46 18 48 30 54 46 Z" fill="#e53935" />
+      <path d="M10 46 C11 34 16 24 24 17 C22 27 22 38 26 46 Z" fill="#c62828" opacity="0.55" />
+      <rect x="4" y="41" width="56" height="13" rx="6.5" fill="#ffffff" />
+      <circle className="santa-pom" cx="52" cy="10" r="7" fill="#ffffff" />
+    </svg>
+  </Box>
+);
 
-const defaultSongs = [
+const HollySprig = ({ size = 20, style = {} }) => (
+  <Box
+    component="span"
+    aria-hidden="true"
+    sx={{
+      display: 'inline-block',
+      width: size,
+      height: size,
+      pointerEvents: 'none',
+      userSelect: 'none',
+      filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.3))',
+      zIndex: 6,
+      ...style
+    }}
+  >
+    <svg viewBox="0 0 36 36" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M18 18 C12 14 8 10 5 14 C7 17 5 21 9 22 C7 25 10 29 14 27 C15 30 19 28 18 18 Z" fill="#1b5e20" />
+      <path d="M18 18 C22 12 26 8 30 12 C29 16 33 20 29 22 C31 25 28 29 24 27 C22 30 17 28 18 18 Z" fill="#2e7d32" />
+      <circle cx="15" cy="16" r="3.8" fill="#c62828" />
+      <circle cx="14" cy="15" r="1.1" fill="#ffffff" opacity="0.8" />
+      <circle cx="21" cy="16" r="3.8" fill="#d32f2f" />
+      <circle cx="20" cy="15" r="1.1" fill="#ffffff" opacity="0.8" />
+      <circle cx="18" cy="21" r="3.8" fill="#b71c1c" />
+      <circle cx="17" cy="20" r="1.1" fill="#ffffff" opacity="0.8" />
+    </svg>
+  </Box>
+);
+
+const PineBranch = ({ width = 50, height = 30, style = {} }) => (
+  <Box
+    component="span"
+    aria-hidden="true"
+    sx={{
+      position: 'absolute',
+      display: 'inline-block',
+      width,
+      height,
+      pointerEvents: 'none',
+      userSelect: 'none',
+      filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.25))',
+      zIndex: 4,
+      ...style
+    }}
+  >
+    <svg viewBox="0 0 60 35" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M5 30 Q25 20 55 5" stroke="#4a2e18" strokeWidth="2" strokeLinecap="round" />
+      <g stroke="#1b5e20" strokeWidth="1.5" strokeLinecap="round">
+        <line x1="12" y1="26" x2="6" y2="18" />
+        <line x1="15" y1="24" x2="11" y2="14" />
+        <line x1="18" y1="23" x2="20" y2="12" stroke="#2e7d32" />
+        <line x1="22" y1="21" x2="16" y2="10" />
+        <line x1="25" y1="19" x2="23" y2="8" stroke="#388e3c" />
+        <line x1="28" y1="18" x2="33" y2="9" />
+        <line x1="32" y1="16" x2="27" y2="6" />
+        <line x1="36" y1="14" x2="35" y2="4" stroke="#2e7d32" />
+        <line x1="40" y1="12" x2="46" y2="5" stroke="#388e3c" />
+        <line x1="45" y1="10" x2="42" y2="2" />
+        <line x1="50" y1="7" x2="55" y2="1" />
+        <line x1="15" y1="26" x2="18" y2="33" stroke="#144d18" />
+        <line x1="22" y1="22" x2="28" y2="30" stroke="#1b5e20" />
+        <line x1="28" y1="19" x2="36" y2="27" stroke="#2e7d32" />
+        <line x1="35" y1="16" x2="44" y2="24" stroke="#1b5e20" />
+        <line x1="42" y1="13" x2="52" y2="20" stroke="#2e7d32" />
+      </g>
+    </svg>
+  </Box>
+);
+
+const HangingBauble = ({ color = '#d4af37', style = {} }) => (
+  <Box
+    component="span"
+    aria-hidden="true"
+    sx={{
+      position: 'absolute',
+      display: 'inline-block',
+      width: 18,
+      height: 28,
+      pointerEvents: 'none',
+      userSelect: 'none',
+      zIndex: 4,
+      ...style
+    }}
+  >
+    <svg viewBox="0 0 20 32" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <line x1="10" y1="0" x2="10" y2="12" stroke="#d4af37" strokeWidth="1.2" />
+      <rect x="7" y="10" width="6" height="3" rx="1" fill="#d4af37" />
+      <circle cx="10" cy="20" r="8" fill={color} />
+      <circle cx="7.5" cy="17.5" r="2.2" fill="#ffffff" opacity="0.6" />
+    </svg>
+  </Box>
+);
+
+const ChristmasWreath = ({ size = 46, style = {} }) => (
+  <Box
+    component="span"
+    aria-hidden="true"
+    sx={{
+      position: 'absolute',
+      display: 'inline-block',
+      width: size,
+      height: size,
+      pointerEvents: 'none',
+      userSelect: 'none',
+      filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))',
+      zIndex: 5,
+      ...style
+    }}
+  >
+    <svg viewBox="0 0 50 50" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="25" cy="25" r="16" stroke="#1b5e20" strokeWidth="7" strokeDasharray="3 2" />
+      <circle cx="25" cy="25" r="16" stroke="#2e7d32" strokeWidth="5" />
+      <circle cx="25" cy="25" r="18" stroke="#388e3c" strokeWidth="2" strokeDasharray="2 3" />
+      <circle cx="18" cy="13" r="2.2" fill="#c62828" />
+      <circle cx="32" cy="13" r="2.2" fill="#d32f2f" />
+      <circle cx="37" cy="25" r="2.2" fill="#c62828" />
+      <circle cx="32" cy="37" r="2.2" fill="#d32f2f" />
+      <circle cx="18" cy="37" r="2.2" fill="#c62828" />
+      <circle cx="13" cy="25" r="2.2" fill="#d32f2f" />
+      <path d="M25 10 C21 5 17 9 22 13 C18 14 17 19 25 14 C33 19 32 14 28 13 C33 9 29 5 25 10 Z" fill="#b71c1c" />
+      <circle cx="25" cy="12" r="2.5" fill="#ffd700" />
+    </svg>
+  </Box>
+);
+
+const MistletoeBow = ({ style = {} }) => (
+  <Box
+    component="span"
+    aria-hidden="true"
+    sx={{
+      position: 'absolute',
+      display: 'inline-block',
+      width: 38,
+      height: 26,
+      pointerEvents: 'none',
+      userSelect: 'none',
+      filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.3))',
+      zIndex: 5,
+      ...style
+    }}
+  >
+    <svg viewBox="0 0 44 30" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M22 14 C16 6 6 8 10 16 C14 22 20 18 22 14 Z" fill="#c62828" />
+      <path d="M22 14 C28 6 38 8 34 16 C30 22 24 18 22 14 Z" fill="#d32f2f" />
+      <circle cx="22" cy="14" r="3.2" fill="#b71c1c" />
+      <circle cx="22" cy="14" r="1.5" fill="#ffd700" />
+      <path d="M20 16 Q16 26 13 28" stroke="#c62828" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M24 16 Q28 26 31 28" stroke="#d32f2f" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  </Box>
+);
+
+// Songs shown instantly in the picker before the full list loads
+const BASE_DEFAULT_SONGS = [
   {
     trackName: "Pop",
     artistName: "Harry Styles",
@@ -79,6 +262,25 @@ const defaultSongs = [
     previewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/78/a5/f2/78a5f25e-ad1b-718d-82ad-b82e676c1855/mzaf_6133970271589343093.plus.aac.p.m4a",
     artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/2d/36/f9/2d36f9a7-2c3e-ce0f-7fb6-036feecb221f/825646974450.jpg/100x100bb.jpg"
   }
+];
+
+// The 15 default songs, looked up on iTunes when the component loads
+const DEFAULT_SONG_QUERIES = [
+  "Pop Harry Styles",
+  "Rolling in the Deep Adele",
+  "Kill Bill SZA",
+  "I Feel It Coming The Weeknd",
+  "When I Was Your Man Bruno Mars",
+  "Thinking Out Loud Ed Sheeran",
+  "Blinding Lights The Weeknd",
+  "Shape of You Ed Sheeran",
+  "Levitating Dua Lipa",
+  "Easy On Me Adele",
+  "Anti-Hero Taylor Swift",
+  "Flowers Miley Cyrus",
+  "As It Was Harry Styles",
+  "Happier Marshmello Bastille",
+  "Believer Imagine Dragons"
 ];
 
 const getMoodCountdown = (moodTimestamp) => {
@@ -140,6 +342,18 @@ const readIsDark = () => {
         const b = parseInt(full.substring(4, 6), 16);
         return (r * 299 + g * 587 + b * 114) / 1000 < 128;
       }
+    }
+  } catch (e) { }
+  return false;
+};
+
+// 🎄 Reads whether the Christmas theme is active
+const readIsChristmas = () => {
+  try {
+    const saved = localStorage.getItem('appTheme');
+    if (saved) {
+      const id = (JSON.parse(saved).id || '').toLowerCase();
+      return id.includes('christmas') || id.includes('xmas');
     }
   } catch (e) { }
   return false;
@@ -224,8 +438,12 @@ const Yourmood = ({
 }) => {
   const [showMoodDialog, setShowMoodDialog] = useState(false);
   const [isDark, setIsDark] = useState(readIsDark);
+  const [isChristmas, setIsChristmas] = useState(readIsChristmas);
   useEffect(() => {
-    const onThemeChange = () => setIsDark(readIsDark());
+    const onThemeChange = () => {
+      setIsDark(readIsDark());
+      setIsChristmas(readIsChristmas());
+    };
     window.addEventListener('themeChanged', onThemeChange);
     window.addEventListener('storage', onThemeChange);
     return () => {
@@ -234,7 +452,6 @@ const Yourmood = ({
     };
   }, []);
   const [showAllMoodsDialog, setShowAllMoodsDialog] = useState(false);
-  const [selectedMood, setSelectedMood] = useState(null);
   const [moodText, setMoodText] = useState('');
   const [moods, setMoods] = useState(() => {
     const currentUserId = user?._id || user?.id || localStorage.getItem('userId');
@@ -307,6 +524,7 @@ const Yourmood = ({
   );
 
   // music states
+  const [defaultSongs, setDefaultSongs] = useState(BASE_DEFAULT_SONGS);
   const [isSearchingSong, setIsSearchingSong] = useState(false);
   const [songSearchQuery, setSongSearchQuery] = useState('');
   const [songSearchResults, setSongSearchResults] = useState([]);
@@ -327,6 +545,37 @@ const Yourmood = ({
   const musicAudioRef = useRef(null);
   const scrollContainerRef = useRef(null);
   const pendingTempDeletesRef = useRef(new Set());
+
+  // Look up the 15 default songs on iTunes once. If the lookup fails, the 6 base songs stay.
+  useEffect(() => {
+    let cancelled = false;
+    const loadDefaultSongs = async () => {
+      const resolved = await Promise.all(
+        DEFAULT_SONG_QUERIES.map(async (q) => {
+          try {
+            const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&limit=1`);
+            const data = await res.json();
+            const r = data?.results?.[0];
+            if (!r || !r.previewUrl) return null;
+            return {
+              trackName: r.trackName,
+              artistName: r.artistName,
+              previewUrl: r.previewUrl,
+              artworkUrl100: r.artworkUrl100
+            };
+          } catch (e) {
+            return null;
+          }
+        })
+      );
+      const valid = resolved.filter(Boolean);
+      if (!cancelled && valid.length > 0) {
+        setDefaultSongs(valid);
+      }
+    };
+    loadDefaultSongs();
+    return () => { cancelled = true; };
+  }, []);
 
   const handleNudgeScroll = (direction) => {
     if (scrollContainerRef.current) {
@@ -618,7 +867,7 @@ const Yourmood = ({
   };
 
   const handleShareMood = async () => {
-    if (!selectedMood && !moodText.trim() && !selectedSong) return;
+    if (!moodText.trim() && !selectedSong) return;
 
     // Build the mood text payload
     const moodTextPayload = selectedSong
@@ -633,7 +882,7 @@ const Yourmood = ({
       userId: user._id,
       username: user.username,
       profilePic: user.profilePic || user.profileImage || '',
-      emoji: selectedMood?.emoji || '💭',
+      emoji: '💭',
       text: moodTextPayload,
       timestamp: new Date().toISOString(),
       user: user
@@ -648,7 +897,6 @@ const Yourmood = ({
     }
 
     // 3. Instantly close the dialog and reset all editor state
-    setSelectedMood(null);
     setMoodText('');
     setSelectedSong(null);
     setShowMusicSearch(false);
@@ -666,7 +914,7 @@ const Yourmood = ({
         },
         body: JSON.stringify({
           userId: user._id,
-          emoji: selectedMood?.emoji || '💭',
+          emoji: '💭',
           text: moodTextPayload
         })
       });
@@ -1097,11 +1345,12 @@ const Yourmood = ({
   const stripSong = (t) => (t || '').replace(/‹song›.*?‹\/song›/g, '🎵').trim();
 
   // WhatsApp-status style row (UI only)
-  const renderStatusRow = ({ key, mood, name, avatarSrc, isOwn, isOnline, onClick }) => {
+  const renderStatusRow = ({ key, mood, name, avatarSrc, isOwn, isOnline, onClick, index = 0 }) => {
     const size = isMobile ? 56 : 52;
     const active = !!mood;
     const preview = active ? stripSong(mood.text) : '';
     const countdown = active ? getMoodCountdown(mood.timestamp) : '';
+    const cardPattern = index % 9;
 
     return (
       <Box
@@ -1110,95 +1359,208 @@ const Yourmood = ({
         sx={{
           display: 'flex',
           alignItems: 'center',
+          justifyContent: 'space-between',
+          position: 'relative',
           gap: 1.8,
-          px: { xs: 1.5, sm: 2 },
-          py: 1.1,
-          borderRadius: '18px',
+          px: isChristmas ? (isMobile ? 1.6 : 2.2) : { xs: 1.5, sm: 2 },
+          py: isChristmas ? 1.3 : 1.1,
+          borderRadius: isChristmas ? '22px' : '18px',
+          bgcolor: isChristmas ? '#FFF9EE' : 'transparent',
+          border: isChristmas
+            ? '1px solid rgba(168,24,24,0.15)'
+            : 'none',
+          boxShadow: isChristmas
+            ? '0 6px 18px rgba(139,30,30,0.08), inset 0 1px 0 rgba(255,255,255,0.9)'
+            : 'none',
+          mb: isChristmas ? 1.4 : 0,
           cursor: 'pointer',
-          transition: 'background 0.15s ease',
-          '&:hover': { bgcolor: 'rgba(var(--primary-rgb, 229, 46, 113), 0.05)' },
-          '&:active': { bgcolor: 'rgba(var(--primary-rgb, 229, 46, 113), 0.1)' }
+          transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+          '&:hover': {
+            bgcolor: isChristmas ? '#FFF9EE' : 'rgba(var(--primary-rgb, 229, 46, 113), 0.05)',
+            transform: isChristmas ? 'translateY(-2px)' : 'none',
+            borderColor: isChristmas ? 'rgba(212,175,55,0.5)' : undefined,
+            boxShadow: isChristmas
+              ? '0 12px 28px rgba(139,30,30,0.12), inset 0 1px 0 rgba(255,255,255,1)'
+              : undefined
+          },
+          '&:active': {
+            bgcolor: isChristmas ? '#FFF9EE' : 'rgba(var(--primary-rgb, 229, 46, 113), 0.1)',
+            transform: isChristmas ? 'scale(0.99)' : 'none'
+          }
         }}
       >
-        {/* Avatar with status ring */}
-        <Box sx={{ position: 'relative', flexShrink: 0 }}>
-          <Box
-            sx={{
-              p: '2.5px',
-              borderRadius: '50%',
-              background: active
-                ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #e52e71 100%))'
-                : '#e2e8f0'
-            }}
-          >
-            <Avatar
-              src={avatarSrc}
-              sx={{ width: size, height: size, border: '2.5px solid #ffffff' }}
+        {/* Festive corner decorations in Christmas theme */}
+        {isChristmas && (
+          <>
+            {cardPattern === 0 && (
+              <>
+                <PineBranch style={{ top: -6, left: -6 }} />
+                <PineBranch style={{ top: -6, right: -6, transform: 'scaleX(-1)' }} />
+              </>
+            )}
+            {(cardPattern === 1 || cardPattern === 2) && (
+              <HangingBauble color="#d4af37" style={{ top: -6, right: 14 }} />
+            )}
+            {cardPattern === 3 && (
+              <PineBranch style={{ top: -6, right: -6, transform: 'scaleX(-1)' }} />
+            )}
+            {cardPattern === 4 && (
+              <HangingBauble color="#2e7d32" style={{ top: -6, right: 14 }} />
+            )}
+            {cardPattern === 5 && (
+              <PineBranch style={{ top: -6, left: -6 }} />
+            )}
+            {cardPattern === 6 && (
+              <>
+                <PineBranch style={{ top: -6, left: -6 }} />
+                <PineBranch style={{ bottom: -6, left: -6, transform: 'scaleY(-1)' }} />
+                <PineBranch style={{ top: -6, right: -6, transform: 'scaleX(-1)' }} />
+                <PineBranch style={{ bottom: -6, right: -6, transform: 'rotate(180deg)' }} />
+              </>
+            )}
+            {cardPattern === 7 && (
+              <>
+                <PineBranch style={{ top: -6, left: -6 }} />
+                <ChristmasWreath size={44} style={{ right: 8, top: '50%', transform: 'translateY(-50%)' }} />
+              </>
+            )}
+            {cardPattern === 8 && (
+              <>
+                <MistletoeBow style={{ top: -10, left: '50%', transform: 'translateX(-50%)' }} />
+                <HangingBauble color="#2e7d32" style={{ bottom: -4, left: 16 }} />
+              </>
+            )}
+          </>
+        )}
+
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.8, flex: 1, minWidth: 0 }}>
+          {/* Avatar with status ring */}
+          <Box sx={{ position: 'relative', flexShrink: 0 }}>
+            <Box
+              sx={{
+                p: '2.5px',
+                borderRadius: '50%',
+                background: active
+                  ? isChristmas
+                      ? 'linear-gradient(135deg, #A81818 0%, #D4201E 100%)'
+                      : 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #e52e71 100%))'
+                  : isChristmas ? 'linear-gradient(135deg, #A81818 0%, #D4201E 100%)' : '#e2e8f0',
+                boxShadow: isChristmas ? '0 4px 12px rgba(168,24,24,0.35)' : 'none'
+              }}
             >
-              {(name || '?').charAt(0).toUpperCase()}
-            </Avatar>
+              <Avatar
+                src={avatarSrc}
+                sx={{ width: size, height: size, border: '2.5px solid #ffffff' }}
+              >
+                {(name || '?').charAt(0).toUpperCase()}
+              </Avatar>
+            </Box>
+
+            {/* 🎅 Santa hat on avatar in Christmas theme */}
+            {isChristmas && <SantaHat size={isMobile ? 32 : 30} />}
+
+            {/* Own, no mood yet: + badge */}
+            {isOwn && !active && (
+              <Box sx={{
+                position: 'absolute', bottom: -1, right: -1,
+                width: 22, height: 22, borderRadius: '50%',
+                background: isChristmas
+                  ? 'linear-gradient(135deg, #A81818 0%, #D4201E 100%)'
+                  : 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #e52e71 100%))',
+                border: '2px solid #fff',
+                display: 'flex', alignItems: 'center', justifyContent: 'center'
+              }}>
+                <AddIcon sx={{ color: '#fff', fontSize: 15 }} />
+              </Box>
+            )}
+
+            {/* Mood emoji badge */}
+            {active && mood.emoji && (
+              <Box sx={{
+                position: 'absolute', bottom: -2, right: -2,
+                width: 22, height: 22, borderRadius: '50%',
+                bgcolor: '#fff', border: isChristmas ? '1.5px solid #D4AF37' : '1.5px solid #fce4ec',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: 13, lineHeight: 1,
+                boxShadow: '0 2px 6px rgba(0,0,0,0.12)',
+                zIndex: 3
+              }}>
+                {mood.emoji}
+              </Box>
+            )}
+
+            {/* Online dot */}
+            {isOnline && (
+              <Box sx={{
+                position: 'absolute', top: 1, right: 1,
+                width: 12, height: 12, bgcolor: '#10b981',
+                borderRadius: '50%', border: '2px solid #fff',
+                zIndex: 3
+              }} />
+            )}
           </Box>
 
-          {/* Own, no mood yet: + badge */}
-          {isOwn && !active && (
-            <Box sx={{
-              position: 'absolute', bottom: -1, right: -1,
-              width: 22, height: 22, borderRadius: '50%',
-              background: 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #e52e71 100%))',
-              border: '2px solid #fff',
-              display: 'flex', alignItems: 'center', justifyContent: 'center'
+          {/* Name + preview */}
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography sx={{
+              fontWeight: 700,
+              fontSize: isMobile ? '0.96rem' : '1.04rem',
+              color: isChristmas ? '#111111' : 'var(--text-color, #172033)',
+              lineHeight: 1.25,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              letterSpacing: '-0.2px'
             }}>
-              <AddIcon sx={{ color: '#fff', fontSize: 15 }} />
-            </Box>
-          )}
-
-          {/* Mood emoji badge */}
-          {active && mood.emoji && (
-            <Box sx={{
-              position: 'absolute', bottom: -2, right: -2,
-              width: 22, height: 22, borderRadius: '50%',
-              bgcolor: '#fff', border: '1.5px solid #fce4ec',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: 13, lineHeight: 1,
-              boxShadow: '0 2px 6px rgba(0,0,0,0.12)'
+              {name}
+            </Typography>
+            <Typography sx={{
+              fontSize: '0.83rem',
+              color: isChristmas ? '#64748b' : isDark ? '#94a3b8' : '#64748b',
+              mt: 0.25,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              fontWeight: 500
             }}>
-              {mood.emoji}
-            </Box>
-          )}
-
-          {/* Online dot */}
-          {isOnline && (
-            <Box sx={{
-              position: 'absolute', top: 1, right: 1,
-              width: 12, height: 12, bgcolor: '#10b981',
-              borderRadius: '50%', border: '2px solid #fff'
-            }} />
-          )}
-        </Box>
-
-        {/* Name + preview */}
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: '0.98rem', color: 'var(--text-color, #172033)', lineHeight: 1.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {name}
-          </Typography>
-          <Typography sx={{ fontSize: '0.83rem', color: isDark ? '#94a3b8' : '#64748b', mt: 0.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {active ? (preview || 'Active mood') : 'Tap to add your mood'}
-          </Typography>
+              {active ? (preview || 'Active mood') : 'Tap to add your mood'}
+            </Typography>
+          </Box>
         </Box>
 
         {/* Time + countdown */}
-        {active && (
-          <Box sx={{ flexShrink: 0, textAlign: 'right' }}>
-            <Typography sx={{ fontSize: '0.72rem', color: '#94a3b8' }}>
-              {formatTime(mood.timestamp)}
-            </Typography>
-            {countdown && (
-              <Typography sx={{ fontSize: '0.7rem', color: 'var(--primary-color, #e52e71)', fontWeight: 650, mt: 0.2 }}>
-                {countdown}
+        <Box sx={{ flexShrink: 0, textAlign: 'right', ml: 1 }}>
+          {isChristmas ? (
+            <>
+              <Typography sx={{
+                fontSize: '0.78rem',
+                fontWeight: 750,
+                color: '#8B1E1E',
+                letterSpacing: '-0.2px'
+              }}>
+                {active ? (countdown ? `+ ${countdown}` : '+ Active') : '+ Tap to set'}
               </Typography>
-            )}
-          </Box>
-        )}
+              {active && mood.timestamp && (
+                <Typography sx={{ fontSize: '0.72rem', color: '#64748b', mt: 0.2 }}>
+                  {formatTime(mood.timestamp)}
+                </Typography>
+              )}
+            </>
+          ) : (
+            active && (
+              <>
+                <Typography sx={{ fontSize: '0.72rem', color: '#94a3b8' }}>
+                  {formatTime(mood.timestamp)}
+                </Typography>
+                {countdown && (
+                  <Typography sx={{ fontSize: '0.7rem', color: 'var(--primary-color, #e52e71)', fontWeight: 650, mt: 0.2 }}>
+                    {countdown}
+                  </Typography>
+                )}
+              </>
+            )
+          )}
+        </Box>
       </Box>
     );
   };
@@ -1231,15 +1593,17 @@ const Yourmood = ({
       <Box sx={{
         width: '100%',
         fontFamily: "var(--app-font, Poppins), Poppins, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
-        borderRadius: '24px',
-        p: { xs: 0.8, sm: 1 },
-        bgcolor: isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
-        backdropFilter: 'blur(14px)',
-        WebkitBackdropFilter: 'blur(14px)',
-        border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
-        boxShadow: isDark
-          ? '0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.06)'
-          : '0 8px 24px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9)'
+        borderRadius: isChristmas ? 0 : '24px',
+        p: isChristmas ? 0 : { xs: 0.8, sm: 1 },
+        bgcolor: isChristmas ? 'transparent' : isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
+        backdropFilter: isChristmas ? 'none' : 'blur(14px)',
+        WebkitBackdropFilter: isChristmas ? 'none' : 'blur(14px)',
+        border: isChristmas ? 'none' : isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
+        boxShadow: isChristmas
+          ? 'none'
+          : isDark
+            ? '0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.06)'
+            : '0 8px 24px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9)'
       }}>
         {/* My mood */}
         {renderStatusRow({
@@ -1249,6 +1613,7 @@ const Yourmood = ({
           avatarSrc: getProfileSrc(user),
           isOwn: true,
           isOnline: false,
+          index: 0,
           onClick: () => {
             if (ownActiveMood) {
               handleViewMood(ownActiveMood);
@@ -1261,7 +1626,20 @@ const Yourmood = ({
         {/* Recent updates */}
         {friendsMoods.length > 0 && (
           <>
-            <Typography sx={{ px: { xs: 1.5, sm: 2 }, pt: 1.4, pb: 0.4, color: 'var(--primary-color, #e52e71)', fontWeight: 750, fontSize: '0.9rem', letterSpacing: '-0.2px' }}>
+            <Typography sx={{
+              px: isChristmas ? 0.5 : { xs: 1.5, sm: 2 },
+              pt: isChristmas ? 1.5 : 1.4,
+              pb: isChristmas ? 1 : 0.4,
+              color: isChristmas ? '#FAF3E6' : 'var(--primary-color, #e52e71)',
+              fontWeight: 800,
+              fontSize: '0.95rem',
+              letterSpacing: '-0.2px',
+              textShadow: isChristmas ? '0 1px 3px rgba(0,0,0,0.3)' : 'none',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 0.8
+            }}>
+              {isChristmas && <HollySprig size={18} />}
               Recent updates
             </Typography>
 
@@ -1275,6 +1653,7 @@ const Yourmood = ({
                 avatarSrc: mood.profilePic,
                 isOwn: false,
                 isOnline: isFriendOnline,
+                index: index + 1,
                 onClick: () => handleViewMood(mood)
               });
             })}
@@ -1302,7 +1681,7 @@ const Yourmood = ({
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
-            bgcolor: 'var(--background-color, #fffafb)',
+            bgcolor: isChristmas ? '#FAF3E6' : 'var(--background-color, #fffafb)',
             boxShadow: '0 -10px 40px rgba(30, 41, 59, 0.16)',
             paddingBottom: 'env(safe-area-inset-bottom)'
           } : {
@@ -1313,8 +1692,8 @@ const Yourmood = ({
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
-            bgcolor: 'var(--background-color, #fffafb)',
-            border: '1px solid rgba(var(--primary-rgb, 229, 46, 113), 0.12)',
+            bgcolor: isChristmas ? '#FAF3E6' : 'var(--background-color, #fffafb)',
+            border: isChristmas ? '1.5px solid rgba(212,175,55,0.4)' : '1px solid rgba(var(--primary-rgb, 229, 46, 113), 0.12)',
             boxShadow: '0 24px 64px rgba(30, 41, 59, 0.18)'
           }
         }}
@@ -1323,7 +1702,7 @@ const Yourmood = ({
         {/* Header */}
         <Box sx={{
           px: 2.5, pt: isMobile ? 2.5 : 2.5, pb: 1.5,
-          background: 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #e52e71 100%))',
+          background: isChristmas ? 'linear-gradient(135deg, #8B1E1E 0%, #C41E1E 100%)' : 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #e52e71 100%))',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0,
           position: 'relative'
         }}>
@@ -2031,7 +2410,7 @@ const Yourmood = ({
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
-            bgcolor: 'var(--background-color, #fffafb)',
+            bgcolor: isChristmas ? '#FAF3E6' : 'var(--background-color, #fffafb)',
             boxShadow: '0 -10px 40px rgba(30, 41, 59, 0.16)',
             paddingBottom: 'env(safe-area-inset-bottom)',
             transform: moodDialogDrag.dragY > 0 ? `translateY(${moodDialogDrag.dragY}px)` : 'none',
@@ -2045,8 +2424,8 @@ const Yourmood = ({
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
-            bgcolor: 'var(--background-color, #fffafb)',
-            border: '1px solid rgba(var(--primary-rgb, 229, 46, 113), 0.12)',
+            bgcolor: isChristmas ? '#FAF3E6' : 'var(--background-color, #fffafb)',
+            border: isChristmas ? '1.5px solid rgba(212,175,55,0.4)' : '1px solid rgba(var(--primary-rgb, 229, 46, 113), 0.12)',
             boxShadow: '0 24px 64px rgba(30, 41, 59, 0.18)',
           },
           ...moodDialogDrag.touchHandlers
@@ -2359,98 +2738,34 @@ const Yourmood = ({
               }}>
                 <Avatar src={getProfileSrc(user)} sx={{ width: 54, height: 54, border: '2.5px solid #ffffff', boxShadow: '0 3px 8px rgba(0,0,0,0.1)' }} />
                 <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
+                  <Box sx={{ minWidth: 0, overflow: 'hidden' }}>
                     <Box sx={{
-                      width: 44, height: 44, borderRadius: '50%', bgcolor: 'rgba(var(--primary-rgb, 229, 46, 113), 0.08)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      border: '1.5px solid rgba(var(--primary-rgb, 229, 46, 113), 0.2)', fontSize: 22,
-                      boxShadow: '0 2px 8px rgba(var(--primary-rgb, 229, 46, 113), 0.15)',
-                      flexShrink: 0
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      position: 'relative',
+                      lineHeight: '1.2'
                     }}>
-                      {selectedMood?.emoji || '🙂'}
-                    </Box>
-                    <Box sx={{ minWidth: 0, overflow: 'hidden' }}>
                       <Box sx={{
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        position: 'relative',
-                        lineHeight: '1.2'
+                        display: 'inline-block',
+                        px: 0.5,
+                        animation: moodText ? 'moodMarquee 8s linear infinite' : 'none'
                       }}>
-                        <Box sx={{
-                          display: 'inline-block',
-                          px: 0.5,
-                          animation: moodText ? 'moodMarquee 8s linear infinite' : 'none'
-                        }}>
-                          <Typography sx={{
-                            fontWeight: 750, fontSize: 14, color: 'var(--text-color, #172033)', letterSpacing: '-0.2px'
-                          }}>{user?.username || 'You'}</Typography>
-                          <Typography variant="body2" sx={{ color: '#718096', fontSize: '0.82rem', mt: 0.2 }}>
-                            {moodText || (selectedMood ? selectedMood.name : 'No note yet')}
-                          </Typography>
-                        </Box>
-                        <Box component="style">{`
+                        <Typography sx={{
+                          fontWeight: 750, fontSize: 14, color: 'var(--text-color, #172033)', letterSpacing: '-0.2px'
+                        }}>{user?.username || 'You'}</Typography>
+                        <Typography variant="body2" sx={{ color: '#718096', fontSize: '0.82rem', mt: 0.2 }}>
+                          {moodText || 'No note yet'}
+                        </Typography>
+                      </Box>
+                      <Box component="style">{`
                         @keyframes moodMarquee {
                           0% { transform: translateX(100%); }
                           100% { transform: translateX(-100%); }
                         }
                       `}</Box>
-                      </Box>
                     </Box>
                   </Box>
                 </Box>
-              </Box>
-
-              {/* 3D Emojis Tactile Grid */}
-              <Box sx={{
-                display: 'grid',
-                gridTemplateColumns: { xs: 'repeat(5, 1fr)', sm: 'repeat(6, 1fr)', md: 'repeat(8, 1fr)' },
-                gap: 1.2,
-                mb: 2.5
-              }}>
-                {moodEmojis.map((m) => {
-                  const isSelected = selectedMood?.emoji === m.emoji;
-                  return (
-                    <Box
-                      key={m.emoji}
-                      onClick={() => {
-                        if (isSelected) {
-                          setSelectedMood(null);
-                          setMoodText(prev => (prev || '').replace(new RegExp(`^${m.emoji}\\s?`, 'g'), ''));
-                        } else {
-                          setSelectedMood(m);
-                          setMoodText(prev => {
-                            const without = (prev || '').replace(/^(\p{Emoji_Presentation}|\p{Emoji})+\s?/u, '');
-                            return `${m.emoji} ${without}`.trim();
-                          });
-                        }
-                      }}
-                      sx={{
-                        height: isMobile ? 50 : 58,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        borderRadius: '16px',
-                        fontSize: isMobile ? 22 : 24,
-                        cursor: 'pointer',
-                        bgcolor: isSelected ? 'rgba(var(--primary-rgb, 229, 46, 113), 0.08)' : '#ffffff',
-                        border: isSelected ? '2px solid var(--primary-color, #e52e71)' : '1px solid rgba(var(--primary-rgb, 229, 46, 113), 0.15)',
-                        boxShadow: isSelected
-                          ? '0 6px 18px rgba(var(--primary-rgb, 229, 46, 113), 0.25)'
-                          : '0 4px 12px rgba(30, 41, 59, 0.04)',
-                        transform: isSelected ? 'scale(1.06)' : 'scale(1)',
-                        transition: 'all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1)',
-                        '&:hover': {
-                          bgcolor: isSelected ? 'rgba(var(--primary-rgb, 229, 46, 113), 0.08)' : '#ffffff',
-                          transform: isSelected ? 'scale(1.08)' : 'translateY(-2px)',
-                          boxShadow: '0 8px 20px rgba(30, 41, 59, 0.08)',
-                          borderColor: isSelected ? 'var(--primary-color, #e52e71)' : 'rgba(var(--primary-rgb, 229, 46, 113), 0.3)'
-                        }
-                      }}
-                    >
-                      {m.emoji}
-                    </Box>
-                  );
-                })}
               </Box>
 
               {/* 3D Rounded Note Text Input */}
@@ -2633,7 +2948,7 @@ const Yourmood = ({
                         />
                         {((songSearchResults.length > 0) || (!songSearchQuery.trim())) && (
                           <Box sx={{
-                            maxHeight: 160,
+                            maxHeight: 340,
                             overflowY: 'auto',
                             border: '1px solid rgba(var(--primary-rgb, 229, 46, 113), 0.15)',
                             borderRadius: '16px',
@@ -2696,10 +3011,7 @@ const Yourmood = ({
                 )}
               </Box>
 
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#718096', fontSize: 13 }}>
-                <Typography sx={{ color: '#718096', fontSize: '0.82rem' }}>Visible to friends</Typography>
-                <Typography sx={{ color: 'var(--primary-color, #e52e71)', fontWeight: 650, fontSize: '0.82rem' }}>{selectedMood ? selectedMood.name : 'No emoji selected'}</Typography>
-              </Box>
+              <Typography sx={{ color: '#718096', fontSize: '0.82rem' }}>Visible to friends</Typography>
             </Box>
 
             {/* 3D Footer Action Buttons */}
@@ -2716,7 +3028,6 @@ const Yourmood = ({
                 fullWidth
                 variant="outlined"
                 onClick={() => {
-                  setSelectedMood(null);
                   setMoodText('');
                   setSelectedSong(null);
                   setShowMusicSearch(false);
@@ -2745,7 +3056,7 @@ const Yourmood = ({
                 fullWidth
                 variant="contained"
                 onClick={handleShareMood}
-                disabled={!selectedMood && !moodText.trim() && !selectedSong}
+                disabled={!moodText.trim() && !selectedSong}
                 sx={{
                   borderRadius: '16px',
                   height: 48,

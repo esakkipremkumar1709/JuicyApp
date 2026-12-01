@@ -36,15 +36,20 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import BlockIcon from '@mui/icons-material/Block';
 import OpacityIcon from '@mui/icons-material/Opacity';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
+import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
+import TipsAndUpdatesIcon from '@mui/icons-material/TipsAndUpdates';
+import PhoneInTalkIcon from '@mui/icons-material/PhoneInTalk';
+import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
+import { ChristmasSnowfall } from './pages/ChatPage/festive/ChristmasDecor';
 
 // Import tutorial images from Tuto folder
 import image1 from './Tuto/1.png';
 import image2 from './Tuto/2.jpeg';
 import image3 from './Tuto/3.jpeg';
-import image4 from './Tuto/4.jpeg';
+import image4 from './Tuto/4.png';
 import image5 from './Tuto/5.jpeg';
 import image6 from './Tuto/6.png';
-import image7 from './Tuto/7.jpeg';
+import image7 from './Tuto/7.png';
 import image9 from './Tuto/9.jpeg';
 import image10 from './Tuto/10.jpeg';
 import image11 from './Tuto/11.png';
@@ -54,8 +59,120 @@ import image14 from './Tuto/14.png';
 import image15 from './Tuto/15.png';
 import image16 from './Tuto/16.png';
 import image17 from './Tuto/17.png';
+import image18 from './Tuto/18.png';
+import image19 from './Tuto/19.png';
+import image20 from './Tuto/20.png';
+import image21 from './Tuto/21.png';
+// 🎄 Christmas theme (same detection as the Arcade: Christmas is the default theme)
+const isChristmasThemeActive = () => {
+  try {
+    const saved = localStorage.getItem('appTheme');
+    if (saved) {
+      const id = (JSON.parse(saved).id || '').toLowerCase();
+      return id.includes('christmas') || id.includes('xmas');
+    }
+  } catch (e) { }
+  return true;
+};
+const useChristmasTheme = () => {
+  const [xmas, setXmas] = useState(isChristmasThemeActive);
+  useEffect(() => {
+    const onChange = () => setXmas(isChristmasThemeActive());
+    window.addEventListener('themeChanged', onChange);
+    return () => window.removeEventListener('themeChanged', onChange);
+  }, []);
+  return xmas;
+};
+// Default palette === the original light-theme colours, so non-Christmas themes look exactly as before.
+const GUIDE_PALETTE_DEFAULT = {
+  paper: '#fffafb', content: '#fffafb', bg: '#fffafb', bg2: '#fffafc', surface: '#ffffff',
+  border: '#f1e5eb', tint: '#fff0f5', text: '#172033', muted: '#718096',
+  acc: '#e52e71', accDark: '#d02061', accRgb: '229,46,113', shRgb: '30,41,59', bar: '#e52e71'
+};
+const GUIDE_PALETTE_XMAS = {
+  paper: 'radial-gradient(circle at 20% 15%, #C41E1E 0%, #8C1010 60%, #6B0D0D 100%)', content: 'transparent',
+  bg: '#FFF3D6', bg2: '#FFF3D6', surface: '#FFF9EE',
+  border: 'rgba(212,175,55,0.6)', tint: '#FFEFC2', text: '#3a1a1a', muted: 'rgba(58,26,26,0.62)',
+  acc: '#C8102E', accDark: '#8B1E1E', accRgb: '200,16,46', shRgb: '60,0,0', bar: '#D4AF37'
+};
+const getGuidePalette = (xmas) => (xmas ? GUIDE_PALETTE_XMAS : GUIDE_PALETTE_DEFAULT);
+// Falling snow behind the dialog content (Christmas only)
+const XmasSnowLayer = () => (
+  <Box aria-hidden="true" sx={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', overflow: 'hidden' }}>
+    <ChristmasSnowfall />
+  </Box>
+);
+
 // Key for LocalStorage
 export const USER_GUIDE_STORAGE_KEY = 'juicy_has_seen_user_guide';
+
+// Shared data for tutorial steps 18-21 (used by both FeatureCatalogModal and UserGuideModal)
+const EXTRA_TUTORIAL_STEPS = [
+  {
+    emoji: '🏆',
+    catalogTitle: 'Global Leaderboard',
+    catalogSubtitle: '7-day Arcade rankings & game scores',
+    stepTitle: 'Global Leaderboard 🏆',
+    stepSubtitle: 'Compete in Juicy Arcade, track 7-day scores & switch game rankings!',
+    color: '#f59e0b',
+    bg: 'linear-gradient(135deg,#f59e0b,#eab308)',
+    image: image18,
+    IconComponent: EmojiEventsIcon,
+    getInstructions: (accColor) => [
+      { num: '1', badgeBg: '#f59e0b', text: 'Open Leaderboard: Tap the Top-3 Champions banner on your chat list, or open Juicy Arcade 🎮 and tap the 🏆 Trophy icon (or ⋮ menu on mobile).' },
+      { num: '2', badgeBg: accColor, text: 'Switch Games: Tap "Change game" (or the ⋮ menu) to switch between "Overall (All Games)" combined points and individual game boards.' },
+      { num: '3', badgeBg: '#10b981', text: '7-Day Synced Ranks: Play solo Arcade games to earn points — rankings sync for 7 days and highlight your position with the YOU badge & PTS!' }
+    ]
+  },
+  {
+    emoji: '💡',
+    catalogTitle: "Jerry's Reply Suggestions",
+    catalogSubtitle: 'One-tap AI smart replies inside chat',
+    stepTitle: "Jerry's Reply Suggestions 💡",
+    stepSubtitle: 'Get instant AI smart reply suggestions right inside any friend chat!',
+    color: '#ec4899',
+    bg: 'linear-gradient(135deg,#ec4899,#8b5cf6)',
+    image: image19,
+    IconComponent: TipsAndUpdatesIcon,
+    getInstructions: (accColor) => [
+      { num: '1', badgeBg: accColor, text: 'Open Chat Input: In any friend chat, tap the "Type something" box — the floating Jerry Bot bubble ("✨ How can I assist?") pops up above the input bar.' },
+      { num: '2', badgeBg: '#8b5cf6', text: 'View Smart Replies: Tap the Jerry bubble to open "Jerry\'s Reply Suggestions", where Jerry reads the latest message (or gives conversation starters).' },
+      { num: '3', badgeBg: '#10b981', text: 'Send in One Tap: Tap any suggested reply card to send it instantly into the conversation!' }
+    ]
+  },
+  {
+    emoji: '📞',
+    catalogTitle: 'Calls & Call History',
+    catalogSubtitle: 'Filter missed calls, search & quick redial',
+    stepTitle: 'Calls & Call History 📞',
+    stepSubtitle: 'Browse incoming, outgoing & missed calls, search logs & redial fast!',
+    color: '#10b981',
+    bg: 'linear-gradient(135deg,#10b981,#059669)',
+    image: image20,
+    IconComponent: PhoneInTalkIcon,
+    getInstructions: (accColor) => [
+      { num: '1', badgeBg: '#10b981', text: 'Open Calls Tab: Tap the 📞 Calls tab in the navigation bar to view all incoming, outgoing, and missed voice & video calls.' },
+      { num: '2', badgeBg: '#0284c7', text: 'Filter & Search: Switch between "All" and "Missed" filter pills, or use "Search call history..." to find any contact quickly.' },
+      { num: '3', badgeBg: accColor, text: 'Redial & Manage: Tap the green 📞 Voice or pink 📹 Video icon to call back instantly, tap a row for details, or tap 🗑️ to delete logs.' }
+    ]
+  },
+  {
+    emoji: '⚡',
+    catalogTitle: 'Contact Gestures',
+    catalogSubtitle: 'Search friends, filter mapped & draw signs',
+    stepTitle: 'Manage Contact Gestures ⚡',
+    stepSubtitle: 'Search friends, filter mapped vs. unmapped contacts & manage shortcuts!',
+    color: '#f06292',
+    bg: 'linear-gradient(135deg,#f06292,#ab47bc)',
+    image: image21,
+    IconComponent: AutoFixHighIcon,
+    getInstructions: () => [
+      { num: '1', badgeBg: '#f06292', text: 'Open Contact Gestures: Go to Settings → Contact Gestures to view all friends, SQLite sync status, and your mapped gesture count (e.g., 0/14).' },
+      { num: '2', badgeBg: '#ab47bc', text: 'Search & Filter: Use "Search friends to map gestures..." or switch between "All", "Mapped", and "Not Set" filter chips.' },
+      { num: '3', badgeBg: '#16a34a', text: 'Draw, Redraw or Delete: Tap "Draw" next to any contact to map a shortcut, or use "Redraw" and 🗑️ to update or remove it anytime!' }
+    ]
+  }
+];
 
 // ─── Catalog data (mirrors STEPS_DATA titles/icons) ────────────────────────
 const CATALOG_ITEMS = [
@@ -74,7 +191,15 @@ const CATALOG_ITEMS = [
   { stepIndex: 12, emoji: '🚫', title: 'Block User', subtitle: 'Block contacts & manage blocked list', color: '#64748b', bg: 'linear-gradient(135deg,#64748b,#475569)' },
   { stepIndex: 13, emoji: '🖼️', title: 'Chat Background', subtitle: 'Change wallpaper & chat background style', color: '#0ea5e9', bg: 'linear-gradient(135deg,#0ea5e9,#0284c7)' },
   { stepIndex: 14, emoji: '✨', title: 'Opacity & Transparency', subtitle: 'Increase or decrease background transparency', color: '#a855f7', bg: 'linear-gradient(135deg,#a855f7,#7c3aed)' },
-  { stepIndex: 15, emoji: '🤝', title: 'Connect with New People', subtitle: 'Search suggestions, send requests & approve friends', color: '#e52e71', bg: 'linear-gradient(135deg,#e52e71,#ff8a00)' }
+  { stepIndex: 15, emoji: '🤝', title: 'Connect with New People', subtitle: 'Search suggestions, send requests & approve friends', color: '#e52e71', bg: 'linear-gradient(135deg,#e52e71,#ff8a00)' },
+  ...EXTRA_TUTORIAL_STEPS.map((item, idx) => ({
+    stepIndex: 16 + idx,
+    emoji: item.emoji,
+    title: item.catalogTitle,
+    subtitle: item.catalogSubtitle,
+    color: item.color,
+    bg: item.bg
+  }))
 ];
 
 // Step detail data used by CatalogStepContent
@@ -209,22 +334,27 @@ const STEP_DETAIL_DATA = [
       { num: '3', badgeBg: '#0284c7', text: 'Go to Profile → Friend Requests: Open your Profile and tap the "Friend Requests" tab (or check "Incoming Friend Requests" at the top of the Search page).' },
       { num: '4', badgeBg: '#10b981', text: 'Approve to Become Friends: Tap "Accept" / "Approve" on any incoming friend request. Once approved, you become friends and can start chatting and calling right away! 🎉' }
     ]
-  }
+  },
+  ...EXTRA_TUTORIAL_STEPS.map((item) => ({
+    image: item.image,
+    instructions: item.getInstructions('#e52e71')
+  }))
 ];
 
 /** Renders the image + instruction list for a given step index inline */
 const CatalogStepContent = ({ stepIndex, isMobile, isDarkTheme }) => {
+  const P = getGuidePalette(useChristmasTheme());
   const step = CATALOG_ITEMS[stepIndex];
   const detail = STEP_DETAIL_DATA[stepIndex];
   if (!step || !detail) return null;
   return (
     <Box
       sx={{
-        bgcolor: isDarkTheme ? '#1e1e2d' : '#ffffff',
+        bgcolor: isDarkTheme ? '#1e1e2d' : P.surface,
         borderRadius: isMobile ? '20px' : '22px',
-        border: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1e5eb',
+        border: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`,
         p: isMobile ? 1.4 : 2,
-        boxShadow: isDarkTheme ? '0 4px 20px rgba(0,0,0,0.3)' : '0 4px 20px rgba(30,41,59,0.05)'
+        boxShadow: isDarkTheme ? '0 4px 20px rgba(0,0,0,0.3)' : `0 4px 20px rgba(${P.shRgb},0.05)`
       }}
     >
       {/* Phone frame with screenshot */}
@@ -237,8 +367,8 @@ const CatalogStepContent = ({ stepIndex, isMobile, isDarkTheme }) => {
           py: isMobile ? 1.5 : 2,
           mb: isMobile ? 1.5 : 2,
           borderRadius: isMobile ? '16px' : '18px',
-          bgcolor: isDarkTheme ? 'rgba(229,46,113,0.06)' : '#fffafb',
-          border: isDarkTheme ? '1px solid rgba(229,46,113,0.15)' : '1px solid #f1e5eb'
+          bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.06)` : P.bg,
+          border: isDarkTheme ? `1px solid rgba(${P.accRgb},0.15)` : `1px solid ${P.border}`
         }}
       >
         <Box
@@ -247,7 +377,7 @@ const CatalogStepContent = ({ stepIndex, isMobile, isDarkTheme }) => {
             height: { xs: 320, sm: 360, md: 390 },
             borderRadius: '24px',
             border: '3px solid #1e293b',
-            boxShadow: '0 12px 30px rgba(30,41,59,0.14)',
+            boxShadow: `0 12px 30px rgba(${P.shRgb},0.14)`,
             bgcolor: '#000000',
             position: 'relative',
             overflow: 'hidden',
@@ -288,17 +418,17 @@ const CatalogStepContent = ({ stepIndex, isMobile, isDarkTheme }) => {
               display: 'flex',
               alignItems: 'flex-start',
               gap: isMobile ? 1.2 : 1.5,
-              bgcolor: isDarkTheme ? 'rgba(255,255,255,0.04)' : '#ffffff',
+              bgcolor: isDarkTheme ? 'rgba(255,255,255,0.04)' : P.surface,
               p: isMobile ? '10px 12px' : '12px 14px',
               borderRadius: '16px',
-              border: isDarkTheme ? '1px solid rgba(255,255,255,0.07)' : '1px solid #f1e5eb',
-              boxShadow: isDarkTheme ? 'none' : '0 2px 8px rgba(30,41,59,0.03)'
+              border: isDarkTheme ? '1px solid rgba(255,255,255,0.07)' : `1px solid ${P.border}`,
+              boxShadow: isDarkTheme ? 'none' : `0 2px 8px rgba(${P.shRgb},0.03)`
             }}
           >
             <Box
               sx={{
-                bgcolor: isDarkTheme ? 'rgba(229,46,113,0.18)' : '#fff0f5',
-                color: '#e52e71',
+                bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.18)` : P.tint,
+                color: P.acc,
                 fontWeight: 800,
                 mt: 0.2,
                 minWidth: isMobile ? 22 : 24,
@@ -309,7 +439,7 @@ const CatalogStepContent = ({ stepIndex, isMobile, isDarkTheme }) => {
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontSize: isMobile ? '0.72rem' : '0.78rem',
-                border: isDarkTheme ? 'none' : '1px solid rgba(229,46,113,0.15)',
+                border: isDarkTheme ? 'none' : `1px solid rgba(${P.accRgb},0.15)`,
                 flexShrink: 0
               }}
             >
@@ -318,7 +448,7 @@ const CatalogStepContent = ({ stepIndex, isMobile, isDarkTheme }) => {
             <Typography
               variant="body2"
               sx={{
-                color: isDarkTheme ? '#f8fafc' : '#172033',
+                color: isDarkTheme ? '#f8fafc' : P.text,
                 fontSize: isMobile ? '0.8rem' : '0.88rem',
                 lineHeight: 1.45,
                 fontWeight: 500
@@ -338,7 +468,10 @@ const CatalogStepContent = ({ stepIndex, isMobile, isDarkTheme }) => {
  * Lists all app features as tap-able cards. Selecting a card
  * opens the matching step detail with prev/next arrows.
  */
-export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
+export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = false }) => {
+  const xmas = useChristmasTheme();
+  const isDarkTheme = isDarkProp && !xmas;
+  const P = getGuidePalette(xmas);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
@@ -380,27 +513,30 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
         fullWidth
         PaperProps={{
           sx: {
-            background: isDarkTheme ? '#181824' : '#fffafb',
-            color: isDarkTheme ? '#ffffff' : '#172033',
+            background: isDarkTheme ? '#181824' : P.paper,
+            ...(xmas ? { isolation: 'isolate' } : {}),
+
+            color: isDarkTheme ? '#ffffff' : P.text,
             borderRadius: isMobile ? 0 : '24px',
             maxHeight: isMobile ? '100dvh' : '92vh',
             height: isMobile ? '100dvh' : 'auto',
             display: 'flex',
             flexDirection: 'column',
-            boxShadow: isMobile ? 'none' : (isDarkTheme ? '0 24px 64px rgba(0,0,0,0.45)' : '0 24px 64px rgba(30,41,59,0.12)'),
-            border: isMobile ? 'none' : (isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1e5eb'),
+            boxShadow: isMobile ? 'none' : (isDarkTheme ? '0 24px 64px rgba(0,0,0,0.45)' : `0 24px 64px rgba(${P.shRgb},0.12)`),
+            border: isMobile ? 'none' : (isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`),
             overflow: 'hidden'
           }
         }}
       >
+        {xmas && <XmasSnowLayer />}
         {/* Header */}
         <Box
           sx={{
             pt: isMobile ? 'calc(env(safe-area-inset-top) + 12px)' : '18px',
             pb: isMobile ? '12px' : '16px',
             px: isMobile ? 2 : 2.5,
-            bgcolor: isDarkTheme ? '#1e1e2d' : '#ffffff',
-            borderBottom: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1e5eb',
+            bgcolor: isDarkTheme ? '#1e1e2d' : P.surface,
+            borderBottom: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -413,7 +549,7 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
                 variant={isMobile ? 'subtitle1' : 'h6'}
                 fontWeight={800}
                 sx={{
-                  color: isDarkTheme ? '#ffffff' : '#172033',
+                  color: isDarkTheme ? '#ffffff' : P.text,
                   lineHeight: 1.2,
                   letterSpacing: '-0.3px',
                   display: 'flex',
@@ -421,12 +557,12 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
                   gap: 0.5
                 }}
               >
-                Juicy <Box component="span" sx={{ color: '#e52e71' }}>Guide</Box>
+                Juicy <Box component="span" sx={{ color: P.acc }}>Guide</Box>
               </Typography>
               <Typography
                 variant="caption"
                 sx={{
-                  color: isDarkTheme ? 'rgba(255,255,255,0.6)' : '#718096',
+                  color: isDarkTheme ? 'rgba(255,255,255,0.6)' : P.muted,
                   display: 'block',
                   fontSize: isMobile ? '0.7rem' : '0.75rem',
                   lineHeight: 1.2
@@ -441,15 +577,15 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
             onClick={handleFinish}
             size="small"
             sx={{
-              color: isDarkTheme ? 'rgba(255,255,255,0.7)' : '#718096',
-              bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : '#fff0f5',
+              color: isDarkTheme ? 'rgba(255,255,255,0.7)' : P.muted,
+              bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : P.tint,
               borderRadius: '50%',
               p: 0.8,
-              border: isDarkTheme ? 'none' : '1px solid #f1e5eb',
+              border: isDarkTheme ? 'none' : `1px solid ${P.border}`,
               transition: 'all 0.2s',
               '&:hover': {
-                bgcolor: 'rgba(229,46,113,0.12)',
-                color: '#e52e71',
+                bgcolor: `rgba(${P.accRgb},0.12)`,
+                color: P.acc,
                 transform: 'scale(1.05)'
               }
             }}
@@ -465,7 +601,7 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
             flex: '1 1 auto',
             overflowY: 'auto',
             WebkitOverflowScrolling: 'touch',
-            bgcolor: isDarkTheme ? '#181824' : '#fffafb'
+            bgcolor: isDarkTheme ? '#181824' : P.content
           }}
         >
           {/* Hero Welcome Section */}
@@ -474,8 +610,8 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
               p: isMobile ? '14px 14px' : '18px 20px',
               mb: isMobile ? 1.5 : 2,
               borderRadius: isMobile ? '20px' : '22px',
-              bgcolor: isDarkTheme ? 'rgba(229,46,113,0.08)' : '#fff0f5',
-              border: isDarkTheme ? '1px solid rgba(229,46,113,0.2)' : '1px solid #f1e5eb',
+              bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.08)` : P.tint,
+              border: isDarkTheme ? `1px solid rgba(${P.accRgb},0.2)` : `1px solid ${P.border}`,
               position: 'relative',
               overflow: 'hidden',
               display: 'flex',
@@ -488,14 +624,14 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
                 width: isMobile ? 48 : 54,
                 height: isMobile ? 48 : 54,
                 borderRadius: '16px',
-                bgcolor: isDarkTheme ? 'rgba(229,46,113,0.25)' : '#ffffff',
+                bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.25)` : P.surface,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontSize: isMobile ? '1.8rem' : '2rem',
                 flexShrink: 0,
-                boxShadow: '0 4px 12px rgba(229,46,113,0.12)',
-                border: '1px solid rgba(229,46,113,0.15)'
+                boxShadow: `0 4px 12px rgba(${P.accRgb},0.12)`,
+                border: `1px solid rgba(${P.accRgb},0.15)`
               }}
             >
               ✨
@@ -506,7 +642,7 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
                   variant={isMobile ? 'subtitle1' : 'h6'}
                   fontWeight={800}
                   sx={{
-                    color: isDarkTheme ? '#ffffff' : '#172033',
+                    color: isDarkTheme ? '#ffffff' : P.text,
                     lineHeight: 1.2,
                     letterSpacing: '-0.2px'
                   }}
@@ -518,7 +654,7 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
               <Typography
                 variant="body2"
                 sx={{
-                  color: isDarkTheme ? 'rgba(255,255,255,0.7)' : '#718096',
+                  color: isDarkTheme ? 'rgba(255,255,255,0.7)' : P.muted,
                   fontSize: isMobile ? '0.74rem' : '0.82rem',
                   lineHeight: 1.35
                 }}
@@ -541,9 +677,9 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
                 onClick={() => handleCardClick(item.stepIndex)}
                 sx={{
                   borderRadius: '18px',
-                  bgcolor: isDarkTheme ? '#1e1e2d' : '#ffffff',
-                  border: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(229,46,113,0.10)',
-                  boxShadow: isDarkTheme ? '0 4px 18px rgba(0,0,0,0.25)' : '0 4px 18px rgba(30,41,59,0.06)',
+                  bgcolor: isDarkTheme ? '#1e1e2d' : P.surface,
+                  border: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid rgba(${P.accRgb},0.10)`,
+                  boxShadow: isDarkTheme ? '0 4px 18px rgba(0,0,0,0.25)' : `0 4px 18px rgba(${P.shRgb},0.06)`,
                   p: isMobile ? '11px 14px' : '14px 16px',
                   cursor: 'pointer',
                   position: 'relative',
@@ -554,8 +690,8 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
                   transition: 'transform 0.18s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.18s ease, border-color 0.18s ease',
                   '&:hover': {
                     transform: 'translateY(-1px)',
-                    boxShadow: isDarkTheme ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 22px rgba(30,41,59,0.1)',
-                    borderColor: isDarkTheme ? 'rgba(229,46,113,0.3)' : 'rgba(229,46,113,0.22)'
+                    boxShadow: isDarkTheme ? '0 8px 24px rgba(0,0,0,0.35)' : `0 8px 22px rgba(${P.shRgb},0.1)`,
+                    borderColor: isDarkTheme ? `rgba(${P.accRgb},0.3)` : `rgba(${P.accRgb},0.22)`
                   },
                   '&:active': { transform: 'scale(0.99)' }
                 }}
@@ -566,14 +702,14 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
                     width: isMobile ? 42 : 46,
                     height: isMobile ? 42 : 46,
                     borderRadius: '14px',
-                    bgcolor: isDarkTheme ? 'rgba(229,46,113,0.15)' : '#fff0f5',
-                    color: '#e52e71',
+                    bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.15)` : P.tint,
+                    color: P.acc,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontSize: isMobile ? '1.4rem' : '1.55rem',
                     flexShrink: 0,
-                    border: isDarkTheme ? '1px solid rgba(229,46,113,0.25)' : '1px solid rgba(229,46,113,0.12)'
+                    border: isDarkTheme ? `1px solid rgba(${P.accRgb},0.25)` : `1px solid rgba(${P.accRgb},0.12)`
                   }}
                 >
                   {item.emoji}
@@ -584,7 +720,7 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
                   <Typography
                     fontWeight={700}
                     sx={{
-                      color: isDarkTheme ? '#ffffff' : '#172033',
+                      color: isDarkTheme ? '#ffffff' : P.text,
                       fontSize: isMobile ? '0.9rem' : '0.96rem',
                       lineHeight: 1.25,
                       mb: 0.25
@@ -594,7 +730,7 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
                   </Typography>
                   <Typography
                     sx={{
-                      color: isDarkTheme ? 'rgba(255,255,255,0.6)' : '#718096',
+                      color: isDarkTheme ? 'rgba(255,255,255,0.6)' : P.muted,
                       fontSize: isMobile ? '0.74rem' : '0.78rem',
                       lineHeight: 1.35
                     }}
@@ -609,17 +745,17 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
                     width: isMobile ? 28 : 32,
                     height: isMobile ? 28 : 32,
                     borderRadius: '50%',
-                    bgcolor: isDarkTheme ? 'rgba(229,46,113,0.15)' : '#fff0f5',
+                    bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.15)` : P.tint,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     flexShrink: 0,
-                    border: isDarkTheme ? 'none' : '1px solid rgba(229,46,113,0.15)',
+                    border: isDarkTheme ? 'none' : `1px solid rgba(${P.accRgb},0.15)`,
                     transition: 'transform 0.18s ease',
                     '&:hover': { transform: 'translateX(2px)' }
                   }}
                 >
-                  <ArrowForwardIosIcon sx={{ color: '#e52e71', fontSize: isMobile ? '0.72rem' : '0.8rem', ml: '2px' }} />
+                  <ArrowForwardIosIcon sx={{ color: P.acc, fontSize: isMobile ? '0.72rem' : '0.8rem', ml: '2px' }} />
                 </Box>
               </Box>
             ))}
@@ -632,15 +768,15 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
             px: isMobile ? 2 : 2.5,
             py: isMobile ? 1.2 : 1.4,
             pb: isMobile ? 'calc(env(safe-area-inset-bottom) + 10px)' : undefined,
-            bgcolor: isDarkTheme ? '#1e1e2d' : '#ffffff',
-            borderTop: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1e5eb',
+            bgcolor: isDarkTheme ? '#1e1e2d' : P.surface,
+            borderTop: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`,
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
             flexShrink: 0
           }}
         >
-          <Typography variant="caption" sx={{ color: isDarkTheme ? 'rgba(255,255,255,0.5)' : '#718096', fontSize: isMobile ? '0.72rem' : '0.78rem', fontWeight: 600 }}>
+          <Typography variant="caption" sx={{ color: isDarkTheme ? 'rgba(255,255,255,0.5)' : P.muted, fontSize: isMobile ? '0.72rem' : '0.78rem', fontWeight: 600 }}>
             {CATALOG_ITEMS.length} features available
           </Typography>
           <Button
@@ -649,7 +785,7 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
             startIcon={<CheckCircleIcon fontSize="small" />}
             onClick={handleFinish}
             sx={{
-              bgcolor: '#e52e71',
+              bgcolor: P.acc,
               color: '#ffffff',
               fontWeight: 700,
               borderRadius: '14px',
@@ -657,10 +793,10 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
               px: isMobile ? 2 : 2.5,
               py: 0.7,
               fontSize: isMobile ? '0.78rem' : '0.84rem',
-              boxShadow: '0 4px 14px rgba(229,46,113,0.25)',
+              boxShadow: `0 4px 14px rgba(${P.accRgb},0.25)`,
               '&:hover': {
-                bgcolor: '#d02061',
-                boxShadow: '0 6px 18px rgba(229,46,113,0.35)'
+                bgcolor: P.accDark,
+                boxShadow: `0 6px 18px rgba(${P.accRgb},0.35)`
               }
             }}
           >
@@ -679,27 +815,30 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
           fullWidth
           PaperProps={{
             sx: {
-              background: isDarkTheme ? '#181824' : '#fffafb',
-              color: isDarkTheme ? '#ffffff' : '#172033',
+              background: isDarkTheme ? '#181824' : P.paper,
+              ...(xmas ? { isolation: 'isolate' } : {}),
+
+              color: isDarkTheme ? '#ffffff' : P.text,
               borderRadius: isMobile ? 0 : '24px',
               maxHeight: isMobile ? '100dvh' : '94vh',
               height: isMobile ? '100dvh' : 'auto',
               display: 'flex',
               flexDirection: 'column',
-              boxShadow: isMobile ? 'none' : (isDarkTheme ? '0 24px 64px rgba(0,0,0,0.45)' : '0 20px 60px rgba(30,41,59,0.12)'),
-              border: isMobile ? 'none' : (isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1e5eb'),
+              boxShadow: isMobile ? 'none' : (isDarkTheme ? '0 24px 64px rgba(0,0,0,0.45)' : `0 20px 60px rgba(${P.shRgb},0.12)`),
+              border: isMobile ? 'none' : (isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`),
               overflow: 'hidden'
             }
           }}
         >
+          {xmas && <XmasSnowLayer />}
           {/* Detail Header */}
           <Box
             sx={{
               pt: isMobile ? 'calc(env(safe-area-inset-top) + 10px)' : '16px',
               pb: isMobile ? '10px' : '14px',
               px: isMobile ? 1.5 : 2.5,
-              bgcolor: isDarkTheme ? '#1e1e2d' : '#ffffff',
-              borderBottom: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1e5eb',
+              bgcolor: isDarkTheme ? '#1e1e2d' : P.surface,
+              borderBottom: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -711,14 +850,14 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
               onClick={handleDetailClose}
               size="small"
               sx={{
-                color: isDarkTheme ? 'rgba(255,255,255,0.7)' : '#718096',
-                bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : '#fff0f5',
+                color: isDarkTheme ? 'rgba(255,255,255,0.7)' : P.muted,
+                bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : P.tint,
                 borderRadius: '50%',
                 p: 0.8,
-                border: isDarkTheme ? 'none' : '1px solid #f1e5eb',
+                border: isDarkTheme ? 'none' : `1px solid ${P.border}`,
                 '&:hover': {
-                  bgcolor: 'rgba(229,46,113,0.12)',
-                  color: '#e52e71'
+                  bgcolor: `rgba(${P.accRgb},0.12)`,
+                  color: P.acc
                 }
               }}
             >
@@ -731,14 +870,14 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
                   width: isMobile ? 34 : 38,
                   height: isMobile ? 34 : 38,
                   borderRadius: '12px',
-                  bgcolor: isDarkTheme ? 'rgba(229,46,113,0.18)' : '#fff0f5',
-                  color: '#e52e71',
+                  bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.18)` : P.tint,
+                  color: P.acc,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   fontSize: isMobile ? '1.15rem' : '1.3rem',
                   flexShrink: 0,
-                  border: isDarkTheme ? 'none' : '1px solid rgba(229,46,113,0.15)'
+                  border: isDarkTheme ? 'none' : `1px solid rgba(${P.accRgb},0.15)`
                 }}
               >
                 {CATALOG_ITEMS[activeIndex].emoji}
@@ -748,7 +887,7 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
                   fontWeight={750}
                   sx={{
                     fontSize: isMobile ? '0.92rem' : '1.05rem',
-                    color: isDarkTheme ? '#ffffff' : '#172033',
+                    color: isDarkTheme ? '#ffffff' : P.text,
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -760,7 +899,7 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
                 <Typography
                   variant="caption"
                   sx={{
-                    color: isDarkTheme ? 'rgba(255,255,255,0.55)' : '#718096',
+                    color: isDarkTheme ? 'rgba(255,255,255,0.55)' : P.muted,
                     fontSize: isMobile ? '0.68rem' : '0.74rem',
                     display: 'block'
                   }}
@@ -774,11 +913,11 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
               label={`${activeIndex + 1}/${CATALOG_ITEMS.length}`}
               size="small"
               sx={{
-                bgcolor: isDarkTheme ? 'rgba(229,46,113,0.2)' : '#fff0f5',
-                color: '#e52e71',
+                bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.2)` : P.tint,
+                color: P.acc,
                 fontWeight: 800,
                 fontSize: '0.72rem',
-                border: isDarkTheme ? 'none' : '1px solid rgba(229,46,113,0.2)',
+                border: isDarkTheme ? 'none' : `1px solid rgba(${P.accRgb},0.2)`,
                 mr: 0.5
               }}
             />
@@ -786,14 +925,14 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
               onClick={handleDetailClose}
               size="small"
               sx={{
-                color: isDarkTheme ? 'rgba(255,255,255,0.7)' : '#718096',
-                bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : '#fff0f5',
+                color: isDarkTheme ? 'rgba(255,255,255,0.7)' : P.muted,
+                bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : P.tint,
                 borderRadius: '50%',
                 p: 0.8,
-                border: isDarkTheme ? 'none' : '1px solid #f1e5eb',
+                border: isDarkTheme ? 'none' : `1px solid ${P.border}`,
                 '&:hover': {
-                  bgcolor: 'rgba(229,46,113,0.12)',
-                  color: '#e52e71'
+                  bgcolor: `rgba(${P.accRgb},0.12)`,
+                  color: P.acc
                 }
               }}
             >
@@ -802,19 +941,19 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
           </Box>
 
           {/* Progress bar */}
-          <Box sx={{ width: '100%', bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : '#f1e5eb', flexShrink: 0, height: 3.5 }}>
+          <Box sx={{ width: '100%', bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : P.border, flexShrink: 0, height: 3.5 }}>
             <Box
               sx={{
                 height: '100%',
                 width: `${((activeIndex + 1) / CATALOG_ITEMS.length) * 100}%`,
-                bgcolor: '#e52e71',
+                bgcolor: P.acc,
                 transition: 'width 0.35s ease'
               }}
             />
           </Box>
 
           {/* Inline step content */}
-          <Box sx={{ flex: '1 1 auto', overflowY: 'auto', WebkitOverflowScrolling: 'touch', p: isMobile ? 1.4 : 2, bgcolor: isDarkTheme ? '#181824' : '#fffafb' }}>
+          <Box sx={{ flex: '1 1 auto', overflowY: 'auto', WebkitOverflowScrolling: 'touch', p: isMobile ? 1.4 : 2, bgcolor: isDarkTheme ? '#181824' : P.content }}>
             <CatalogStepContent stepIndex={activeIndex} isMobile={isMobile} isDarkTheme={isDarkTheme} />
           </Box>
 
@@ -824,8 +963,8 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
               px: isMobile ? 1.5 : 2.5,
               py: isMobile ? 1.2 : 1.4,
               pb: isMobile ? 'calc(env(safe-area-inset-bottom) + 8px)' : undefined,
-              bgcolor: isDarkTheme ? '#1e1e2d' : '#ffffff',
-              borderTop: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1e5eb',
+              bgcolor: isDarkTheme ? '#1e1e2d' : P.surface,
+              borderTop: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -841,15 +980,15 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
                 borderRadius: '14px',
                 fontWeight: 700,
                 textTransform: 'none',
-                border: '1px solid rgba(229,46,113,0.3)',
-                color: '#e52e71',
-                bgcolor: isDarkTheme ? 'rgba(255,255,255,0.05)' : '#ffffff',
+                border: `1px solid rgba(${P.accRgb},0.3)`,
+                color: P.acc,
+                bgcolor: isDarkTheme ? 'rgba(255,255,255,0.05)' : P.surface,
                 fontSize: isMobile ? '0.78rem' : '0.84rem',
                 px: isMobile ? 1.6 : 2,
                 py: 0.7,
                 '&:hover': {
-                  bgcolor: '#fff0f5',
-                  borderColor: '#e52e71'
+                  bgcolor: P.tint,
+                  borderColor: P.acc
                 }
               }}
             >
@@ -857,16 +996,16 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
             </Button>
 
             {/* Dot indicators */}
-            <Box sx={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+            <Box sx={{ display: 'flex', gap: isMobile ? '3px' : '4px', alignItems: 'center' }}>
               {CATALOG_ITEMS.map((_, i) => (
                 <Box
                   key={i}
                   onClick={() => setActiveIndex(i)}
                   sx={{
-                    width: activeIndex === i ? 16 : 6,
-                    height: 6,
+                    width: activeIndex === i ? (isMobile ? 12 : 16) : (isMobile ? 4 : 6),
+                    height: isMobile ? 4 : 6,
                     borderRadius: 3,
-                    bgcolor: activeIndex === i ? '#e52e71' : (isDarkTheme ? 'rgba(255,255,255,0.2)' : '#f1e5eb'),
+                    bgcolor: activeIndex === i ? P.acc : (isDarkTheme ? 'rgba(255,255,255,0.2)' : P.border),
                     transition: 'all 0.25s ease',
                     cursor: 'pointer'
                   }}
@@ -885,15 +1024,15 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
                   borderRadius: '14px',
                   fontWeight: 700,
                   textTransform: 'none',
-                  bgcolor: '#e52e71',
+                  bgcolor: P.acc,
                   color: '#ffffff',
                   fontSize: isMobile ? '0.78rem' : '0.84rem',
                   px: isMobile ? 1.8 : 2.2,
                   py: 0.7,
-                  boxShadow: '0 4px 14px rgba(229,46,113,0.25)',
+                  boxShadow: `0 4px 14px rgba(${P.accRgb},0.25)`,
                   '&:hover': {
-                    bgcolor: '#d02061',
-                    boxShadow: '0 6px 18px rgba(229,46,113,0.35)'
+                    bgcolor: P.accDark,
+                    boxShadow: `0 6px 18px rgba(${P.accRgb},0.35)`
                   }
                 }}
               >
@@ -909,15 +1048,15 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme = false }) => {
                   borderRadius: '14px',
                   fontWeight: 700,
                   textTransform: 'none',
-                  bgcolor: '#e52e71',
+                  bgcolor: P.acc,
                   color: '#ffffff',
                   fontSize: isMobile ? '0.78rem' : '0.84rem',
                   px: isMobile ? 1.8 : 2.2,
                   py: 0.7,
-                  boxShadow: '0 4px 14px rgba(229,46,113,0.25)',
+                  boxShadow: `0 4px 14px rgba(${P.accRgb},0.25)`,
                   '&:hover': {
-                    bgcolor: '#d02061',
-                    boxShadow: '0 6px 18px rgba(229,46,113,0.35)'
+                    bgcolor: P.accDark,
+                    boxShadow: `0 6px 18px rgba(${P.accRgb},0.35)`
                   }
                 }}
               >
@@ -939,10 +1078,13 @@ export const UserGuideModal = ({
   open,
   onClose,
   initialStep = 0,
-  isDarkTheme = false,
+  isDarkTheme: isDarkProp = false,
   hideSkipButton = false,
   includeDeleteAndBlock = false
 }) => {
+  const xmas = useChristmasTheme();
+  const isDarkTheme = isDarkProp && !xmas;
+  const P = getGuidePalette(xmas);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
@@ -991,7 +1133,7 @@ export const UserGuideModal = ({
       image: image1,
       instructions: [
         { num: '1', badgeBg: '#9c27b0', text: 'Tap "Your note" (+): Located at the top of your chat list, tap your profile avatar note to post an update.' },
-        { num: '2', badgeBg: '#e52e71', text: 'Add Music & Emojis: Write your thoughts and search for your favorite song preview 🎵 (15s audio clip).' },
+        { num: '2', badgeBg: P.acc, text: 'Add Music & Emojis: Write your thoughts and search for your favorite song preview 🎵 (15s audio clip).' },
         { num: '3', badgeBg: '#0284c7', text: 'React to Friends: Tap any friend\'s status bubble to listen to their music clip and send instant reactions!' }
       ]
     },
@@ -1003,7 +1145,7 @@ export const UserGuideModal = ({
       image: image2,
       instructions: [
         { num: '1', badgeBg: '#ff8a00', text: 'Open Sticker Bar: Tap the 😀 emoji icon in the chat input bar to open the sticker drawer.' },
-        { num: '2', badgeBg: '#e52e71', text: 'Select Packs: Browse through animated sticker categories, meme packs, and emojis.' },
+        { num: '2', badgeBg: P.acc, text: 'Select Packs: Browse through animated sticker categories, meme packs, and emojis.' },
         { num: '3', badgeBg: '#16a34a', text: 'Instant Send: Tap any sticker to send it instantly in full animated detail to your chat partner!' }
       ]
     },
@@ -1011,10 +1153,10 @@ export const UserGuideModal = ({
       title: "3. How to Draw & Doodle Canvas 🎨",
       subtitle: "Sketch handwritten notes, doodles & artwork directly in chat!",
       icon: <BrushIcon sx={{ color: '#fff', fontSize: isMobile ? 22 : 26 }} />,
-      color: '#e52e71',
+      color: P.acc,
       image: image3,
       instructions: [
-        { num: '1', badgeBg: '#e52e71', text: 'Open Canvas: Click the 🎨 paintbrush icon in the chat input controls.' },
+        { num: '1', badgeBg: P.acc, text: 'Open Canvas: Click the 🎨 paintbrush icon in the chat input controls.' },
         { num: '2', badgeBg: '#9c27b0', text: 'Customize Colors & Brushes: Choose brush sizes and choose colors.' },
         { num: '3', badgeBg: '#16a34a', text: 'Send Sketch: Click Send to share your custom drawing directly inside the conversation.' }
       ]
@@ -1037,7 +1179,7 @@ export const UserGuideModal = ({
         { num: '1', badgeBg: '#38a169', text: 'Long Press Message: Tap and hold any message bubble on mobile or click options on desktop.' },
         { num: '2', badgeBg: '#0284c7', text: 'Emoji Reactions: Tap ❤️, 👍, 😂, 😮, or 🔥 to attach instant reactions to messages.' },
         { num: '3', badgeBg: '#9c27b0', text: 'Reply & Copy: Use quick action buttons to reply directly to messages or copy text.' },
-        { num: '4', badgeBg: '#e52e71', text: 'Delete Chat / User: Long press on a specific user in your chat list to delete or remove that chat conversation.' }
+        { num: '4', badgeBg: P.acc, text: 'Delete Chat / User: Long press on a specific user in your chat list to delete or remove that chat conversation.' }
       ]
     },
     {
@@ -1048,7 +1190,7 @@ export const UserGuideModal = ({
       image: image6,
       instructions: [
         { num: '1', badgeBg: '#6366f1', text: 'Open AI ChatBot: Tap Jerry Bot 🤖 at the top of your chat list to start an instant AI conversation.' },
-        { num: '2', badgeBg: '#e52e71', text: 'Ask Anything: Type any question, ask for recipes, coding help, advice, jokes, or writing assistance.' },
+        { num: '2', badgeBg: P.acc, text: 'Ask Anything: Type any question, ask for recipes, coding help, advice, jokes, or writing assistance.' },
         { num: '3', badgeBg: '#16a34a', text: 'Instant 24/7 Smart Answers: Get instant, intelligent AI answers anytime, day or night!' }
       ]
     },
@@ -1060,7 +1202,7 @@ export const UserGuideModal = ({
       image: image7,
       instructions: [
         { num: '1', badgeBg: '#8b5cf6', text: 'Go to Settings → Appearance in the app menu.' },
-        { num: '2', badgeBg: '#e52e71', text: 'Select ☀️ Light Mode or 🌙 Dark Mode toggle.' },
+        { num: '2', badgeBg: P.acc, text: 'Select ☀️ Light Mode or 🌙 Dark Mode toggle.' },
         { num: '3', badgeBg: '#0284c7', text: 'Choose vibrant accent colors (Juicy Pink, Ocean Blue, Emerald Green, Royal Purple).' }
       ]
     },
@@ -1085,7 +1227,7 @@ export const UserGuideModal = ({
       image: image10,
       instructions: [
         { num: '1', badgeBg: '#d97706', text: 'Go to Settings → Edit Profile.' },
-        { num: '2', badgeBg: '#e52e71', text: 'Upload a new profile picture and crop to perfection.' },
+        { num: '2', badgeBg: P.acc, text: 'Upload a new profile picture and crop to perfection.' },
         { num: '3', badgeBg: '#0284c7', text: 'Update display name, personal bio status, and privacy settings.' }
       ]
     },
@@ -1098,7 +1240,7 @@ export const UserGuideModal = ({
       instructions: [
         { num: '1', badgeBg: '#10b981', text: '📱 Linked Devices: Tap menu → Linked Devices to scan the QR code on web/desktop and link your account seamlessly.' },
         { num: '2', badgeBg: '#0284c7', text: '🔲 My QR Code: Share your personal QR code from the "My QR" tab with friends or strangers.' },
-        { num: '3', badgeBg: '#e52e71', text: '🤝 Stranger QR Chat: Anyone can scan your QR code to initiate a direct chat instantly — zero mobile number required!' }
+        { num: '3', badgeBg: P.acc, text: '🤝 Stranger QR Chat: Anyone can scan your QR code to initiate a direct chat instantly — zero mobile number required!' }
       ]
     },
     {
@@ -1167,15 +1309,27 @@ export const UserGuideModal = ({
       title: includeDeleteAndBlock ? "16. How to Connect with New People 🤝" : "14. How to Connect with New People 🤝",
       subtitle: "Search suggestions, send requests & approve incoming requests in Profile!",
       icon: <PersonAddIcon sx={{ color: '#fff', fontSize: isMobile ? 22 : 26 }} />,
-      color: '#e52e71',
+      color: P.acc,
       image: image17,
       instructions: [
-        { num: '1', badgeBg: '#e52e71', text: 'Search & Suggestions: Tap the "Search" tab at the top. Scroll down to the "Suggested Users" section to discover recommended people, or search directly by name or @username.' },
+        { num: '1', badgeBg: P.acc, text: 'Search & Suggestions: Tap the "Search" tab at the top. Scroll down to the "Suggested Users" section to discover recommended people, or search directly by name or @username.' },
         { num: '2', badgeBg: '#ff8a00', text: 'Send Friend Request: In the Suggested Users list, tap the "+ Add" button next to any person. The request is sent instantly and status changes to "Requested".' },
         { num: '3', badgeBg: '#0284c7', text: 'Go to Profile → Friend Requests: Open your Profile and tap the "Friend Requests" tab (or check "Incoming Friend Requests" at the top of the Search page).' },
         { num: '4', badgeBg: '#10b981', text: 'Approve to Become Friends: Tap "Accept" / "Approve" on any incoming friend request. Once approved, you become friends and can start chatting and calling right away! 🎉' }
       ]
-    }
+    },
+    ...EXTRA_TUTORIAL_STEPS.map((item, idx) => {
+      const StepIcon = item.IconComponent;
+      const stepNum = (includeDeleteAndBlock ? 17 : 15) + idx;
+      return {
+        title: `${stepNum}. ${item.stepTitle}`,
+        subtitle: item.stepSubtitle,
+        icon: <StepIcon sx={{ color: '#fff', fontSize: isMobile ? 22 : 26 }} />,
+        color: item.color,
+        image: item.image,
+        instructions: item.getInstructions(P.acc)
+      };
+    })
   ];
 
   const activeStepObj = STEPS_DATA[currentStep] || STEPS_DATA[0];
@@ -1189,19 +1343,22 @@ export const UserGuideModal = ({
       fullWidth
       PaperProps={{
         sx: {
-          background: isDarkTheme ? '#181824' : '#fffafb',
-          color: isDarkTheme ? '#ffffff' : '#172033',
+          background: isDarkTheme ? '#181824' : P.paper,
+          ...(xmas ? { isolation: 'isolate' } : {}),
+
+          color: isDarkTheme ? '#ffffff' : P.text,
           borderRadius: isMobile ? 0 : '24px',
           maxHeight: isMobile ? '100dvh' : '94vh',
           height: isMobile ? '100dvh' : 'auto',
           display: 'flex',
           flexDirection: 'column',
-          boxShadow: isMobile ? 'none' : (isDarkTheme ? '0 24px 64px rgba(0,0,0,0.45)' : '0 20px 60px rgba(30,41,59,0.12)'),
-          border: isMobile ? 'none' : (isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1e5eb'),
+          boxShadow: isMobile ? 'none' : (isDarkTheme ? '0 24px 64px rgba(0,0,0,0.45)' : `0 20px 60px rgba(${P.shRgb},0.12)`),
+          border: isMobile ? 'none' : (isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`),
           overflow: 'hidden'
         }
       }}
     >
+      {xmas && <XmasSnowLayer />}
       {/* Header */}
       <DialogTitle
         component="div"
@@ -1213,8 +1370,8 @@ export const UserGuideModal = ({
           pt: isMobile ? 'calc(env(safe-area-inset-top) + 10px)' : 2,
           px: isMobile ? 2 : 2.5,
           flexShrink: 0,
-          bgcolor: isDarkTheme ? '#1e1e2d' : '#ffffff',
-          borderBottom: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1e5eb'
+          bgcolor: isDarkTheme ? '#1e1e2d' : P.surface,
+          borderBottom: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: isMobile ? 1.2 : 1.5, minWidth: 0, flex: 1 }}>
@@ -1224,13 +1381,13 @@ export const UserGuideModal = ({
               height: isMobile ? 36 : 42,
               minWidth: isMobile ? 36 : 42,
               borderRadius: isMobile ? '12px' : '14px',
-              bgcolor: isDarkTheme ? 'rgba(229,46,113,0.18)' : '#fff0f5',
+              bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.18)` : P.tint,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              border: isDarkTheme ? 'none' : '1px solid rgba(229,46,113,0.15)',
+              border: isDarkTheme ? 'none' : `1px solid rgba(${P.accRgb},0.15)`,
               '& .MuiSvgIcon-root': {
-                color: '#e52e71 !important',
+                color: `${P.acc} !important`,
                 fontSize: isMobile ? 20 : 24
               }
             }}
@@ -1243,7 +1400,7 @@ export const UserGuideModal = ({
               fontWeight={750}
               sx={{
                 lineHeight: 1.2,
-                color: isDarkTheme ? '#ffffff' : '#172033',
+                color: isDarkTheme ? '#ffffff' : P.text,
                 fontSize: isMobile ? '0.94rem' : '1.15rem',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
@@ -1255,7 +1412,7 @@ export const UserGuideModal = ({
             <Typography
               variant="caption"
               sx={{
-                color: isDarkTheme ? 'rgba(255,255,255,0.6)' : '#718096',
+                color: isDarkTheme ? 'rgba(255,255,255,0.6)' : P.muted,
                 display: 'block',
                 fontSize: isMobile ? '0.7rem' : '0.78rem',
                 whiteSpace: 'nowrap',
@@ -1272,15 +1429,15 @@ export const UserGuideModal = ({
           onClick={handleClose}
           size="small"
           sx={{
-            color: isDarkTheme ? 'rgba(255,255,255,0.7)' : '#718096',
-            bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : '#fff0f5',
+            color: isDarkTheme ? 'rgba(255,255,255,0.7)' : P.muted,
+            bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : P.tint,
             borderRadius: '50%',
             p: 0.8,
             ml: 1,
-            border: isDarkTheme ? 'none' : '1px solid #f1e5eb',
+            border: isDarkTheme ? 'none' : `1px solid ${P.border}`,
             '&:hover': {
-              bgcolor: 'rgba(229,46,113,0.12)',
-              color: '#e52e71'
+              bgcolor: `rgba(${P.accRgb},0.12)`,
+              color: P.acc
             }
           }}
         >
@@ -1289,7 +1446,7 @@ export const UserGuideModal = ({
       </DialogTitle>
 
       {/* Progress Bar & Dots Indicator */}
-      <Box sx={{ width: '100%', bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : '#f1e5eb', flexShrink: 0 }}>
+      <Box sx={{ width: '100%', bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : P.border, flexShrink: 0 }}>
         <LinearProgress
           variant="determinate"
           value={((currentStep + 1) / STEPS_DATA.length) * 100}
@@ -1297,7 +1454,7 @@ export const UserGuideModal = ({
             height: 3.5,
             bgcolor: 'transparent',
             '& .MuiLinearProgress-bar': {
-              bgcolor: '#e52e71'
+              bgcolor: P.bar
             }
           }}
         />
@@ -1308,8 +1465,8 @@ export const UserGuideModal = ({
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            bgcolor: isDarkTheme ? '#1e1e2d' : '#ffffff',
-            borderBottom: isDarkTheme ? '1px solid rgba(255,255,255,0.06)' : '1px solid #f1e5eb'
+            bgcolor: isDarkTheme ? '#1e1e2d' : P.surface,
+            borderBottom: isDarkTheme ? '1px solid rgba(255,255,255,0.06)' : `1px solid ${P.border}`
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -1318,24 +1475,24 @@ export const UserGuideModal = ({
               size="small"
               sx={{
                 height: 22,
-                bgcolor: isDarkTheme ? 'rgba(229,46,113,0.2)' : '#fff0f5',
-                color: '#e52e71',
+                bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.2)` : P.tint,
+                color: P.acc,
                 fontWeight: 750,
                 fontSize: isMobile ? '0.68rem' : '0.74rem',
-                border: isDarkTheme ? 'none' : '1px solid rgba(229,46,113,0.2)'
+                border: isDarkTheme ? 'none' : `1px solid rgba(${P.accRgb},0.2)`
               }}
             />
             {/* Dots Indicator */}
-            <Box sx={{ display: 'flex', gap: '3px' }}>
+            <Box sx={{ display: 'flex', gap: '3px', alignItems: 'center' }}>
               {STEPS_DATA.map((_, index) => (
                 <Box
                   key={index}
                   onClick={() => setCurrentStep(index)}
                   sx={{
-                    width: currentStep === index ? 14 : 5,
-                    height: 5,
+                    width: currentStep === index ? (isMobile ? 10 : 14) : (isMobile ? 4 : 5),
+                    height: isMobile ? 4 : 5,
                     borderRadius: 3,
-                    bgcolor: currentStep === index ? '#e52e71' : (isDarkTheme ? 'rgba(255,255,255,0.2)' : '#f1e5eb'),
+                    bgcolor: currentStep === index ? P.acc : (isDarkTheme ? 'rgba(255,255,255,0.2)' : P.border),
                     transition: 'all 0.25s ease',
                     cursor: 'pointer'
                   }}
@@ -1343,7 +1500,7 @@ export const UserGuideModal = ({
               ))}
             </Box>
           </Box>
-          <Typography variant="caption" fontWeight={600} sx={{ color: isDarkTheme ? 'rgba(255,255,255,0.6)' : '#718096', fontSize: isMobile ? '0.7rem' : '0.75rem' }}>
+          <Typography variant="caption" fontWeight={600} sx={{ color: isDarkTheme ? 'rgba(255,255,255,0.6)' : P.muted, fontSize: isMobile ? '0.7rem' : '0.75rem' }}>
             {Math.round(((currentStep + 1) / STEPS_DATA.length) * 100)}% Completed
           </Typography>
         </Box>
@@ -1356,16 +1513,16 @@ export const UserGuideModal = ({
           flex: '1 1 auto',
           overflowY: 'auto',
           WebkitOverflowScrolling: 'touch',
-          bgcolor: isDarkTheme ? '#181824' : '#fffafb'
+          bgcolor: isDarkTheme ? '#181824' : P.content
         }}
       >
         <Card
           sx={{
-            bgcolor: isDarkTheme ? '#1e1e2d' : '#ffffff',
-            border: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1e5eb',
+            bgcolor: isDarkTheme ? '#1e1e2d' : P.surface,
+            border: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`,
             borderRadius: isMobile ? '20px' : '22px',
             p: isMobile ? 1.4 : 2,
-            boxShadow: isDarkTheme ? '0 4px 20px rgba(0,0,0,0.3)' : '0 4px 20px rgba(30,41,59,0.05)',
+            boxShadow: isDarkTheme ? '0 4px 20px rgba(0,0,0,0.3)' : `0 4px 20px rgba(${P.shRgb},0.05)`,
             overflow: 'hidden'
           }}
         >
@@ -1380,8 +1537,8 @@ export const UserGuideModal = ({
               px: 1,
               mb: isMobile ? 1.5 : 2,
               borderRadius: isMobile ? '16px' : '18px',
-              bgcolor: isDarkTheme ? 'rgba(229,46,113,0.06)' : '#fffafb',
-              border: isDarkTheme ? '1px solid rgba(229,46,113,0.15)' : '1px solid #f1e5eb'
+              bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.06)` : P.bg,
+              border: isDarkTheme ? `1px solid rgba(${P.accRgb},0.15)` : `1px solid ${P.border}`
             }}
           >
             {/* Phone Bezel Frame */}
@@ -1391,7 +1548,7 @@ export const UserGuideModal = ({
                 height: { xs: 320, sm: 360, md: 390 },
                 borderRadius: '24px',
                 border: '3px solid #1e293b',
-                boxShadow: '0 12px 30px rgba(30,41,59,0.14)',
+                boxShadow: `0 12px 30px rgba(${P.shRgb},0.14)`,
                 bgcolor: '#000000',
                 position: 'relative',
                 overflow: 'hidden',
@@ -1454,16 +1611,16 @@ export const UserGuideModal = ({
                     textTransform: 'none',
                     whiteSpace: 'nowrap',
                     flexShrink: 0,
-                    bgcolor: selectedGameTab === 'tictactoe' ? '#e52e71' : (isDarkTheme ? 'rgba(255,255,255,0.05)' : '#ffffff'),
-                    color: selectedGameTab === 'tictactoe' ? '#ffffff' : (isDarkTheme ? 'rgba(255,255,255,0.8)' : '#718096'),
-                    border: selectedGameTab === 'tictactoe' ? '1px solid #e52e71' : (isDarkTheme ? '1px solid rgba(255,255,255,0.1)' : '1px solid #f1e5eb'),
-                    boxShadow: selectedGameTab === 'tictactoe' ? '0 4px 12px rgba(229,46,113,0.25)' : 'none',
+                    bgcolor: selectedGameTab === 'tictactoe' ? P.acc : (isDarkTheme ? 'rgba(255,255,255,0.05)' : P.surface),
+                    color: selectedGameTab === 'tictactoe' ? '#ffffff' : (isDarkTheme ? 'rgba(255,255,255,0.8)' : P.muted),
+                    border: selectedGameTab === 'tictactoe' ? `1px solid ${P.acc}` : (isDarkTheme ? '1px solid rgba(255,255,255,0.1)' : `1px solid ${P.border}`),
+                    boxShadow: selectedGameTab === 'tictactoe' ? `0 4px 12px rgba(${P.accRgb},0.25)` : 'none',
                     fontSize: isMobile ? '0.75rem' : '0.8125rem',
                     px: 1.8,
                     py: 0.6,
                     '&:hover': {
-                      bgcolor: selectedGameTab === 'tictactoe' ? '#d02061' : '#fff0f5',
-                      color: selectedGameTab === 'tictactoe' ? '#ffffff' : '#e52e71'
+                      bgcolor: selectedGameTab === 'tictactoe' ? P.accDark : P.tint,
+                      color: selectedGameTab === 'tictactoe' ? '#ffffff' : P.acc
                     }
                   }}
                 >
@@ -1478,16 +1635,16 @@ export const UserGuideModal = ({
                     textTransform: 'none',
                     whiteSpace: 'nowrap',
                     flexShrink: 0,
-                    bgcolor: selectedGameTab === 'truthordare' ? '#e52e71' : (isDarkTheme ? 'rgba(255,255,255,0.05)' : '#ffffff'),
-                    color: selectedGameTab === 'truthordare' ? '#ffffff' : (isDarkTheme ? 'rgba(255,255,255,0.8)' : '#718096'),
-                    border: selectedGameTab === 'truthordare' ? '1px solid #e52e71' : (isDarkTheme ? '1px solid rgba(255,255,255,0.1)' : '1px solid #f1e5eb'),
-                    boxShadow: selectedGameTab === 'truthordare' ? '0 4px 12px rgba(229,46,113,0.25)' : 'none',
+                    bgcolor: selectedGameTab === 'truthordare' ? P.acc : (isDarkTheme ? 'rgba(255,255,255,0.05)' : P.surface),
+                    color: selectedGameTab === 'truthordare' ? '#ffffff' : (isDarkTheme ? 'rgba(255,255,255,0.8)' : P.muted),
+                    border: selectedGameTab === 'truthordare' ? `1px solid ${P.acc}` : (isDarkTheme ? '1px solid rgba(255,255,255,0.1)' : `1px solid ${P.border}`),
+                    boxShadow: selectedGameTab === 'truthordare' ? `0 4px 12px rgba(${P.accRgb},0.25)` : 'none',
                     fontSize: isMobile ? '0.75rem' : '0.8125rem',
                     px: 1.8,
                     py: 0.6,
                     '&:hover': {
-                      bgcolor: selectedGameTab === 'truthordare' ? '#d02061' : '#fff0f5',
-                      color: selectedGameTab === 'truthordare' ? '#ffffff' : '#e52e71'
+                      bgcolor: selectedGameTab === 'truthordare' ? P.accDark : P.tint,
+                      color: selectedGameTab === 'truthordare' ? '#ffffff' : P.acc
                     }
                   }}
                 >
@@ -1502,16 +1659,16 @@ export const UserGuideModal = ({
                     textTransform: 'none',
                     whiteSpace: 'nowrap',
                     flexShrink: 0,
-                    bgcolor: selectedGameTab === 'rps' ? '#e52e71' : (isDarkTheme ? 'rgba(255,255,255,0.05)' : '#ffffff'),
-                    color: selectedGameTab === 'rps' ? '#ffffff' : (isDarkTheme ? 'rgba(255,255,255,0.8)' : '#718096'),
-                    border: selectedGameTab === 'rps' ? '1px solid #e52e71' : (isDarkTheme ? '1px solid rgba(255,255,255,0.1)' : '1px solid #f1e5eb'),
-                    boxShadow: selectedGameTab === 'rps' ? '0 4px 12px rgba(229,46,113,0.25)' : 'none',
+                    bgcolor: selectedGameTab === 'rps' ? P.acc : (isDarkTheme ? 'rgba(255,255,255,0.05)' : P.surface),
+                    color: selectedGameTab === 'rps' ? '#ffffff' : (isDarkTheme ? 'rgba(255,255,255,0.8)' : P.muted),
+                    border: selectedGameTab === 'rps' ? `1px solid ${P.acc}` : (isDarkTheme ? '1px solid rgba(255,255,255,0.1)' : `1px solid ${P.border}`),
+                    boxShadow: selectedGameTab === 'rps' ? `0 4px 12px rgba(${P.accRgb},0.25)` : 'none',
                     fontSize: isMobile ? '0.75rem' : '0.8125rem',
                     px: 1.8,
                     py: 0.6,
                     '&:hover': {
-                      bgcolor: selectedGameTab === 'rps' ? '#d02061' : '#fff0f5',
-                      color: selectedGameTab === 'rps' ? '#ffffff' : '#e52e71'
+                      bgcolor: selectedGameTab === 'rps' ? P.accDark : P.tint,
+                      color: selectedGameTab === 'rps' ? '#ffffff' : P.acc
                     }
                   }}
                 >
@@ -1522,11 +1679,11 @@ export const UserGuideModal = ({
                 <Typography
                   variant="body2"
                   sx={{
-                    color: isDarkTheme ? '#f8fafc' : '#172033',
+                    color: isDarkTheme ? '#f8fafc' : P.text,
                     p: 1.4,
-                    bgcolor: isDarkTheme ? 'rgba(255,255,255,0.04)' : '#fffafc',
+                    bgcolor: isDarkTheme ? 'rgba(255,255,255,0.04)' : P.bg2,
                     borderRadius: '16px',
-                    border: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1e5eb',
+                    border: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`,
                     fontSize: isMobile ? '0.78rem' : '0.875rem',
                     lineHeight: 1.45
                   }}
@@ -1538,11 +1695,11 @@ export const UserGuideModal = ({
                 <Typography
                   variant="body2"
                   sx={{
-                    color: isDarkTheme ? '#f8fafc' : '#172033',
+                    color: isDarkTheme ? '#f8fafc' : P.text,
                     p: 1.4,
-                    bgcolor: isDarkTheme ? 'rgba(255,255,255,0.04)' : '#fffafc',
+                    bgcolor: isDarkTheme ? 'rgba(255,255,255,0.04)' : P.bg2,
                     borderRadius: '16px',
-                    border: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1e5eb',
+                    border: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`,
                     fontSize: isMobile ? '0.78rem' : '0.875rem',
                     lineHeight: 1.45
                   }}
@@ -1554,11 +1711,11 @@ export const UserGuideModal = ({
                 <Typography
                   variant="body2"
                   sx={{
-                    color: isDarkTheme ? '#f8fafc' : '#172033',
+                    color: isDarkTheme ? '#f8fafc' : P.text,
                     p: 1.4,
-                    bgcolor: isDarkTheme ? 'rgba(255,255,255,0.04)' : '#fffafc',
+                    bgcolor: isDarkTheme ? 'rgba(255,255,255,0.04)' : P.bg2,
                     borderRadius: '16px',
-                    border: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1e5eb',
+                    border: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`,
                     fontSize: isMobile ? '0.78rem' : '0.875rem',
                     lineHeight: 1.45
                   }}
@@ -1579,17 +1736,17 @@ export const UserGuideModal = ({
                     display: 'flex',
                     alignItems: 'flex-start',
                     gap: isMobile ? 1.2 : 1.5,
-                    bgcolor: isDarkTheme ? 'rgba(255,255,255,0.04)' : '#ffffff',
+                    bgcolor: isDarkTheme ? 'rgba(255,255,255,0.04)' : P.surface,
                     p: isMobile ? '10px 12px' : '12px 14px',
                     borderRadius: '16px',
-                    border: isDarkTheme ? '1px solid rgba(255,255,255,0.07)' : '1px solid #f1e5eb',
-                    boxShadow: isDarkTheme ? 'none' : '0 2px 8px rgba(30,41,59,0.03)'
+                    border: isDarkTheme ? '1px solid rgba(255,255,255,0.07)' : `1px solid ${P.border}`,
+                    boxShadow: isDarkTheme ? 'none' : `0 2px 8px rgba(${P.shRgb},0.03)`
                   }}
                 >
                   <Box
                     sx={{
-                      bgcolor: isDarkTheme ? 'rgba(229,46,113,0.18)' : '#fff0f5',
-                      color: '#e52e71',
+                      bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.18)` : P.tint,
+                      color: P.acc,
                       fontWeight: 800,
                       mt: 0.2,
                       minWidth: isMobile ? 22 : 24,
@@ -1600,7 +1757,7 @@ export const UserGuideModal = ({
                       alignItems: 'center',
                       justifyContent: 'center',
                       fontSize: isMobile ? '0.72rem' : '0.78rem',
-                      border: isDarkTheme ? 'none' : '1px solid rgba(229,46,113,0.15)',
+                      border: isDarkTheme ? 'none' : `1px solid rgba(${P.accRgb},0.15)`,
                       flexShrink: 0
                     }}
                   >
@@ -1609,7 +1766,7 @@ export const UserGuideModal = ({
                   <Typography
                     variant="body2"
                     sx={{
-                      color: isDarkTheme ? '#f8fafc' : '#172033',
+                      color: isDarkTheme ? '#f8fafc' : P.text,
                       fontSize: isMobile ? '0.8rem' : '0.88rem',
                       lineHeight: 1.45,
                       fontWeight: 500
@@ -1634,8 +1791,8 @@ export const UserGuideModal = ({
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: 1,
-          bgcolor: isDarkTheme ? '#1e1e2d' : '#ffffff',
-          borderTop: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1e5eb'
+          bgcolor: isDarkTheme ? '#1e1e2d' : P.surface,
+          borderTop: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`
         }}
       >
         {/* Skip Button */}
@@ -1644,12 +1801,12 @@ export const UserGuideModal = ({
             size="small"
             onClick={handleSkip}
             sx={{
-              color: isDarkTheme ? 'rgba(255,255,255,0.5)' : '#718096',
+              color: isDarkTheme ? 'rgba(255,255,255,0.5)' : P.muted,
               fontWeight: 600,
               fontSize: isMobile ? '0.75rem' : '0.85rem',
               textTransform: 'none',
               px: isMobile ? 1 : 1.5,
-              '&:hover': { color: '#e52e71', bgcolor: 'transparent' }
+              '&:hover': { color: P.acc, bgcolor: 'transparent' }
             }}
           >
             Skip
@@ -1666,15 +1823,15 @@ export const UserGuideModal = ({
                 borderRadius: '14px',
                 fontWeight: 700,
                 textTransform: 'none',
-                border: '1px solid rgba(229,46,113,0.3)',
-                color: '#e52e71',
-                bgcolor: isDarkTheme ? 'rgba(255,255,255,0.05)' : '#ffffff',
+                border: `1px solid rgba(${P.accRgb},0.3)`,
+                color: P.acc,
+                bgcolor: isDarkTheme ? 'rgba(255,255,255,0.05)' : P.surface,
                 fontSize: isMobile ? '0.78rem' : '0.85rem',
                 px: isMobile ? 1.5 : 2,
                 py: 0.7,
                 '&:hover': {
-                  bgcolor: '#fff0f5',
-                  borderColor: '#e52e71'
+                  bgcolor: P.tint,
+                  borderColor: P.acc
                 }
               }}
             >
@@ -1689,7 +1846,8 @@ export const UserGuideModal = ({
               endIcon={<NavigateNextIcon fontSize={isMobile ? "small" : "medium"} />}
               onClick={handleNext}
               sx={{
-                bgcolor: '#e52e71',
+                bgcolor: P.acc,
+                ...(xmas ? { border: '1px solid #D4AF37' } : {}),
                 color: '#ffffff',
                 fontWeight: 700,
                 borderRadius: '14px',
@@ -1697,10 +1855,10 @@ export const UserGuideModal = ({
                 py: 0.7,
                 fontSize: isMobile ? '0.8rem' : '0.875rem',
                 textTransform: 'none',
-                boxShadow: '0 4px 14px rgba(229, 46, 113, 0.25)',
+                boxShadow: `0 4px 14px rgba(${P.accRgb},0.25)`,
                 '&:hover': {
-                  bgcolor: '#d02061',
-                  boxShadow: '0 6px 18px rgba(229, 46, 113, 0.35)'
+                  bgcolor: P.accDark,
+                  boxShadow: `0 6px 18px rgba(${P.accRgb},0.35)`
                 }
               }}
             >
@@ -1713,7 +1871,8 @@ export const UserGuideModal = ({
               startIcon={<CheckCircleIcon fontSize="small" />}
               onClick={handleClose}
               sx={{
-                bgcolor: '#e52e71',
+                bgcolor: P.acc,
+                ...(xmas ? { border: '1px solid #D4AF37' } : {}),
                 color: '#ffffff',
                 fontWeight: 700,
                 borderRadius: '14px',
@@ -1721,10 +1880,10 @@ export const UserGuideModal = ({
                 py: 0.7,
                 fontSize: isMobile ? '0.8rem' : '0.875rem',
                 textTransform: 'none',
-                boxShadow: '0 4px 14px rgba(229, 46, 113, 0.25)',
+                boxShadow: `0 4px 14px rgba(${P.accRgb},0.25)`,
                 '&:hover': {
-                  bgcolor: '#d02061',
-                  boxShadow: '0 6px 18px rgba(229, 46, 113, 0.35)'
+                  bgcolor: P.accDark,
+                  boxShadow: `0 6px 18px rgba(${P.accRgb},0.35)`
                 }
               }}
             >

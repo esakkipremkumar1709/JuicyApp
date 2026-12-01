@@ -48,6 +48,147 @@ const WHATSAPP_DARK_GREEN = '#128C7E';
 const MISSED_RED = '#ef4444';
 const GRAY_TEXT = '#64748b';
 
+// 🎅 Santa hat overlay for profile avatars (pure visual, pointer-events disabled)
+const SantaHat = ({ size = 26 }) => (
+    <Box
+        component="span"
+        aria-hidden="true"
+        sx={{
+            position: 'absolute',
+            top: -(size * 0.38),
+            left: '50%',
+            width: size,
+            height: size * 0.88,
+            transform: 'translateX(-38%) rotate(14deg)',
+            transformOrigin: 'bottom center',
+            pointerEvents: 'none',
+            zIndex: 4,
+            filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.3))',
+            display: 'block',
+            willChange: 'transform',
+            animation: 'santaHatSway 2.8s ease-in-out infinite',
+            '@keyframes santaHatSway': {
+                '0%, 100%': { transform: 'translateX(-38%) rotate(14deg)' },
+                '25%': { transform: 'translateX(-38%) rotate(8deg) translateY(-1px)' },
+                '50%': { transform: 'translateX(-38%) rotate(17deg)' },
+                '75%': { transform: 'translateX(-38%) rotate(11deg) translateY(-1px)' }
+            },
+            '& .santa-pom': {
+                transformBox: 'fill-box',
+                transformOrigin: 'center',
+                animation: 'santaPomBounce 1.4s ease-in-out infinite'
+            },
+            '@keyframes santaPomBounce': {
+                '0%, 100%': { transform: 'translateY(0) scale(1)' },
+                '50%': { transform: 'translateY(2.5px) scale(1.12)' }
+            },
+            '@media (prefers-reduced-motion: reduce)': {
+                animation: 'none',
+                '& .santa-pom': { animation: 'none' }
+            }
+        }}
+    >
+        <svg viewBox="0 0 64 56" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+            <path d="M10 46 C12 22 28 8 50 10 C46 18 48 30 54 46 Z" fill="#e53935" />
+            <path d="M10 46 C11 34 16 24 24 17 C22 27 22 38 26 46 Z" fill="#c62828" opacity="0.55" />
+            <rect x="4" y="41" width="56" height="13" rx="6.5" fill="#ffffff" />
+            <circle className="santa-pom" cx="52" cy="10" r="7" fill="#ffffff" />
+        </svg>
+    </Box>
+);
+
+const HollySprig = ({ size = 22, style = {} }) => (
+    <Box
+        component="span"
+        aria-hidden="true"
+        sx={{
+            display: 'inline-block',
+            width: size,
+            height: size,
+            pointerEvents: 'none',
+            userSelect: 'none',
+            filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.3))',
+            zIndex: 6,
+            ...style
+        }}
+    >
+        <svg viewBox="0 0 36 36" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M18 18 C12 14 8 10 5 14 C7 17 5 21 9 22 C7 25 10 29 14 27 C15 30 19 28 18 18 Z" fill="#1b5e20" />
+            <path d="M18 18 C22 12 26 8 30 12 C29 16 33 20 29 22 C31 25 28 29 24 27 C22 30 17 28 18 18 Z" fill="#2e7d32" />
+            <circle cx="15" cy="16" r="3.8" fill="#c62828" />
+            <circle cx="14" cy="15" r="1.1" fill="#ffffff" opacity="0.8" />
+            <circle cx="21" cy="16" r="3.8" fill="#d32f2f" />
+            <circle cx="20" cy="15" r="1.1" fill="#ffffff" opacity="0.8" />
+            <circle cx="18" cy="21" r="3.8" fill="#b71c1c" />
+            <circle cx="17" cy="20" r="1.1" fill="#ffffff" opacity="0.8" />
+        </svg>
+    </Box>
+);
+
+const PineBranch = ({ width = 50, height = 30, style = {} }) => (
+    <Box
+        component="span"
+        aria-hidden="true"
+        sx={{
+            position: 'absolute',
+            display: 'inline-block',
+            width,
+            height,
+            pointerEvents: 'none',
+            userSelect: 'none',
+            filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.25))',
+            zIndex: 4,
+            ...style
+        }}
+    >
+        <svg viewBox="0 0 60 35" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M5 30 Q25 20 55 5" stroke="#4a2e18" strokeWidth="2" strokeLinecap="round" />
+            <g stroke="#1b5e20" strokeWidth="1.5" strokeLinecap="round">
+                <line x1="12" y1="26" x2="6" y2="18" />
+                <line x1="15" y1="24" x2="11" y2="14" />
+                <line x1="18" y1="23" x2="20" y2="12" stroke="#2e7d32" />
+                <line x1="22" y1="21" x2="16" y2="10" />
+                <line x1="25" y1="19" x2="23" y2="8" stroke="#388e3c" />
+                <line x1="28" y1="18" x2="33" y2="9" />
+                <line x1="32" y1="16" x2="27" y2="6" />
+                <line x1="36" y1="14" x2="35" y2="4" stroke="#2e7d32" />
+                <line x1="40" y1="12" x2="46" y2="5" stroke="#388e3c" />
+                <line x1="45" y1="10" x2="42" y2="2" />
+                <line x1="50" y1="7" x2="55" y2="1" />
+                <line x1="15" y1="26" x2="18" y2="33" stroke="#144d18" />
+                <line x1="22" y1="22" x2="28" y2="30" stroke="#1b5e20" />
+                <line x1="28" y1="19" x2="36" y2="27" stroke="#2e7d32" />
+                <line x1="35" y1="16" x2="44" y2="24" stroke="#1b5e20" />
+                <line x1="42" y1="13" x2="52" y2="20" stroke="#2e7d32" />
+            </g>
+        </svg>
+    </Box>
+);
+
+const HangingBauble = ({ color = '#d4af37', style = {} }) => (
+    <Box
+        component="span"
+        aria-hidden="true"
+        sx={{
+            position: 'absolute',
+            display: 'inline-block',
+            width: 18,
+            height: 28,
+            pointerEvents: 'none',
+            userSelect: 'none',
+            zIndex: 4,
+            ...style
+        }}
+    >
+        <svg viewBox="0 0 20 32" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="10" y1="0" x2="10" y2="12" stroke="#d4af37" strokeWidth="1.2" />
+            <rect x="7" y="10" width="6" height="3" rx="1" fill="#d4af37" />
+            <circle cx="10" cy="20" r="8" fill={color} />
+            <circle cx="7.5" cy="17.5" r="2.2" fill="#ffffff" opacity="0.6" />
+        </svg>
+    </Box>
+);
+
 // ⚡ Global module-level in-memory cache for 0ms instant loading
 let inMemoryCallLogs = null;
 let inMemoryUserId = null;
@@ -282,6 +423,18 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
     });
     const isDark = currentIsDark;
 
+    // 🎄 Christmas theme detection
+    const [isChristmasTheme, setIsChristmasTheme] = useState(() => {
+        try {
+            const saved = localStorage.getItem('appTheme');
+            if (saved) {
+                const id = (JSON.parse(saved).id || '').toLowerCase();
+                return id.includes('christmas') || id.includes('xmas');
+            }
+        } catch (e) { }
+        return false;
+    });
+
     useEffect(() => {
         const handleThemeChange = () => {
             try {
@@ -295,11 +448,14 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                         const g = parseInt(hex.substring(2, 4), 16);
                         const b = parseInt(hex.substring(4, 6), 16);
                         setCurrentIsDark((r * 299 + g * 587 + b * 114) / 1000 < 128);
-                        return;
                     }
+                    const xid = (parsed.id || '').toLowerCase();
+                    setIsChristmasTheme(xid.includes('christmas') || xid.includes('xmas'));
+                    return;
                 }
             } catch (e) { }
             setCurrentIsDark(theme.palette.mode === 'dark');
+            setIsChristmasTheme(false);
         };
         window.addEventListener('themeChanged', handleThemeChange);
         return () => window.removeEventListener('themeChanged', handleThemeChange);
@@ -643,16 +799,33 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                 minHeight: 0,
                 display: 'flex',
                 flexDirection: 'column',
-                bgcolor: 'var(--background-color, #fff7f9)',
-                backgroundImage: isDark
-                    ? 'radial-gradient(circle at 85% 10%, rgba(255, 255, 255, 0.05) 0%, transparent 40%), radial-gradient(circle at 15% 70%, rgba(255, 255, 255, 0.03) 0%, transparent 45%)'
-                    : 'radial-gradient(circle at 90% 8%, rgba(0, 0, 0, 0.03) 0%, transparent 40%), radial-gradient(circle at 10% 65%, rgba(0, 0, 0, 0.02) 0%, transparent 45%)',
+                bgcolor: isChristmasTheme ? '#A81818' : 'var(--background-color, #fff7f9)',
+                backgroundImage: isChristmasTheme
+                    ? 'radial-gradient(circle at 20% 20%, #C41E1E 0%, #8C1010 60%, #6B0D0D 100%)'
+                    : isDark
+                        ? 'radial-gradient(circle at 85% 10%, rgba(255, 255, 255, 0.05) 0%, transparent 40%), radial-gradient(circle at 15% 70%, rgba(255, 255, 255, 0.03) 0%, transparent 45%)'
+                        : 'radial-gradient(circle at 90% 8%, rgba(0, 0, 0, 0.03) 0%, transparent 40%), radial-gradient(circle at 10% 65%, rgba(0, 0, 0, 0.02) 0%, transparent 45%)',
                 fontFamily: 'Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
                 overflow: 'hidden',
                 boxSizing: 'border-box',
                 position: 'relative'
             }}
         >
+            {/* 🎄 Christmas Sparkles */}
+            {isChristmasTheme && (
+                <Box sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 0 }}>
+                    {['❄','✦','❅','✧','❆','✦','❄','✧'].map((s, i) => (
+                        <Box key={i} component="span" sx={{
+                            position: 'absolute',
+                            left: `${10 + i * 12}%`,
+                            top: `${5 + (i % 3) * 28}%`,
+                            fontSize: `${10 + (i % 3) * 4}px`,
+                            color: 'rgba(255,255,255,0.18)',
+                            userSelect: 'none'
+                        }}>{s}</Box>
+                    ))}
+                </Box>
+            )}
             {/* Top Bar Header Area */}
             <Box
                 sx={{
@@ -660,10 +833,10 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                     pt: isMobile ? 2 : 2.5,
                     pb: 1.8,
                     flexShrink: 0,
-                    bgcolor: isDark ? 'rgba(18, 15, 23, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
+                    bgcolor: isChristmasTheme ? '#FAF3E6' : isDark ? 'rgba(18, 15, 23, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
                     backdropFilter: 'blur(20px)',
                     WebkitBackdropFilter: 'blur(20px)',
-                    borderBottom: isDark ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid rgba(180, 180, 180, 0.2)',
+                    borderBottom: isChristmasTheme ? '1px solid rgba(168,24,24,0.15)' : isDark ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid rgba(180, 180, 180, 0.2)',
                     position: 'relative',
                     zIndex: 2
                 }}
@@ -675,9 +848,11 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                             variant="h5"
                             sx={{
                                 fontWeight: 800,
-                                background: isDark
-                                    ? 'linear-gradient(135deg, #ffffff 0%, var(--primary-color, #fda4af) 100%)'
-                                    : 'linear-gradient(135deg, var(--text-color, #1e1b2e) 0%, var(--primary-color, #ff2d6c) 100%)',
+                                background: isChristmasTheme
+                                    ? 'linear-gradient(135deg, #8B1E1E 0%, #C41E1E 100%)'
+                                    : isDark
+                                        ? 'linear-gradient(135deg, #ffffff 0%, var(--primary-color, #fda4af) 100%)'
+                                        : 'linear-gradient(135deg, var(--text-color, #1e1b2e) 0%, var(--primary-color, #ff2d6c) 100%)',
                                 WebkitBackgroundClip: 'text',
                                 WebkitTextFillColor: 'transparent',
                                 letterSpacing: '-0.5px',
@@ -749,22 +924,28 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                             px: 1,
                             transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                             background: activeFilter === 'all'
-                                ? 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))'
-                                : isDark ? 'rgba(255, 255, 255, 0.06)' : 'var(--surface-color, rgba(255, 255, 255, 0.85))',
+                                ? isChristmasTheme
+                                    ? 'linear-gradient(135deg, #D4AF37 0%, #B8960C 100%)'
+                                    : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))'
+                                : isChristmasTheme
+                                    ? 'rgba(255,255,255,0.9)'
+                                    : isDark ? 'rgba(255, 255, 255, 0.06)' : 'var(--surface-color, rgba(255, 255, 255, 0.85))',
                             color: activeFilter === 'all'
                                 ? '#ffffff'
-                                : isDark ? '#94a3b8' : '#64748b',
+                                : isChristmasTheme ? '#8B1E1E' : isDark ? '#94a3b8' : '#64748b',
                             border: activeFilter === 'all'
-                                ? '1px solid rgba(255, 255, 255, 0.3)'
-                                : isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
+                                ? isChristmasTheme ? '1px solid rgba(212,175,55,0.5)' : '1px solid rgba(255, 255, 255, 0.3)'
+                                : isChristmasTheme ? '1.5px solid rgba(139,30,30,0.3)' : isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
                             boxShadow: activeFilter === 'all'
-                                ? '0 6px 16px rgba(0, 0, 0, 0.18)'
+                                ? isChristmasTheme ? '0 6px 16px rgba(212,175,55,0.3)' : '0 6px 16px rgba(0, 0, 0, 0.18)'
                                 : isDark ? '0 2px 6px rgba(0,0,0,0.2)' : '0 2px 8px rgba(0, 0, 0, 0.04)',
                             '&:hover': {
                                 transform: 'translateY(-1px)',
                                 background: activeFilter === 'all'
-                                    ? 'var(--primary-gradient, linear-gradient(135deg, #f72363 0%, #ff4d84 100%))'
-                                    : isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 1)'
+                                    ? isChristmasTheme
+                                        ? 'linear-gradient(135deg, #C9A227 0%, #A6840A 100%)'
+                                        : 'var(--primary-gradient, linear-gradient(135deg, #f72363 0%, #ff4d84 100%))'
+                                    : isChristmasTheme ? 'rgba(255,255,255,1)' : isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 1)'
                             }
                         }}
                     />
@@ -780,13 +961,15 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                             transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                             background: activeFilter === 'missed'
                                 ? 'linear-gradient(135deg, #ef4444 0%, #f87171 100%)'
-                                : isDark ? 'rgba(255, 255, 255, 0.06)' : 'var(--surface-color, rgba(255, 255, 255, 0.85))',
+                                : isChristmasTheme
+                                    ? 'rgba(255,255,255,0.9)'
+                                    : isDark ? 'rgba(255, 255, 255, 0.06)' : 'var(--surface-color, rgba(255, 255, 255, 0.85))',
                             color: activeFilter === 'missed'
                                 ? '#ffffff'
-                                : missedCount > 0 ? '#ef4444' : isDark ? '#94a3b8' : '#64748b',
+                                : isChristmasTheme ? '#8B1E1E' : missedCount > 0 ? '#ef4444' : isDark ? '#94a3b8' : '#64748b',
                             border: activeFilter === 'missed'
                                 ? '1px solid rgba(255, 255, 255, 0.3)'
-                                : isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
+                                : isChristmasTheme ? '1.5px solid rgba(139,30,30,0.3)' : isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
                             boxShadow: activeFilter === 'missed'
                                 ? '0 6px 16px rgba(239, 68, 68, 0.35)'
                                 : isDark ? '0 2px 6px rgba(0,0,0,0.2)' : '0 2px 8px rgba(0, 0, 0, 0.04)',
@@ -794,7 +977,7 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                 transform: 'translateY(-1px)',
                                 background: activeFilter === 'missed'
                                     ? 'linear-gradient(135deg, #dc2626 0%, #ef4444 100%)'
-                                    : 'rgba(239, 68, 68, 0.08)'
+                                    : isChristmasTheme ? 'rgba(255,255,255,1)' : 'rgba(239, 68, 68, 0.08)'
                             }
                         }}
                     />
@@ -827,22 +1010,22 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                             ) : null,
                             sx: {
                                 borderRadius: '24px',
-                                bgcolor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'var(--surface-color, rgba(255, 255, 255, 0.9))',
+                                bgcolor: isChristmasTheme ? '#FFF9EE' : isDark ? 'rgba(255, 255, 255, 0.05)' : 'var(--surface-color, rgba(255, 255, 255, 0.9))',
                                 backdropFilter: 'blur(10px)',
                                 fontSize: '0.88rem',
-                                color: 'var(--text-color, #0f172a)',
+                                color: isChristmasTheme ? '#3D1A1A' : 'var(--text-color, #0f172a)',
                                 boxShadow: isDark ? '0 4px 16px rgba(0,0,0,0.25)' : '0 4px 18px rgba(0, 0, 0, 0.05)',
                                 transition: 'all 0.25s ease',
                                 '& .MuiOutlinedInput-notchedOutline': {
-                                    borderColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(180, 180, 180, 0.25)'
+                                    borderColor: isChristmasTheme ? 'rgba(212,175,55,0.4)' : isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(180, 180, 180, 0.25)'
                                 },
                                 '&:hover .MuiOutlinedInput-notchedOutline': {
-                                    borderColor: 'var(--primary-color, #ff2d6c)'
+                                    borderColor: isChristmasTheme ? 'rgba(212,175,55,0.7)' : 'var(--primary-color, #ff2d6c)'
                                 },
                                 '&.Mui-focused': {
                                     boxShadow: '0 6px 22px rgba(0, 0, 0, 0.12)',
                                     '& .MuiOutlinedInput-notchedOutline': {
-                                        borderColor: 'var(--primary-color, #ff2d6c)',
+                                        borderColor: isChristmasTheme ? '#D4AF37' : 'var(--primary-color, #ff2d6c)',
                                         borderWidth: '1.5px'
                                     }
                                 }
@@ -983,35 +1166,53 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                     key={log.id || index}
                                     onClick={() => setSelectedCallUser(log)}
                                     sx={{
-                                        bgcolor: isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
+                                        bgcolor: isChristmasTheme ? '#FFF9EE' : isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
                                         backdropFilter: 'blur(14px)',
                                         WebkitBackdropFilter: 'blur(14px)',
                                         borderRadius: '22px',
                                         px: isMobile ? 1.6 : 2.2,
                                         py: 1.3,
-                                        border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
-                                        boxShadow: isDark
-                                            ? '0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.06)'
-                                            : '0 8px 24px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
+                                        border: isChristmasTheme
+                                            ? '1px solid rgba(168,24,24,0.15)'
+                                            : isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
+                                        boxShadow: isChristmasTheme
+                                            ? '0 6px 18px rgba(139,30,30,0.08), inset 0 1px 0 rgba(255,255,255,0.9)'
+                                            : isDark
+                                                ? '0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.06)'
+                                                : '0 8px 24px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'space-between',
                                         cursor: 'pointer',
+                                        position: 'relative',
                                         transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                                         '&:hover': {
                                             transform: 'translateY(-2px)',
-                                            borderColor: isMissed
-                                                ? 'rgba(239, 68, 68, 0.45)'
-                                                : 'var(--primary-color, rgba(255, 45, 108, 0.45))',
-                                            boxShadow: isDark
-                                                ? '0 12px 30px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255,255,255,0.1)'
-                                                : '0 12px 32px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 1)'
+                                            borderColor: isChristmasTheme
+                                                ? 'rgba(212,175,55,0.5)'
+                                                : isMissed
+                                                    ? 'rgba(239, 68, 68, 0.45)'
+                                                    : 'var(--primary-color, rgba(255, 45, 108, 0.45))',
+                                            boxShadow: isChristmasTheme
+                                                ? '0 12px 28px rgba(139,30,30,0.12), inset 0 1px 0 rgba(255,255,255,1)'
+                                                : isDark
+                                                    ? '0 12px 30px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255,255,255,0.1)'
+                                                    : '0 12px 32px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 1)'
                                         },
                                         '&:active': {
                                             transform: 'scale(0.99)'
                                         }
                                     }}
                                 >
+                                    {/* Festive corner decorations in Christmas theme */}
+                                    {isChristmasTheme && (
+                                        <>
+                                            {index % 3 === 0 && <PineBranch style={{ top: -6, right: -6, transform: 'scaleX(-1)' }} />}
+                                            {index % 3 === 1 && <HangingBauble color="#d4af37" style={{ top: -6, right: 14 }} />}
+                                            {index % 3 === 2 && <PineBranch style={{ top: -6, left: -6 }} />}
+                                        </>
+                                    )}
+
                                     {/* Left: Avatar with Call Type Badge + Name & Info */}
                                     <Box sx={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0 }}>
                                         <ListItemAvatar sx={{ minWidth: 56 }}>
@@ -1020,12 +1221,16 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                                     sx={{
                                                         p: '2.5px',
                                                         borderRadius: '50%',
-                                                        background: isMissed
-                                                            ? 'linear-gradient(135deg, #ef4444 0%, #fda4af 100%)'
-                                                            : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff8da1 100%))',
-                                                        boxShadow: isMissed
-                                                            ? '0 4px 12px rgba(239, 68, 68, 0.3)'
-                                                            : '0 4px 12px rgba(0, 0, 0, 0.12)'
+                                                        background: isChristmasTheme
+                                                            ? 'linear-gradient(135deg, #A81818 0%, #D4201E 100%)'
+                                                            : isMissed
+                                                                ? 'linear-gradient(135deg, #ef4444 0%, #fda4af 100%)'
+                                                                : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff8da1 100%))',
+                                                        boxShadow: isChristmasTheme
+                                                            ? '0 4px 12px rgba(168,24,24,0.4)'
+                                                            : isMissed
+                                                                ? '0 4px 12px rgba(239, 68, 68, 0.3)'
+                                                                : '0 4px 12px rgba(0, 0, 0, 0.12)'
                                                     }}
                                                 >
                                                     <Avatar
@@ -1046,6 +1251,8 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                                         {(!(log.image || getFriendAvatar(log.targetUserId)) && log.name) ? log.name[0].toUpperCase() : '?'}
                                                     </Avatar>
                                                 </Box>
+                                                {/* 🎅 Santa Hat on avatar in Christmas theme */}
+                                                {isChristmasTheme && <SantaHat size={26} />}
                                                 {/* Mini status indicator badge on bottom-right of avatar */}
                                                 {renderCallTypeBadge(log.type)}
                                             </Box>
@@ -1060,9 +1267,11 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                                         sx={{
                                                             fontWeight: 700,
                                                             fontSize: isMobile ? '0.96rem' : '1.04rem',
-                                                            color: isMissed
-                                                                ? '#ef4444'
-                                                                : 'var(--text-color, #0f172a)',
+                                                            color: isChristmasTheme
+                                                                ? isMissed ? '#ef4444' : '#111111'
+                                                                : isMissed
+                                                                    ? '#ef4444'
+                                                                    : 'var(--text-color, #0f172a)',
                                                             letterSpacing: '-0.2px'
                                                         }}
                                                     >

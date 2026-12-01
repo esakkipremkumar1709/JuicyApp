@@ -1,10 +1,9 @@
 const getEffectiveApiKey = () => {
-  return (process.env.REACT_APP_GROQ_API_KEY || '').trim();
+  return (process.env.REACT_APP_GEMINI_API_KEY || '').trim();
 };
 
-const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const PRIMARY_MODEL = 'openai/gpt-oss-120b';
-const FALLBACK_MODEL = 'qwen/qwen3.8-27b';
+const GEMINI_MODEL = 'gemini-3.6-flash';
+const GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 
 /**
  * Cleans and formats AI response strings into clean plain text with proper line breaks,
@@ -54,7 +53,7 @@ const cleanAndFormatAiResponse = (text) => {
 };
 
 /**
- * Calls Groq AI to get a response to user message.
+ * Calls Google Gemini AI to get a response to user message.
  * Supports conversational flow with history context.
  * @param {string} userMessage - The current message from the user.
  * @param {Array} history - The message history in local state.
@@ -69,62 +68,59 @@ export const getLoveBotResponse = async (userMessage, history = []) => {
   const apiKey = getEffectiveApiKey();
 
   if (!apiKey) {
-    console.error('REACT_APP_GROQ_API_KEY is not defined in environment variables.');
-    return "⚠️ Groq API key is not configured. Please ensure REACT_APP_GROQ_API_KEY is set in your .env file.";
+    console.error('REACT_APP_GEMINI_API_KEY is not defined in environment variables.');
+    return "⚠️ Gemini API key is not configured. Please ensure REACT_APP_GEMINI_API_KEY is set in your .env file.";
   }
 
-  const systemPrompt = `You are jerry Bot ✨, an intelligent, versatile, and friendly AI personal assistant (built into the Juicy app). You function like ChatGPT and Meta AI. Provide clear, smart, concise answers to any question. IMPORTANT: Always format output as clean plain text with standard line breaks (\\n) and bullet points. Never use Markdown tables (no '|' pipes) or HTML tags like <br>.`;
+  const systemPrompt = `You are jerry Bot ✨, an intelligent, versatile, and friendly AI personal assistant (built into the Juicy app). You function like ChatGPT and Meta AI. Provide clear, smart, concise answers to any question. IMPORTANT: Always format output as clean plain text with standard line breaks (\n) and bullet points. Never use Markdown tables (no '|' pipes) or HTML tags like <br>.`;
 
-  // Build conversation history in Groq/OpenAI chat format
+  // Build conversation history in Gemini format
   const recentHistory = (history || [])
     .slice(-6)
     .map(msg => ({
-      role: (msg.sender === 'You' || msg.senderId !== 'lovebot') ? 'user' : 'assistant',
-      content: typeof msg.text === 'string' ? msg.text : ''
+      role: (msg.sender === 'You' || msg.senderId !== 'lovebot') ? 'user' : 'model',
+      parts: [{ text: typeof msg.text === 'string' ? msg.text : '' }]
     }))
-    .filter(m => m.content.trim() !== '');
+    .filter(m => m.parts[0].text.trim() !== '');
 
-  // Add system prompt and current user message
-  const messages = [
-    { role: 'system', content: systemPrompt },
+  const contents = [
     ...recentHistory,
-    { role: 'user', content: cleanUserMessage }
+    { role: 'user', parts: [{ text: cleanUserMessage }] }
   ];
 
-  const callGroq = async (modelName) => {
-    const response = await fetch(GROQ_API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`
-      },
-      body: JSON.stringify({
-        model: modelName,
-        messages: messages,
-        temperature: 0.7,
-        max_tokens: 600
-      })
-    });
+  const callGemini = async (modelName) => {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: contents,
+          generationConfig: { temperature: 0.7, maxOutputTokens: 1000 }
+        })
+      }
+    );
 
     if (response.ok) {
       const data = await response.json();
-      const text = data?.choices?.[0]?.message?.content;
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (text) {
         return cleanAndFormatAiResponse(text.trim());
       }
     } else {
       const errData = await response.json().catch(() => ({}));
-      console.warn(`Groq API error (${modelName}):`, errData);
-      throw new Error(`Groq API failed with status ${response.status}`);
+      console.warn(`Gemini API error (${modelName}):`, errData);
+      throw new Error(`Gemini API failed with status ${response.status}`);
     }
   };
 
   try {
-    return await callGroq(PRIMARY_MODEL);
+    return await callGemini(GEMINI_MODEL);
   } catch (primaryError) {
     console.warn('Attempting fallback model due to:', primaryError.message);
     try {
-      return await callGroq(FALLBACK_MODEL);
+      return await callGemini(GEMINI_FALLBACK_MODEL);
     } catch (fallbackError) {
       console.warn('Fallback model also failed:', fallbackError.message);
     }

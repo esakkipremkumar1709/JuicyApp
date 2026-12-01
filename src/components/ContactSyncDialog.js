@@ -26,12 +26,115 @@ import SearchIcon from '@mui/icons-material/Search';
 import { Capacitor } from '@capacitor/core';
 import API_BASE_URL from '../config/apiConfig';
 
+// Animated falling snow for the Christmas theme (visual only, no logic)
+const SNOW_GLYPHS = ['❄', '✦', '❅', '✧', '❆', '✦', '❄', '✧', '❅', '❆', '✦', '❄', '❅', '✧', '❆', '❄', '✦', '❅', '❆', '✧', '❄', '❅', '✦', '❆'];
+const SNOW_FLAKES = SNOW_GLYPHS.map((glyph, i) => ({
+  glyph,
+  left: (i * 37 + 5) % 96,
+  size: 10 + ((i * 7) % 5) * 3,
+  duration: 11 + ((i * 5) % 9),
+  delay: -((i * 13) % 17),
+  sway: 14 + ((i * 11) % 28),
+  opacity: 0.16 + ((i * 3) % 5) * 0.05,
+  spin: i % 2 === 0 ? 360 : -360,
+}));
+
+const ChristmasSnowfall = React.memo(() => (
+  <Box
+    aria-hidden="true"
+    sx={{
+      position: 'absolute',
+      inset: 0,
+      pointerEvents: 'none',
+      overflow: 'hidden',
+      zIndex: -1,
+      '@keyframes xmasSnowFall': {
+        '0%':   { transform: 'translate3d(0, -8vh, 0) rotate(0deg)' },
+        '25%':  { transform: 'translate3d(var(--sway), 28vh, 0) rotate(calc(var(--spin) * 0.25))' },
+        '50%':  { transform: 'translate3d(calc(var(--sway) * -0.6), 58vh, 0) rotate(calc(var(--spin) * 0.5))' },
+        '75%':  { transform: 'translate3d(var(--sway), 88vh, 0) rotate(calc(var(--spin) * 0.75))' },
+        '100%': { transform: 'translate3d(0, 112vh, 0) rotate(var(--spin))' },
+      },
+      '& .xmas-flake': {
+        position: 'absolute',
+        top: 0,
+        color: '#fff',
+        userSelect: 'none',
+        willChange: 'transform',
+        animationName: 'xmasSnowFall',
+        animationTimingFunction: 'linear',
+        animationIterationCount: 'infinite',
+      },
+      '@media (prefers-reduced-motion: reduce)': {
+        '& .xmas-flake': { animation: 'none', transform: 'translateY(30vh)' },
+      },
+    }}
+  >
+    {SNOW_FLAKES.map((f, i) => (
+      <Box
+        key={i}
+        component="span"
+        className="xmas-flake"
+        sx={{
+          left: `${f.left}%`,
+          fontSize: `${f.size}px`,
+          opacity: f.opacity,
+          animationDuration: `${f.duration}s`,
+          animationDelay: `${f.delay}s`,
+          '--sway': `${f.sway}px`,
+          '--spin': `${f.spin}deg`,
+        }}
+      >
+        {f.glyph}
+      </Box>
+    ))}
+  </Box>
+));
+
+// 🏆 Gold gradient button style (Christmas theme only; spread into a button's sx)
+const GOLD_BG = 'linear-gradient(135deg, #FFE98A 0%, #FFD700 45%, #D4AF37 100%)';
+const GOLD_BTN_SX = {
+  background: GOLD_BG,
+  color: '#8B1E1E',
+  border: '1.5px solid rgba(255, 244, 170, 0.9)',
+  boxShadow: '0 3px 10px rgba(0, 0, 0, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.55)',
+  '&:hover': {
+    background: 'linear-gradient(135deg, #FFF0A8 0%, #FFE04D 45%, #E0B93A 100%)',
+    boxShadow: '0 5px 14px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.6)'
+  }
+};
+
 const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) => {
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncedUsers, setSyncedUsers] = useState([]);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // 🎄 Christmas theme detection (same logic as Settings; Christmas is the default theme)
+  const [isChristmasTheme, setIsChristmasTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem('appTheme');
+      if (saved) {
+        const id = (JSON.parse(saved).id || '').toLowerCase();
+        return id.includes('christmas') || id.includes('xmas');
+      }
+    } catch (e) { }
+    return true;
+  });
+  React.useEffect(() => {
+    const onThemeChanged = () => {
+      try {
+        const saved = localStorage.getItem('appTheme');
+        if (saved) {
+          const id = (JSON.parse(saved).id || '').toLowerCase();
+          setIsChristmasTheme(id.includes('christmas') || id.includes('xmas'));
+        }
+      } catch (e) { }
+    };
+    window.addEventListener('themeChanged', onThemeChanged);
+    return () => window.removeEventListener('themeChanged', onThemeChanged);
+  }, []);
 
   const filteredUsers = syncedUsers.filter(user => {
     const q = searchQuery.toLowerCase();
@@ -193,6 +296,12 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
             '0 24px 70px rgba(205, 105, 140, 0.20), 0 8px 24px rgba(120, 70, 90, 0.08)',
           overflow: 'hidden',
           position: 'relative',
+          ...(isChristmasTheme ? {
+            background: 'radial-gradient(circle at 20% 15%, #C41E1E 0%, #8C1010 60%, #6B0D0D 100%)',
+            border: '1.5px solid rgba(212, 175, 55, 0.7)',
+            boxShadow: '0 24px 70px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 215, 0, 0.15)',
+            isolation: 'isolate'
+          } : {})
         }
       }}
       sx={{
@@ -203,6 +312,9 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
         }
       }}
     >
+      {/* Christmas Falling Snow (animated) */}
+      {isChristmasTheme && <ChristmasSnowfall />}
+
       {/* ── Header ── */}
       <DialogTitle
         component="div"
@@ -223,7 +335,11 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
             width: '80%',
             height: '1px',
             background: 'linear-gradient(90deg, transparent, rgba(255, 92, 147, 0.30), transparent)',
-          }
+          },
+          ...(isChristmasTheme ? {
+            background: '#FFF9EE',
+            borderBottom: '1px solid rgba(212, 175, 55, 0.55)'
+          } : {})
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -239,8 +355,9 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
             boxShadow:
               '0 8px 18px rgba(255, 72, 130, 0.25), inset 0 2px 4px rgba(255,255,255,0.45)',
             transform: 'perspective(400px) rotateY(-8deg)',
+            ...(isChristmasTheme ? { background: GOLD_BG, border: '1.5px solid rgba(255, 244, 170, 0.9)' } : {})
           }}>
-            <PersonAddIcon sx={{ color: '#fff', fontSize: 22 }} />
+            <PersonAddIcon sx={{ color: isChristmasTheme ? '#8B1E1E' : '#fff', fontSize: 22 }} />
           </Box>
           <Box>
             <Typography
@@ -248,14 +365,14 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
               variant="h6"
               fontWeight={800}
               sx={{
-                color: '#34344A',
+                color: isChristmasTheme ? '#8B1E1E' : '#34344A',
                 letterSpacing: '0.02em',
                 lineHeight: 1.2,
               }}
             >
               Select Contact
             </Typography>
-            <Typography variant="caption" sx={{ color: '#E95686', fontWeight: 600 }}>
+            <Typography variant="caption" sx={{ color: isChristmasTheme ? '#B8860B' : '#E95686', fontWeight: 600 }}>
               {syncedUsers.length > 0 ? `${syncedUsers.length} found on Juicy` : 'Sync your contacts'}
             </Typography>
           </Box>
@@ -272,7 +389,11 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
               color: '#E93673',
               background: '#FFE6EF',
               transform: 'rotate(90deg) scale(1.05)',
-            }
+            },
+            ...(isChristmasTheme ? {
+              ...GOLD_BTN_SX,
+              '&:hover': { ...GOLD_BTN_SX['&:hover'], transform: 'rotate(90deg) scale(1.05)' }
+            } : {})
           }}
         >
           <CloseIcon fontSize="small" />
@@ -286,7 +407,7 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
           overflowX: 'hidden',
           '&::-webkit-scrollbar': { width: '6px' },
           '&::-webkit-scrollbar-thumb': {
-            background: '#F4A3BD',
+            background: isChristmasTheme ? '#FFD700' : '#F4A3BD',
             borderRadius: '10px',
           },
           '&::-webkit-scrollbar-track': { background: 'transparent' },
@@ -299,7 +420,7 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
             variant="contained"
             startIcon={
               isSyncing
-                ? <CircularProgress size={18} sx={{ color: '#fff' }} />
+                ? <CircularProgress size={18} sx={{ color: isChristmasTheme ? '#8B1E1E' : '#fff' }} />
                 : <RefreshIcon />
             }
             onClick={handleSync}
@@ -332,7 +453,19 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
               '&:disabled': {
                 opacity: 0.75,
                 color: '#fff',
-              }
+              },
+              ...(isChristmasTheme ? {
+                ...GOLD_BTN_SX,
+                '&:hover:not(:disabled)': {
+                  ...GOLD_BTN_SX['&:hover'],
+                  transform: 'translateY(-2px)',
+                },
+                '&:active:not(:disabled)': {
+                  transform: 'translateY(1px)',
+                  boxShadow: '0 3px 8px rgba(0, 0, 0, 0.3)',
+                },
+                '&:disabled': { opacity: 0.7, color: '#8B1E1E' }
+              } : {})
             }}
           >
             {isSyncing ? 'Syncing Contacts…' : '⟳  Sync Contacts from Phone'}
@@ -348,7 +481,7 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
-                  <SearchIcon sx={{ color: '#FF4F87', fontSize: 20 }} />
+                  <SearchIcon sx={{ color: isChristmasTheme ? '#B8860B' : '#FF4F87', fontSize: 20 }} />
                 </InputAdornment>
               ),
               sx: {
@@ -367,6 +500,13 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                   border: '1px solid rgba(255, 79, 135, 0.45)',
                   boxShadow: '0 0 0 4px rgba(255, 79, 135, 0.08)',
                 },
+                ...(isChristmasTheme ? {
+                  background: '#FFF9EE',
+                  border: '1.5px solid rgba(212, 175, 55, 0.6)',
+                  boxShadow: '0 4px 14px rgba(0, 0, 0, 0.22)',
+                  '&:hover': { border: '1.5px solid #D4AF37', boxShadow: '0 4px 16px rgba(0, 0, 0, 0.3)' },
+                  '&.Mui-focused': { border: '1.5px solid #FFD700', boxShadow: '0 0 0 4px rgba(255, 215, 0, 0.25)' }
+                } : {})
               }
             }}
             inputProps={{ style: { color: '#4A4A5A' } }}
@@ -396,7 +536,11 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                   background: '#FFEAF1',
                   boxShadow: '0 4px 16px rgba(255, 79, 135, 0.16)',
                   transform: 'translateY(-1px)',
-                }
+                },
+                ...(isChristmasTheme ? {
+                  ...GOLD_BTN_SX,
+                  '&:hover': { ...GOLD_BTN_SX['&:hover'], transform: 'translateY(-1px)' }
+                } : {})
               }}
             >
               ✓ Select All {filteredUsers.length} Contact{filteredUsers.length !== 1 ? 's' : ''}
@@ -412,7 +556,13 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                 background: '#F3F8FF',
                 border: '1px solid #D8E8F8',
                 color: '#52708E',
-                '& .MuiAlert-icon': { color: '#7AADD4' }
+                '& .MuiAlert-icon': { color: '#7AADD4' },
+                ...(isChristmasTheme ? {
+                  background: '#FFF9EE',
+                  border: '1px solid rgba(212, 175, 55, 0.55)',
+                  color: '#8B1E1E',
+                  '& .MuiAlert-icon': { color: '#B8860B' }
+                } : {})
               }}
             >
               {error}
@@ -428,7 +578,13 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                 background: '#FFF0F6',
                 border: '1px solid #FFD2E1',
                 color: '#D93F70',
-                '& .MuiAlert-icon': { color: '#F05A8A' }
+                '& .MuiAlert-icon': { color: '#F05A8A' },
+                ...(isChristmasTheme ? {
+                  background: '#FFF9EE',
+                  border: '1px solid rgba(212, 175, 55, 0.55)',
+                  color: '#165B33',
+                  '& .MuiAlert-icon': { color: '#165B33' }
+                } : {})
               }}
             >
               {success}
@@ -437,11 +593,11 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
 
           {/* ── Registered Contacts Divider ── */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, my: 0.5 }}>
-            <Box sx={{ flex: 1, height: '1px', background: 'linear-gradient(90deg, transparent, rgba(233,86,134,0.22))' }} />
+            <Box sx={{ flex: 1, height: '1px', background: isChristmasTheme ? 'linear-gradient(90deg, transparent, rgba(255,215,0,0.6))' : 'linear-gradient(90deg, transparent, rgba(233,86,134,0.22))' }} />
             <Typography
               variant="caption"
               sx={{
-                color: '#E95686',
+                color: isChristmasTheme ? '#FFD700' : '#E95686',
                 fontWeight: 700,
                 letterSpacing: '0.14em',
                 fontSize: '0.65rem',
@@ -449,7 +605,7 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
             >
               REGISTERED CONTACTS
             </Typography>
-            <Box sx={{ flex: 1, height: '1px', background: 'linear-gradient(90deg, rgba(233,86,134,0.22), transparent)' }} />
+            <Box sx={{ flex: 1, height: '1px', background: isChristmasTheme ? 'linear-gradient(90deg, rgba(255,215,0,0.6), transparent)' : 'linear-gradient(90deg, rgba(233,86,134,0.22), transparent)' }} />
           </Box>
 
           {/* ── Loading Skeleton ── */}
@@ -464,7 +620,7 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                     gap: 2,
                     p: 1.5,
                     borderRadius: '18px',
-                    background: 'linear-gradient(135deg, #FCEAF1, #FFF3F7)',
+                    background: isChristmasTheme ? 'rgba(255, 249, 238, 0.28)' : 'linear-gradient(135deg, #FCEAF1, #FFF3F7)',
                     border: '1px solid rgba(220, 150, 175, 0.14)',
                     animation: 'juicyPulse 1.6s ease-in-out infinite',
                     animationDelay: `${i * 0.15}s`,
@@ -511,7 +667,22 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                     '&:active': {
                       transform: 'translateY(1px)',
                       boxShadow: '0 3px 10px rgba(255, 79, 135, 0.08)',
-                    }
+                    },
+                    ...(isChristmasTheme ? {
+                      background: '#FFF9EE',
+                      border: '1px solid rgba(212, 175, 55, 0.55)',
+                      boxShadow: '0 5px 16px rgba(0, 0, 0, 0.22)',
+                      '&:hover': {
+                        background: '#FFF1CC',
+                        border: '1px solid #D4AF37',
+                        transform: 'translateY(-2px)',
+                        boxShadow: '0 10px 24px rgba(0, 0, 0, 0.3)',
+                      },
+                      '&:active': {
+                        transform: 'translateY(1px)',
+                        boxShadow: '0 3px 10px rgba(0, 0, 0, 0.25)',
+                      }
+                    } : {})
                   }}
                 >
                   <ListItemAvatar>
@@ -526,6 +697,12 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                         fontWeight: 700,
                         fontSize: '1.1rem',
                         color: '#fff',
+                        ...(isChristmasTheme ? {
+                          border: '3px solid #FFF9EE',
+                          boxShadow: '0 5px 12px rgba(0, 0, 0, 0.3)',
+                          background: GOLD_BG,
+                          color: '#8B1E1E',
+                        } : {})
                       }}
                     >
                       {user.username?.[0]?.toUpperCase()}
@@ -557,7 +734,11 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                         background: '#FFE2EC',
                         boxShadow: '0 4px 14px rgba(255, 79, 135, 0.20)',
                         transform: 'scale(1.08)',
-                      }
+                      },
+                      ...(isChristmasTheme ? {
+                        ...GOLD_BTN_SX,
+                        '&:hover': { ...GOLD_BTN_SX['&:hover'], transform: 'scale(1.08)' }
+                      } : {})
                     }}
                   >
                     <PersonAddIcon fontSize="small" />
@@ -590,12 +771,17 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                       '0 12px 28px rgba(255, 79, 135, 0.14), 0 0 0 6px rgba(255, 79, 135, 0.05)',
                     transform: 'perspective(500px) rotateY(-6deg) rotateX(3deg)',
                     mb: 0.5,
+                    ...(isChristmasTheme ? {
+                      background: GOLD_BG,
+                      border: '1.5px solid rgba(255, 244, 170, 0.9)',
+                      boxShadow: '0 12px 28px rgba(0, 0, 0, 0.35), 0 0 0 6px rgba(255, 215, 0, 0.12)'
+                    } : {})
                   }}>
-                    <PersonAddIcon sx={{ color: '#F05A8A', fontSize: 34 }} />
+                    <PersonAddIcon sx={{ color: isChristmasTheme ? '#8B1E1E' : '#F05A8A', fontSize: 34 }} />
                   </Box>
                   <Typography
                     sx={{
-                      color: '#77778A',
+                      color: isChristmasTheme ? '#FFF3D6' : '#77778A',
                       fontSize: '0.9rem',
                       fontWeight: 500,
                       maxWidth: 260,

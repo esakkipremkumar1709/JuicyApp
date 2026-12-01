@@ -1334,7 +1334,7 @@ export const WhoKnowsWhomGame = ({
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: '1fr auto 1fr',
+          gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
           alignItems: 'center',
           gap: 1.5,
           p: 1.5,
@@ -1351,6 +1351,8 @@ export const WhoKnowsWhomGame = ({
             alignItems: 'center',
             gap: 1.2,
             p: 1,
+            minWidth: 0,
+            overflow: 'hidden',
             borderRadius: 2,
             background: String(targetPlayerId) === p1Id
               ? 'rgba(168, 85, 247, 0.12)'
@@ -1383,7 +1385,7 @@ export const WhoKnowsWhomGame = ({
               )}
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, mt: 0.2 }}>
-              <Typography sx={{ fontWeight: 800, fontSize: '0.8rem', color: '#a855f7' }}>
+              <Typography sx={{ fontWeight: 800, fontSize: '0.8rem', color: '#a855f7', whiteSpace: 'nowrap', flexShrink: 0 }}>
                 {p1Score} pts
               </Typography>
               {p1Answer !== null && p1Answer !== undefined ? (
@@ -1425,6 +1427,8 @@ export const WhoKnowsWhomGame = ({
             justifyContent: 'flex-end',
             gap: 1.2,
             p: 1,
+            minWidth: 0,
+            overflow: 'hidden',
             borderRadius: 2,
             background: String(targetPlayerId) === p2Id
               ? 'rgba(236, 72, 153, 0.12)'
@@ -1451,7 +1455,7 @@ export const WhoKnowsWhomGame = ({
                   Thinking...
                 </Typography>
               )}
-              <Typography sx={{ fontWeight: 800, fontSize: '0.8rem', color: '#ec4899' }}>
+              <Typography sx={{ fontWeight: 800, fontSize: '0.8rem', color: '#ec4899', whiteSpace: 'nowrap', flexShrink: 0 }}>
                 {p2Score} pts
               </Typography>
             </Box>
@@ -1577,11 +1581,82 @@ export const WhoKnowsWhomGame = ({
             </Typography>
           </Box>
 
-          {/* 4 Interactive Option Cards */}
+          {/* ── MOBILE: Compact stacked option buttons (xs only) ── */}
+          <Box sx={{ display: { xs: 'flex', sm: 'none' }, flexDirection: 'column', gap: 1, mb: 2 }}>
+            {currentQuestion?.options?.map((optionText, idx) => {
+              const isSelected = selectedOption === idx;
+              const isRevealing = phase === 'revealing';
+              const targetAnswerIndex = String(targetPlayerId) === p1Id ? p1Answer : p2Answer;
+              const guesserAnswerIndex = String(targetPlayerId) === p1Id ? p2Answer : p1Answer;
+              const isTargetPick = targetAnswerIndex === idx;
+              const isGuesserPick = guesserAnswerIndex === idx;
+              const isMatch = isTargetPick && isGuesserPick;
+
+              let mobileBg = isDarkTheme ? 'rgba(255,255,255,0.05)' : '#f8fafc';
+              let mobileBorder = isDarkTheme ? 'rgba(255,255,255,0.1)' : '#e2e8f0';
+              if (isRevealing) {
+                if (isMatch) { mobileBg = 'rgba(16,185,129,0.18)'; mobileBorder = '#10b981'; }
+                else if (isTargetPick) { mobileBg = 'rgba(168,85,247,0.18)'; mobileBorder = '#a855f7'; }
+                else if (isGuesserPick) { mobileBg = 'rgba(239,68,68,0.13)'; mobileBorder = '#ef4444'; }
+              } else if (isSelected) {
+                mobileBg = 'rgba(168,85,247,0.2)'; mobileBorder = '#a855f7';
+              }
+
+              return (
+                <Box
+                  key={idx}
+                  onClick={() => handleSelectOption(idx)}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1.2,
+                    px: 1.5,
+                    py: 1.1,
+                    borderRadius: 2,
+                    cursor: myAnswerLocked || phase !== 'answering' ? 'default' : 'pointer',
+                    background: mobileBg,
+                    border: `2px solid ${mobileBorder}`,
+                    transition: 'all 0.18s ease',
+                    position: 'relative',
+                    '&:active': { transform: !myAnswerLocked && phase === 'answering' ? 'scale(0.98)' : 'none' }
+                  }}
+                >
+                  <Box
+                    sx={{
+                      width: 26, height: 26, borderRadius: '50%',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      fontSize: '0.78rem', fontWeight: 800, flexShrink: 0,
+                      bgcolor: isSelected || (isRevealing && (isTargetPick || isGuesserPick)) ? '#a855f7' : (isDarkTheme ? 'rgba(255,255,255,0.1)' : '#e2e8f0'),
+                      color: isSelected || (isRevealing && (isTargetPick || isGuesserPick)) ? '#fff' : (isDarkTheme ? '#cbd5e1' : '#475569')
+                    }}
+                  >
+                    {String.fromCharCode(65 + idx)}
+                  </Box>
+                  <Typography sx={{ fontWeight: 600, fontSize: '0.84rem', flex: 1, lineHeight: 1.3 }}>
+                    {optionText}
+                  </Typography>
+                  {isRevealing && isMatch && (
+                    <Chip label="✓ MATCH" size="small" sx={{ height: 18, fontSize: '0.6rem', fontWeight: 800, bgcolor: '#10b981', color: '#fff' }} />
+                  )}
+                  {isRevealing && !isMatch && isTargetPick && (
+                    <Chip label="👑 Truth" size="small" sx={{ height: 18, fontSize: '0.6rem', fontWeight: 700, bgcolor: '#a855f7', color: '#fff' }} />
+                  )}
+                  {isRevealing && !isMatch && isGuesserPick && (
+                    <Chip label="🎯 Guess" size="small" sx={{ height: 18, fontSize: '0.6rem', fontWeight: 700, bgcolor: '#ef4444', color: '#fff' }} />
+                  )}
+                  {!isRevealing && isSelected && (
+                    <CheckCircleIcon sx={{ color: '#a855f7', fontSize: '1.1rem', flexShrink: 0 }} />
+                  )}
+                </Box>
+              );
+            })}
+          </Box>
+
+          {/* ── DESKTOP: 4 Interactive Option Cards (sm+) ── */}
           <Box
             sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+              display: { xs: 'none', sm: 'grid' },
+              gridTemplateColumns: '1fr 1fr',
               gap: 1.5,
               mb: 2.5
             }}
