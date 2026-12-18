@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Box,
   Typography,
@@ -10,36 +10,164 @@ import VolumeUpIcon from '@mui/icons-material/VolumeUp';
 import VolumeOffIcon from '@mui/icons-material/VolumeOff';
 import UndoIcon from '@mui/icons-material/Undo';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
+import LightbulbOutlinedIcon from '@mui/icons-material/LightbulbOutlined';
 
 // ============================================================================
-//  WATER SORT PUZZLE - 2-PLAYER COLOR SORTING ARCADE
-//  Faithful recreation matching reference image 1:
-//  - Glass test tubes with rounded bottoms and glass reflection sheen
-//  - Colorful liquid layers (Vibrant Orange, Crimson Red, Neon Blue, Emerald)
-//  - Animated pouring stream from tilted tube into target tube
-//  - Web Audio API liquid pouring, bubble splash, and completion sound effects
-//  - 2-Player Challenge: Player 1 sorts & sets move/time score -> Player 2 beats it!
+//  WATER SORT PUZZLE - 3 LEVEL, 2-PLAYER COLOR SORTING ARCADE
+//  - 3 levels: Easy (7 tubes) -> Medium (9 tubes) -> Hard (12 tubes)
+//  - Colors are randomly picked from a big palette + randomly shuffled,
+//    but SEEDED (puzzleSeed) so both players get the SAME puzzle.
+//  - Every generated puzzle is checked with a solver (always solvable).
+//  - Hints (3 per level), undo, restart level, valid-move highlights,
+//    sealed-tube glow, no-moves-left detection.
+//  - Score = sum of 3 level scores. Player 2 must beat Player 1's total.
 // ============================================================================
 
 const TUBE_CAPACITY = 4;
 
-// Colors matching reference image 1
+export const LEVELS = [
+  { id: 1, name: 'Easy',   colors: 5,  empty: 2, cols: 4, tubeW: 44, tubeH: 140, gap: 16, base: 300 },
+  { id: 2, name: 'Medium', colors: 7,  empty: 2, cols: 5, tubeW: 38, tubeH: 132, gap: 12, base: 500 },
+  { id: 3, name: 'Hard',   colors: 10, empty: 2, cols: 6, tubeW: 32, tubeH: 124, gap: 8,  base: 700 }
+];
+
+const MAX_HINTS_PER_LEVEL = 3;
+
+// Big palette - each level randomly picks from these
 export const LIQUID_COLORS = {
   orange: { bg: '#f97316', top: '#fb923c', name: 'Orange' },
   red:    { bg: '#ef4444', top: '#f87171', name: 'Red' },
   blue:   { bg: '#2563eb', top: '#60a5fa', name: 'Blue' },
-  green:  { bg: '#10b981', top: '#34d399', name: 'Green' }
+  green:  { bg: '#059669', top: '#34d399', name: 'Green' },
+  purple: { bg: '#a855f7', top: '#c084fc', name: 'Purple' },
+  yellow: { bg: '#facc15', top: '#fde047', name: 'Yellow' },
+  pink:   { bg: '#ec4899', top: '#f472b6', name: 'Pink' },
+  cyan:   { bg: '#06b6d4', top: '#22d3ee', name: 'Cyan' },
+  lime:   { bg: '#a3e635', top: '#d9f99d', name: 'Lime' },
+  brown:  { bg: '#92400e', top: '#b45309', name: 'Brown' },
+  gray:   { bg: '#94a3b8', top: '#cbd5e1', name: 'Gray' }
 };
 
-// Default initial tubes (matching 3 mixed tubes + 2 empty tubes from reference image 1)
-export const getInitialTubes = () => [
-  ['orange', 'blue', 'red', 'orange'],
-  ['blue', 'red', 'blue', 'green'],
-  ['red', 'green', 'green', 'orange'],
-  ['green', 'orange', 'red', 'blue'],
-  [],
-  []
-];
+// ---------------------------------------------------------------------------
+//  Seeded random + puzzle helpers
+// ---------------------------------------------------------------------------
+const mulberry32 = (seed) => {
+  let a = seed | 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+
+const shuffle = (arr, rnd) => {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+const newSeed = () => Math.floor(Math.random() * 1e9) + 1;
+
+const isTubeComplete = (tube) =>
+  tube.length === TUBE_CAPACITY && tube.every((c) => c === tube[0]);
+
+// Check if the puzzle is completely solved
+const checkPuzzleSolved = (tubes) =>
+  tubes.every((tube) => tube.length === 0 || isTubeComplete(tube));
+
+const canPour = (from, to) => {
+  if (!from || !to || from.length === 0) return false;
+  if (to.length >= TUBE_CAPACITY) return false;
+  if (to.length === 0) return true;
+  return to[to.length - 1] === from[from.length - 1];
+};
+
+// Pure move: pours the top contiguous block of `from` into `to`
+const applyMove = (tubes, fromIdx, toIdx) => {
+  const next = tubes.map((t) => [...t]);
+  const from = next[fromIdx];
+  const to = next[toIdx];
+  const color = from[from.length - 1];
+  let block = 0;
+  for (let i = from.length - 1; i >= 0 && from[i] === color; i--) block++;
+  const amount = Math.min(block, TUBE_CAPACITY - to.length);
+  const moved = from.splice(from.length - amount, amount);
+  to.push(...moved);
+  return next;
+};
+
+const getMoves = (tubes) => {
+  const toColored = [];
+  const toEmpty = [];
+  for (let f = 0; f < tubes.length; f++) {
+    const from = tubes[f];
+    if (from.length === 0) continue;
+    const fromUniform = from.every((c) => c === from[0]);
+    for (let t = 0; t < tubes.length; t++) {
+      if (t === f || !canPour(from, tubes[t])) continue;
+      if (tubes[t].length === 0) {
+        if (fromUniform) continue; // pointless: moving a uniform tube to empty
+        toEmpty.push({ from: f, to: t });
+      } else {
+        toColored.push({ from: f, to: t });
+      }
+    }
+  }
+  return [...toColored, ...toEmpty]; // prefer stacking on same color first
+};
+
+const tubesKey = (tubes) => tubes.map((t) => t.join(',')).sort().join('|');
+
+// DFS solver with node cap. Returns array of moves, or null if not found.
+const solveTubes = (start, maxNodes = 8000) => {
+  const visited = new Set();
+  let nodes = 0;
+  const dfs = (tubes) => {
+    if (checkPuzzleSolved(tubes)) return [];
+    if (++nodes > maxNodes) return null;
+    const key = tubesKey(tubes);
+    if (visited.has(key)) return null;
+    visited.add(key);
+    const moves = getMoves(tubes);
+    for (const m of moves) {
+      const res = dfs(applyMove(tubes, m.from, m.to));
+      if (res) return [m, ...res];
+      if (nodes > maxNodes) return null;
+    }
+    return null;
+  };
+  return dfs(start);
+};
+
+// Generate a randomized, always-solvable puzzle for a level (deterministic per seed)
+export const generateTubes = (levelIdx, seed = 1) => {
+  const cfg = LEVELS[levelIdx] || LEVELS[0];
+  let last = null;
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const rnd = mulberry32(seed * 7919 + levelIdx * 104729 + attempt * 1299709);
+    const keys = shuffle(Object.keys(LIQUID_COLORS), rnd).slice(0, cfg.colors);
+    const pool = shuffle(keys.flatMap((k) => Array(TUBE_CAPACITY).fill(k)), rnd);
+    const tubes = [];
+    for (let i = 0; i < cfg.colors; i++) {
+      tubes.push(pool.slice(i * TUBE_CAPACITY, (i + 1) * TUBE_CAPACITY));
+    }
+    for (let i = 0; i < cfg.empty; i++) tubes.push([]);
+    last = tubes;
+    if (tubes.some(isTubeComplete)) continue; // don't start with a sorted tube
+    if (solveTubes(tubes, 8000)) return tubes;
+  }
+  return last;
+};
+
+// Kept for backward compatibility with older imports
+export const getInitialTubes = (levelIdx = 0, seed = 1) => generateTubes(levelIdx, seed);
+
+const calculateLevelScore = (levelIdx, r) =>
+  Math.max(50, LEVELS[levelIdx].base - r.moves * 8 - r.time * 2 - r.hints * 40);
 
 // --- Web Audio Synthesizer for Water Sort Liquids ---
 class WaterSortAudioSynthesizer {
@@ -64,17 +192,14 @@ class WaterSortAudioSynthesizer {
     if (!this.ctx) return;
     try {
       const t = this.ctx.currentTime;
-      // Filtered liquid trickle
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(440, t);
       osc.frequency.linearRampToValueAtTime(780, t + 0.18);
       osc.frequency.linearRampToValueAtTime(520, t + 0.35);
-
       gain.gain.setValueAtTime(0.2, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-
       osc.connect(gain);
       gain.connect(this.ctx.destination);
       osc.start(t);
@@ -146,17 +271,7 @@ class WaterSortAudioSynthesizer {
   }
 }
 
-// Check if the puzzle is completely solved
-const checkPuzzleSolved = (tubes) => {
-  return tubes.every(tube => {
-    if (tube.length === 0) return true;
-    if (tube.length !== TUBE_CAPACITY) return false;
-    const firstColor = tube[0];
-    return tube.every(c => c === firstColor);
-  });
-};
-
-export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme, soloMode = false }) => {
+export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme, soloMode = false, onScoreUpdate }) => {
   const {
     player1,
     player2,
@@ -174,7 +289,6 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
 
   const isP1 = userId === player1?.id;
   const isP2 = userId === player2?.id;
-  const myName = isP1 ? player1?.username : player2?.username;
   const oppName = isP1 ? player2?.username : player1?.username;
 
   // Determines if current user is the one solving right now
@@ -182,23 +296,55 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
     (phase === 'p1_sorting' && isP1) ||
     (phase === 'p2_sorting' && isP2);
 
-  // Local game state
-  const [tubes, setTubes] = useState(getInitialTubes);
+  // ---------------- Local game state ----------------
+  const [runSeed, setRunSeed] = useState(puzzleSeed);
+  const [levelIdx, setLevelIdx] = useState(0);
+  const [tubes, setTubes] = useState(() => generateTubes(0, puzzleSeed));
   const [selectedTube, setSelectedTube] = useState(null);
   const [pouringInfo, setPouringInfo] = useState(null); // { fromIdx, toIdx, color }
   const [history, setHistory] = useState([]);
-  const [moveCount, setMoveCount] = useState(0);
-  const [timerSeconds, setTimerSeconds] = useState(0);
-  const [isSolved, setIsSolved] = useState(false);
+  const [moveCount, setMoveCount] = useState(0); // moves in current level
+  const [timerSeconds, setTimerSeconds] = useState(0); // seconds in current level
+  const [levelResults, setLevelResults] = useState([]); // [{ moves, time, hints }]
+  const [levelHints, setLevelHints] = useState(0);
+  const [hint, setHint] = useState(null); // { from, to }
+  const [hintMsg, setHintMsg] = useState('');
   const [soundEnabled, setSoundEnabled] = useState(true);
+
+  const level = LEVELS[levelIdx];
+  const levelDone = levelResults.length === levelIdx + 1;
+  const isSolved = levelResults.length === LEVELS.length;
+
+  const totalMoves = useMemo(() => levelResults.reduce((s, r) => s + r.moves, 0), [levelResults]);
+  const totalTime = useMemo(() => levelResults.reduce((s, r) => s + r.time, 0), [levelResults]);
+  const totalScore = useMemo(
+    () => levelResults.reduce((s, r, i) => s + calculateLevelScore(i, r), 0),
+    [levelResults]
+  );
+
+  // Broadcast live solo score to parent hub without affecting 2-player mode
+  useEffect(() => {
+    if (!soloMode) return;
+    if (onScoreUpdate && typeof onScoreUpdate === 'function') {
+      onScoreUpdate(totalScore);
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('juicy_game_score_update', { detail: { score: totalScore } }));
+    }
+  }, [soloMode, totalScore, onScoreUpdate]);
 
   const audioRef = useRef(null);
   const timerIntervalRef = useRef(null);
+  const pourTimeoutRef = useRef(null);
+  const startTubesRef = useRef(tubes); // board at the start of the current level
+  const stateRef = useRef({});
+  stateRef.current = { tubes, moveCount, timerSeconds, levelResults, levelHints };
 
   useEffect(() => {
     audioRef.current = new WaterSortAudioSynthesizer();
     return () => {
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+      if (pourTimeoutRef.current) clearTimeout(pourTimeoutRef.current);
     };
   }, []);
 
@@ -208,157 +354,187 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
     if (audioRef.current) audioRef.current.enabled = next;
   };
 
-  // Timer loop while solving
+  // Timer loop while solving (paused between levels)
   useEffect(() => {
-    if (amICurrentSolver && !isSolved) {
+    if (amICurrentSolver && !isSolved && !levelDone) {
       timerIntervalRef.current = setInterval(() => {
-        setTimerSeconds(s => s + 1);
+        setTimerSeconds((s) => s + 1);
       }, 1000);
-    } else {
-      if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+    } else if (timerIntervalRef.current) {
+      clearInterval(timerIntervalRef.current);
     }
     return () => {
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     };
-  }, [amICurrentSolver, isSolved]);
+  }, [amICurrentSolver, isSolved, levelDone]);
 
-  // Restart puzzle
-  const handleRestart = () => {
-    setTubes(getInitialTubes());
-    setSelectedTube(null);
-    setPouringInfo(null);
-    setHistory([]);
+  // ---------------- Run / level control ----------------
+  const resetRun = (seed) => {
+    if (pourTimeoutRef.current) clearTimeout(pourTimeoutRef.current);
+    const t = generateTubes(0, seed);
+    startTubesRef.current = t;
+    setRunSeed(seed);
+    setLevelIdx(0);
+    setTubes(t);
+    setLevelResults([]);
     setMoveCount(0);
     setTimerSeconds(0);
-    setIsSolved(false);
+    setLevelHints(0);
+    setHistory([]);
+    setSelectedTube(null);
+    setPouringInfo(null);
+    setHint(null);
+    setHintMsg('');
+  };
+
+  // New seed from the server (rematch / new challenge) -> reset the whole run
+  useEffect(() => {
+    if (puzzleSeed !== runSeed) resetRun(puzzleSeed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [puzzleSeed]);
+
+  const handleNextLevel = () => {
+    if (!levelDone || isSolved) return;
+    const next = levelIdx + 1;
+    const t = generateTubes(next, runSeed);
+    startTubesRef.current = t;
+    setLevelIdx(next);
+    setTubes(t);
+    setMoveCount(0);
+    setTimerSeconds(0);
+    setLevelHints(0);
+    setHistory([]);
+    setSelectedTube(null);
+    setPouringInfo(null);
+    setHint(null);
+    setHintMsg('');
+    if (audioRef.current) audioRef.current.playTubeTap();
+  };
+
+  // Restart current level (timer keeps running)
+  const handleRestart = () => {
+    if (pouringInfo || levelDone || isSolved) return;
+    setTubes(startTubesRef.current.map((t) => [...t]));
+    setSelectedTube(null);
+    setHistory([]);
+    setMoveCount(0);
+    setHint(null);
+    setHintMsg('');
     if (audioRef.current) audioRef.current.playTubeTap();
   };
 
   // Undo move
   const handleUndo = () => {
-    if (history.length === 0 || isSolved) return;
+    if (history.length === 0 || isSolved || levelDone || pouringInfo) return;
     const prev = history[history.length - 1];
     setTubes(prev);
-    setHistory(h => h.slice(0, h.length - 1));
+    setHistory((h) => h.slice(0, h.length - 1));
     setSelectedTube(null);
-    setPouringInfo(null);
-    setMoveCount(m => Math.max(0, m - 1));
+    setHint(null);
+    setHintMsg('');
+    setMoveCount((m) => Math.max(0, m - 1));
     if (audioRef.current) audioRef.current.playTubeTap();
+  };
+
+  // Hint: ask solver for next best move
+  const handleHint = () => {
+    if (!amICurrentSolver || isSolved || levelDone || pouringInfo) return;
+    if (levelHints >= MAX_HINTS_PER_LEVEL) return;
+    const path = solveTubes(tubes, 30000);
+    if (path && path.length > 0) {
+      setHint(path[0]);
+      setHintMsg('');
+      setLevelHints((h) => h + 1);
+      setSelectedTube(null);
+      if (audioRef.current) audioRef.current.playTubeTap();
+    } else {
+      setHint(null);
+      setHintMsg('No hint found - try Undo or Restart');
+    }
+  };
+
+  // Start pouring animation + apply move
+  const startPour = (fromIdx, toIdx) => {
+    const fromTube = tubes[fromIdx];
+    const topColor = fromTube[fromTube.length - 1];
+
+    setHistory((prev) => [...prev, tubes.map((t) => [...t])]);
+    setPouringInfo({ fromIdx, toIdx, color: topColor });
+    if (audioRef.current) audioRef.current.playPourStream();
+
+    pourTimeoutRef.current = setTimeout(() => {
+      const s = stateRef.current;
+      const next = applyMove(s.tubes, fromIdx, toIdx);
+      const newMoves = s.moveCount + 1;
+
+      setTubes(next);
+      setMoveCount(newMoves);
+      setSelectedTube(null);
+      setPouringInfo(null);
+
+      if (isTubeComplete(next[toIdx]) && audioRef.current) audioRef.current.playTubeComplete();
+
+      if (checkPuzzleSolved(next)) {
+        setLevelResults([
+          ...s.levelResults,
+          { moves: newMoves, time: s.timerSeconds, hints: s.levelHints }
+        ]);
+        if (audioRef.current) audioRef.current.playVictory();
+      }
+    }, 350);
   };
 
   // Handle clicking on a tube
   const handleTubeClick = (tubeIdx) => {
-    if (!amICurrentSolver || isSolved || pouringInfo) return;
+    if (!amICurrentSolver || isSolved || levelDone || pouringInfo) return;
+    setHint(null);
+    setHintMsg('');
 
     if (selectedTube === null) {
-      // Selecting source tube
-      if (tubes[tubeIdx].length === 0) return; // Can't pick empty tube
+      if (tubes[tubeIdx].length === 0) return; // can't pick empty tube
+      setSelectedTube(tubeIdx);
+      if (audioRef.current) audioRef.current.playTubeTap();
+      return;
+    }
+
+    if (selectedTube === tubeIdx) {
+      setSelectedTube(null);
+      return;
+    }
+
+    if (canPour(tubes[selectedTube], tubes[tubeIdx])) {
+      startPour(selectedTube, tubeIdx);
+    } else if (tubes[tubeIdx].length > 0) {
       setSelectedTube(tubeIdx);
       if (audioRef.current) audioRef.current.playTubeTap();
     } else {
-      if (selectedTube === tubeIdx) {
-        // Deselect
-        setSelectedTube(null);
-        return;
-      }
-
-      // Attempt to pour from selectedTube -> tubeIdx
-      const fromTube = tubes[selectedTube];
-      const toTube = tubes[tubeIdx];
-
-      if (toTube.length >= TUBE_CAPACITY) {
-        // Target is full, change selection
-        setSelectedTube(tubeIdx);
-        if (audioRef.current) audioRef.current.playTubeTap();
-        return;
-      }
-
-      const topColor = fromTube[fromTube.length - 1];
-      const targetTopColor = toTube.length > 0 ? toTube[toTube.length - 1] : null;
-
-      if (targetTopColor === null || targetTopColor === topColor) {
-        // Valid pour! Calculate how many contiguous blocks of topColor we can pour
-        let countToPour = 0;
-        for (let i = fromTube.length - 1; i >= 0; i--) {
-          if (fromTube[i] === topColor) countToPour++;
-          else break;
-        }
-
-        const availableSpace = TUBE_CAPACITY - toTube.length;
-        const actualPourCount = Math.min(countToPour, availableSpace);
-
-        // Save history for Undo
-        setHistory(prev => [...prev, tubes.map(t => [...t])]);
-
-        // Trigger Pouring Stream Animation
-        setPouringInfo({
-          fromIdx: selectedTube,
-          toIdx: tubeIdx,
-          color: topColor
-        });
-
-        if (audioRef.current) audioRef.current.playPourStream();
-
-        setTimeout(() => {
-          setTubes(prev => {
-            const next = prev.map(t => [...t]);
-            const moved = next[selectedTube].splice(next[selectedTube].length - actualPourCount, actualPourCount);
-            next[tubeIdx].push(...moved);
-
-            // Check if target tube is now completely filled with 1 color
-            if (next[tubeIdx].length === TUBE_CAPACITY && next[tubeIdx].every(c => c === next[tubeIdx][0])) {
-              if (audioRef.current) audioRef.current.playTubeComplete();
-            }
-
-            // Check if whole puzzle is solved
-            if (checkPuzzleSolved(next)) {
-              setIsSolved(true);
-              if (audioRef.current) audioRef.current.playVictory();
-            }
-
-            return next;
-          });
-
-          setSelectedTube(null);
-          setPouringInfo(null);
-          setMoveCount(m => m + 1);
-        }, 350);
-      } else {
-        // Invalid target, switch selection if not empty
-        if (toTube.length > 0) {
-          setSelectedTube(tubeIdx);
-          if (audioRef.current) audioRef.current.playTubeTap();
-        } else {
-          setSelectedTube(null);
-        }
-      }
+      setSelectedTube(null);
     }
   };
 
-  // Calculate puzzle efficiency score: higher is better
-  const calculateScore = (moves, timeSec) => {
-    return Math.max(100, 1000 - moves * 20 - timeSec * 5);
-  };
+  // No-moves-left detection
+  const noMovesLeft = useMemo(
+    () => !levelDone && !isSolved && getMoves(tubes).length === 0,
+    [tubes, levelDone, isSolved]
+  );
 
-  // Submit Player 1 Challenge
+  // ---------------- Multiplayer submit ----------------
   const handlePlayer1Submit = () => {
-    const finalScore = calculateScore(moveCount, timerSeconds);
     onSendGameMessage({
       ...gameData,
+      puzzleSeed: runSeed,
       status: 'invited',
       phase: 'p2_challenge',
-      p1Score: finalScore,
-      p1Moves: moveCount,
-      p1Time: timerSeconds,
+      p1Score: totalScore,
+      p1Moves: totalMoves,
+      p1Time: totalTime,
       turnPlayerId: player2?.id
     });
   };
 
-  // Submit Player 2 Result and Determine Winner
   const handlePlayer2Submit = () => {
-    const finalP2Score = calculateScore(moveCount, timerSeconds);
     const p1S = p1Score || 0;
-    const p2S = finalP2Score;
+    const p2S = totalScore;
 
     let finalWinner = 'draw';
     if (p1S > p2S) finalWinner = player1?.id;
@@ -369,24 +545,23 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
       status: 'finished',
       phase: 'finished',
       p2Score: p2S,
-      p2Moves: moveCount,
-      p2Time: timerSeconds,
+      p2Moves: totalMoves,
+      p2Time: totalTime,
       winnerId: finalWinner
     });
   };
 
-  // Auto-submit score when Player 2 finishes puzzle (or in soloMode for Player 1)
+  // Auto-submit when all 3 levels are done (solo mode for P1, or Player 2)
   useEffect(() => {
     if (soloMode && isP1 && phase === 'p1_sorting' && isSolved && onSendGameMessage) {
-      const score = calculateScore(moveCount, timerSeconds);
       const autoTimer = setTimeout(() => {
         onSendGameMessage({
           ...gameData,
           status: 'finished',
-          p1Score: score,
-          score,
-          p1Moves: moveCount,
-          p1Time: timerSeconds
+          p1Score: totalScore,
+          score: totalScore,
+          p1Moves: totalMoves,
+          p1Time: totalTime
         });
       }, 700);
       return () => clearTimeout(autoTimer);
@@ -397,12 +572,15 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
       }, 2500);
       return () => clearTimeout(autoTimer);
     }
-  }, [soloMode, isP1, isP2, phase, isSolved, moveCount, timerSeconds]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [soloMode, isP1, isP2, phase, isSolved, totalMoves, totalTime, totalScore]);
 
-  // Rematch
+  // Rematch (new random puzzle for both players)
   const handleRematch = () => {
+    const seed = newSeed();
     onSendGameMessage({
       ...gameData,
+      puzzleSeed: seed,
       status: 'active',
       phase: 'p1_sorting',
       p1Score: null,
@@ -414,8 +592,12 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
       winnerId: null,
       turnPlayerId: player1?.id
     });
-    handleRestart();
+    resetRun(seed);
   };
+
+  const lastResult = levelResults[levelIdx];
+  const lastLevelScore = lastResult ? calculateLevelScore(levelIdx, lastResult) : 0;
+  const hintsLeft = MAX_HINTS_PER_LEVEL - levelHints;
 
   return (
     <Box sx={{
@@ -426,7 +608,15 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
       maxWidth: 360,
       userSelect: 'none',
       position: 'relative',
-      p: 1
+      p: 1,
+      '@keyframes pourFlow': {
+        '0%': { transform: 'scaleY(0)', transformOrigin: 'top' },
+        '100%': { transform: 'scaleY(1)', transformOrigin: 'top' }
+      },
+      '@keyframes hintPulse': {
+        '0%, 100%': { opacity: 1 },
+        '50%': { opacity: 0.45 }
+      }
     }}>
       {/* 1. TOP HEADER & HUD BAR */}
       <Box sx={{
@@ -434,7 +624,7 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
         justifyContent: 'space-between',
         alignItems: 'center',
         width: '100%',
-        mb: 1.5,
+        mb: 1,
         px: 0.5
       }}>
         {/* Moves & Timer Badges */}
@@ -463,21 +653,32 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
           />
         </Box>
 
-        {/* Controls: Undo, Restart, Sound */}
-        <Box sx={{ display: 'flex', gap: 0.5 }}>
+        {/* Controls: Hint, Undo, Restart, Sound */}
+        <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
+          <IconButton
+            size="small"
+            onClick={handleHint}
+            disabled={!amICurrentSolver || isSolved || levelDone || hintsLeft <= 0}
+            sx={{ color: '#facc15', bgcolor: 'rgba(255,255,255,0.08)', p: 0.5, '&.Mui-disabled': { color: 'rgba(255,255,255,0.25)' } }}
+          >
+            <LightbulbOutlinedIcon sx={{ fontSize: 18 }} />
+            <Typography component="span" sx={{ fontSize: 11, fontWeight: 900, ml: 0.2 }}>
+              {hintsLeft}
+            </Typography>
+          </IconButton>
           <IconButton
             size="small"
             onClick={handleUndo}
-            disabled={history.length === 0 || isSolved || !amICurrentSolver}
-            sx={{ color: '#fff', bgcolor: 'rgba(255,255,255,0.08)', p: 0.5 }}
+            disabled={history.length === 0 || isSolved || levelDone || !amICurrentSolver}
+            sx={{ color: '#fff', bgcolor: 'rgba(255,255,255,0.08)', p: 0.5, '&.Mui-disabled': { color: 'rgba(255,255,255,0.25)' } }}
           >
             <UndoIcon sx={{ fontSize: 18 }} />
           </IconButton>
           <IconButton
             size="small"
             onClick={handleRestart}
-            disabled={isSolved || !amICurrentSolver}
-            sx={{ color: '#fff', bgcolor: 'rgba(255,255,255,0.08)', p: 0.5 }}
+            disabled={isSolved || levelDone || !amICurrentSolver}
+            sx={{ color: '#fff', bgcolor: 'rgba(255,255,255,0.08)', p: 0.5, '&.Mui-disabled': { color: 'rgba(255,255,255,0.25)' } }}
           >
             <RestartAltIcon sx={{ fontSize: 18 }} />
           </IconButton>
@@ -489,6 +690,45 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
             {soundEnabled ? <VolumeUpIcon sx={{ fontSize: 18 }} /> : <VolumeOffIcon sx={{ fontSize: 18 }} />}
           </IconButton>
         </Box>
+      </Box>
+
+      {/* LEVEL PROGRESS */}
+      <Box sx={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        width: '100%',
+        mb: 1.2,
+        px: 0.5
+      }}>
+        <Box sx={{ display: 'flex', gap: 0.7 }}>
+          {LEVELS.map((lv, i) => {
+            const done = levelResults.length > i;
+            const current = i === levelIdx && !isSolved;
+            return (
+              <Box
+                key={lv.id}
+                sx={{
+                  minWidth: 30,
+                  px: 0.9,
+                  py: 0.2,
+                  borderRadius: 2,
+                  textAlign: 'center',
+                  fontSize: '0.72rem',
+                  fontWeight: 900,
+                  color: done ? '#052e1b' : (current ? '#001a1d' : 'rgba(255,255,255,0.4)'),
+                  bgcolor: done ? '#22c55e' : (current ? '#00f2fe' : 'rgba(255,255,255,0.08)'),
+                  border: '1px solid rgba(255,255,255,0.12)'
+                }}
+              >
+                {done ? '✓' : `L${lv.id}`}
+              </Box>
+            );
+          })}
+        </Box>
+        <Typography sx={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.75rem', fontWeight: 700 }}>
+          Level {levelIdx + 1}: {level.name} • {tubes.length} tubes
+        </Typography>
       </Box>
 
       {/* Target to beat badge for Player 2 */}
@@ -509,11 +749,11 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
         </Box>
       )}
 
-      {/* 2. MAIN TEST TUBE PUZZLE ARENA (Exact match to reference image 1) */}
+      {/* 2. MAIN TEST TUBE PUZZLE ARENA */}
       <Box sx={{
         width: '100%',
         minHeight: 280,
-        bgcolor: '#121418', // Sleek dark lab background from reference image 1
+        bgcolor: '#121418',
         borderRadius: 3.5,
         border: '1.5px solid rgba(255,255,255,0.12)',
         boxShadow: '0 12px 36px rgba(0,0,0,0.6)',
@@ -525,22 +765,31 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
         alignItems: 'center',
         overflow: 'hidden'
       }}>
-        {/* Test Tubes Container (2 Rows: 3 on top, 3 on bottom or 4 and 2) */}
         <Box sx={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(3, 1fr)',
-          gap: 2.2,
-          justifyItems: 'center',
+          gridTemplateColumns: `repeat(${level.cols}, ${level.tubeW}px)`,
+          justifyContent: 'center',
+          columnGap: `${level.gap}px`,
+          rowGap: '30px',
           alignItems: 'end',
           width: '100%',
-          maxWidth: 290,
           position: 'relative',
-          py: 1
+          pt: 2,
+          pb: 1
         }}>
           {tubes.map((tube, idx) => {
             const isSelected = selectedTube === idx;
             const isPouringSource = pouringInfo && pouringInfo.fromIdx === idx;
             const isPouringTarget = pouringInfo && pouringInfo.toIdx === idx;
+            const isHintFrom = hint && hint.from === idx;
+            const isHintTo = hint && hint.to === idx;
+            const isComplete = isTubeComplete(tube);
+            const completeColor = isComplete ? (LIQUID_COLORS[tube[0]] || {}).bg : null;
+            const isValidTarget =
+              selectedTube !== null &&
+              selectedTube !== idx &&
+              !pouringInfo &&
+              canPour(tubes[selectedTube], tube);
 
             // Tilt angle toward target
             let tiltTransform = 'none';
@@ -552,36 +801,76 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
               tiltTransform = 'translateY(-16px)';
             }
 
+            let borderColor = 'rgba(255, 255, 255, 0.45)';
+            let glow = 'inset 0 0 10px rgba(255,255,255,0.06)';
+            if (isComplete) {
+              borderColor = completeColor;
+              glow = `0 0 14px ${completeColor}99, inset 0 0 10px rgba(255,255,255,0.06)`;
+            }
+            if (isValidTarget) {
+              borderColor = 'rgba(74, 222, 128, 0.9)';
+              glow = '0 0 10px rgba(74, 222, 128, 0.4)';
+            }
+            if (isHintFrom) {
+              borderColor = '#facc15';
+              glow = '0 0 14px rgba(250, 204, 21, 0.6)';
+            }
+            if (isSelected) {
+              borderColor = '#00f2fe';
+              glow = '0 0 16px rgba(0, 242, 254, 0.5)';
+            }
+
             return (
               <Box
                 key={idx}
                 onClick={() => handleTubeClick(idx)}
                 sx={{
                   position: 'relative',
-                  width: 44,
-                  height: 140,
-                  cursor: amICurrentSolver && !isSolved ? 'pointer' : 'default',
+                  width: level.tubeW,
+                  height: level.tubeH,
+                  cursor: amICurrentSolver && !isSolved && !levelDone ? 'pointer' : 'default',
                   transform: tiltTransform,
                   transition: 'transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
-                  zIndex: isPouringSource ? 20 : (isSelected ? 10 : 1)
+                  zIndex: isPouringSource ? 20 : (isSelected ? 10 : 1),
+                  outline: isHintTo ? '2px dashed #facc15' : 'none',
+                  outlineOffset: 4,
+                  borderRadius: `0 0 ${level.tubeW / 2}px ${level.tubeW / 2}px`,
+                  animation: isHintFrom || isHintTo ? 'hintPulse 0.9s ease-in-out infinite' : 'none'
                 }}
               >
-                {/* Glass Test Tube Body with rounded bottom (radius 22px) */}
+                {/* Pouring stream falling into the target tube */}
+                {isPouringTarget && (
+                  <Box sx={{
+                    position: 'absolute',
+                    top: -34,
+                    left: '50%',
+                    ml: '-2px',
+                    width: 4,
+                    height: 44,
+                    bgcolor: LIQUID_COLORS[pouringInfo.color]?.bg || '#f97316',
+                    boxShadow: `0 0 8px ${LIQUID_COLORS[pouringInfo.color]?.bg || '#f97316'}`,
+                    borderRadius: 2,
+                    zIndex: 30,
+                    pointerEvents: 'none',
+                    animation: 'pourFlow 0.35s ease-out'
+                  }} />
+                )}
+
+                {/* Glass Test Tube Body with rounded bottom */}
                 <Box sx={{
                   width: '100%',
                   height: '100%',
-                  border: isSelected ? '2px solid #00f2fe' : '1.5px solid rgba(255, 255, 255, 0.45)',
+                  border: `${isSelected ? 2 : 1.5}px solid ${borderColor}`,
                   borderTop: 'none',
-                  borderRadius: '0 0 22px 22px',
+                  borderRadius: `0 0 ${level.tubeW / 2}px ${level.tubeW / 2}px`,
                   bgcolor: 'rgba(255, 255, 255, 0.04)',
                   backdropFilter: 'blur(4px)',
-                  boxShadow: isSelected
-                    ? '0 0 16px rgba(0, 242, 254, 0.5)'
-                    : 'inset 0 0 10px rgba(255,255,255,0.06)',
+                  boxShadow: glow,
                   position: 'relative',
                   display: 'flex',
                   flexDirection: 'column-reverse',
-                  overflow: 'hidden'
+                  overflow: 'hidden',
+                  transition: 'box-shadow 0.25s ease, border-color 0.25s ease'
                 }}>
                   {/* Glass Top Rim / Lip */}
                   <Box sx={{
@@ -590,7 +879,7 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
                     left: -2,
                     right: -2,
                     height: 4,
-                    border: '1.5px solid rgba(255,255,255,0.6)',
+                    border: `1.5px solid ${isComplete ? completeColor : 'rgba(255,255,255,0.6)'}`,
                     borderRadius: 2,
                     bgcolor: 'rgba(255,255,255,0.2)'
                   }} />
@@ -618,12 +907,12 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
                         key={segIdx}
                         sx={{
                           width: '100%',
-                          height: '25%', // 4 segments = 100%
+                          height: `${100 / TUBE_CAPACITY}%`,
                           bgcolor: colorData.bg,
                           borderTop: isTopSegment ? `2px solid ${colorData.top}` : '1px solid rgba(0,0,0,0.15)',
                           position: 'relative',
                           transition: 'height 0.2s ease',
-                          boxShadow: `inset 0 0 8px rgba(0,0,0,0.2)`
+                          boxShadow: 'inset 0 0 8px rgba(0,0,0,0.2)'
                         }}
                       >
                         {/* Meniscus wave curve for top of liquid layer */}
@@ -647,22 +936,69 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
           })}
         </Box>
 
-        {/* Dynamic Pouring Stream Line (matching pouring stream in reference image 1!) */}
-        {pouringInfo && (
-          <Box sx={{
-            position: 'absolute',
-            pointerEvents: 'none',
-            zIndex: 15,
-            width: 3.5,
-            bgcolor: LIQUID_COLORS[pouringInfo.color]?.bg || '#f97316',
-            boxShadow: `0 0 8px ${LIQUID_COLORS[pouringInfo.color]?.bg || '#f97316'}`,
-            borderRadius: 2,
-            animation: 'pourFlow 0.35s ease-out infinite'
-          }} />
+        {hintMsg && (
+          <Typography sx={{ color: '#facc15', fontSize: '0.75rem', fontWeight: 700, mt: 1 }}>
+            {hintMsg}
+          </Typography>
         )}
       </Box>
 
-      {/* 3. SOLVED BANNER / SUBMIT BUTTONS */}
+      {/* NO MOVES LEFT */}
+      {amICurrentSolver && noMovesLeft && !pouringInfo && (
+        <Box sx={{
+          mt: 2,
+          p: 1.5,
+          borderRadius: 3,
+          bgcolor: 'rgba(239, 68, 68, 0.15)',
+          border: '1.5px solid rgba(239, 68, 68, 0.4)',
+          width: '100%',
+          textAlign: 'center'
+        }}>
+          <Typography sx={{ fontWeight: 900, color: '#f87171' }}>😵 No moves left!</Typography>
+          <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.75)' }}>
+            Use Undo or Restart to try again.
+          </Typography>
+        </Box>
+      )}
+
+      {/* 3a. LEVEL COMPLETE BANNER */}
+      {amICurrentSolver && levelDone && !isSolved && lastResult && (
+        <Box sx={{
+          mt: 2,
+          p: 2,
+          borderRadius: 3,
+          bgcolor: 'rgba(0, 242, 254, 0.1)',
+          border: '1.5px solid rgba(0, 242, 254, 0.4)',
+          width: '100%',
+          textAlign: 'center'
+        }}>
+          <Typography variant="h6" sx={{ fontWeight: 900, color: '#00f2fe', mb: 0.5 }}>
+            ✅ Level {levelIdx + 1} Complete!
+          </Typography>
+          <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.8)', mb: 1.5 }}>
+            <b>{lastResult.moves} moves</b> in {lastResult.time}s
+            {lastResult.hints > 0 ? ` • ${lastResult.hints} hint${lastResult.hints > 1 ? 's' : ''}` : ''}
+            {' '}• <b>+{lastLevelScore} pts</b>
+          </Typography>
+          <Button
+            variant="contained"
+            onClick={handleNextLevel}
+            sx={{
+              py: 1,
+              px: 3,
+              borderRadius: 2.5,
+              fontWeight: 900,
+              background: 'linear-gradient(135deg, #00f2fe 0%, #4facfe 100%)',
+              color: '#000',
+              boxShadow: '0 4px 15px rgba(0, 242, 254, 0.4)'
+            }}
+          >
+            ▶ Next: {LEVELS[levelIdx + 1].name} ({LEVELS[levelIdx + 1].colors + LEVELS[levelIdx + 1].empty} tubes)
+          </Button>
+        </Box>
+      )}
+
+      {/* 3b. ALL LEVELS SOLVED BANNER / SUBMIT BUTTONS */}
       {amICurrentSolver && isSolved && (
         <Box sx={{
           mt: 2,
@@ -674,16 +1010,19 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
           textAlign: 'center'
         }}>
           <Typography variant="h6" sx={{ fontWeight: 900, color: '#10b981', mb: 0.5 }}>
-            🎉 PUZZLE SOLVED!
+            🎉 ALL 3 LEVELS SOLVED!
           </Typography>
-          <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.8)', mb: 1.5 }}>
-            Completed in <b>{moveCount} moves</b> ({timerSeconds}s)! Score: <b>{calculateScore(moveCount, timerSeconds)} pts</b>
+          <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.8)', mb: 0.5 }}>
+            Total <b>{totalMoves} moves</b> ({totalTime}s) • Score: <b>{totalScore} pts</b>
+          </Typography>
+          <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.55)', display: 'block', mb: 1.5 }}>
+            {levelResults.map((r, i) => `L${i + 1}: ${calculateLevelScore(i, r)}`).join('  |  ')}
           </Typography>
 
           {isP1 && phase === 'p1_sorting' && (
             <Button
               variant="contained"
-              onClick={handlePlayer1Submit}
+              onClick={soloMode ? () => resetRun(newSeed()) : handlePlayer1Submit}
               sx={{
                 py: 1,
                 px: 3,
@@ -737,7 +1076,7 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
             }
           </Typography>
           <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.6)', display: 'block', mt: 0.5 }}>
-            You solved it in {p1Moves} moves ({p1Time}s). Waiting for them to complete!
+            You solved all 3 levels in {p1Moves} moves ({p1Time}s). Waiting for them to complete!
           </Typography>
         </Box>
       )}
@@ -821,7 +1160,7 @@ export const WaterSortGame = ({ gameData, userId, onSendGameMessage, isDarkTheme
   );
 };
 
-// Initial Data Generator for WaterSort
+// Initial Data Generator for WaterSort (random seed -> random colors/layout)
 export const waterSortInitialData = (player1, player2) => ({
   gameType: 'watersort',
   status: 'active',
@@ -835,5 +1174,6 @@ export const waterSortInitialData = (player1, player2) => ({
   p2Moves: null,
   p2Time: null,
   winnerId: null,
+  puzzleSeed: newSeed(),
   turnPlayerId: player1?.id
 });

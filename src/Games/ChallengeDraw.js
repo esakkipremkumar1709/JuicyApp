@@ -644,7 +644,8 @@ export const ChallengeDrawGame = ({
     userId,
     onSendGameMessage,
     isDarkTheme = true,
-    soloMode = false
+    soloMode = false,
+    onScoreUpdate
 }) => {
     const {
         player1,
@@ -688,6 +689,17 @@ export const ChallengeDrawGame = ({
     const [deckIndex, setDeckIndex] = useState(0);
     const [level, setLevel] = useState(1);
     const [score, setScore] = useState(0);
+
+    // Broadcast live solo score to parent hub without affecting 2-player mode
+    useEffect(() => {
+        if (!isSolo) return;
+        if (onScoreUpdate && typeof onScoreUpdate === 'function') {
+            onScoreUpdate(score);
+        }
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('juicy_game_score_update', { detail: { score } }));
+        }
+    }, [isSolo, score, onScoreUpdate]);
     const [timeLeft, setTimeLeft] = useState(LEVEL_TIME);
     const [drawnCount, setDrawnCount] = useState(0);
     const [gameState, setGameState] = useState('ready'); // 'ready' | 'playing' | 'gameover' | 'level_clear'

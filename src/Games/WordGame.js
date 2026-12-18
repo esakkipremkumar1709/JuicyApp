@@ -281,7 +281,7 @@ class WordGameAudioSynthesizer {
   }
 }
 
-export const WordGame = ({ gameData, userId, onSendGameMessage, isDarkTheme, soloMode = false }) => {
+export const WordGame = ({ gameData, userId, onSendGameMessage, isDarkTheme, soloMode = false, onScoreUpdate }) => {
   const {
     player1,
     player2,
@@ -451,6 +451,18 @@ export const WordGame = ({ gameData, userId, onSendGameMessage, isDarkTheme, sol
   const calculateScore = (wordsFoundCount, timeSec) => {
     return Math.max(100, wordsFoundCount * 120 + Math.max(0, 500 - timeSec * 5));
   };
+
+  // Broadcast live solo score to parent hub without affecting 2-player mode
+  useEffect(() => {
+    if (!soloMode) return;
+    const liveScore = foundWords.length > 0 ? calculateScore(foundWords.length, timerSeconds) : 0;
+    if (onScoreUpdate && typeof onScoreUpdate === 'function') {
+      onScoreUpdate(liveScore);
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('juicy_game_score_update', { detail: { score: liveScore } }));
+    }
+  }, [soloMode, foundWords.length, timerSeconds, onScoreUpdate]);
 
   // Player 1 Submits Score
   const handlePlayer1Submit = () => {

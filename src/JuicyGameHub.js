@@ -17,6 +17,7 @@ import ReplayIcon from '@mui/icons-material/Replay';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { API_BASE_URL } from './config/apiConfig';
+import { useSocket } from './context/socketContext';
 import logoImage from './logo/juicee2.png';
 
 import highstrikerImg from './gameimgs/highstriker.png';
@@ -176,10 +177,77 @@ const saveGlobalBoard = (b) => {
   } catch { }
 };
 
+const pendingScorePosts = new Map();
+
+const postScoreToBackend = (gameId, userId, username, profilePic, score) => {
+  const uid = userId ? String(userId) : '';
+  if (!uid || uid === 'guest' || uid === 'solo_guest' || !(Number(score) > 0)) {
+    return Promise.resolve(null);
+  }
+
+  const numericScore = Number(score);
+  const key = `${gameId}:${uid}`;
+
+  const reqPromise = fetch(`${API_BASE_URL}/api/games/score`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      gameId,
+      userId: uid,
+      username: username || 'You',
+      profilePic: profilePic || '',
+      score: numericScore
+    })
+  })
+    .then(async (res) => {
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status} ${errText}`);
+      }
+      return res.json();
+    })
+    .then((data) => {
+      if (data?.success) {
+        const currentBoard = loadGlobalBoard();
+        if (currentBoard[gameId]) {
+          const entry = currentBoard[gameId].find((e) => String(e.userId) === uid);
+          if (entry && entry.score <= Math.max(numericScore, Number(data.bestScore || 0))) {
+            if (data.timestamp) entry.timestamp = data.timestamp;
+            if (typeof data.bestScore === 'number' && data.bestScore > entry.score) {
+              entry.score = data.bestScore;
+            }
+            entry.syncedToDb = true;
+            saveGlobalBoard(currentBoard);
+          }
+        }
+      }
+      return data;
+    })
+    .catch((err) => {
+      console.warn('Database score save note:', err?.message);
+      return null;
+    })
+    .finally(() => {
+      if (pendingScorePosts.get(key) === reqPromise) {
+        pendingScorePosts.delete(key);
+      }
+    });
+
+  pendingScorePosts.set(key, reqPromise);
+  return reqPromise;
+};
+
 // Syncs remote MongoDB database leaderboard with localStorage and purges expired items on both
 export const syncGlobalBoardWithDB = async (userId) => {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/games/leaderboard`);
+    if (pendingScorePosts.size > 0) {
+      await Promise.allSettled(Array.from(pendingScorePosts.values()));
+    }
+
+    const resolvedUid = userId || (typeof window !== 'undefined' ? localStorage.getItem('userId') : null);
+    const uidStr = resolvedUid ? String(resolvedUid) : null;
+
+    const res = await fetch(`${API_BASE_URL}/api/games/leaderboard`, { cache: 'no-store' });
     if (!res.ok) return null;
     const data = await res.json();
     if (!data?.success || !data.leaderboard) return null;
@@ -188,6 +256,7 @@ export const syncGlobalBoardWithDB = async (userId) => {
     const now = Date.now();
     const localBoard = loadGlobalBoard();
     const mergedBoard = {};
+    const unsyncedToPush = [];
 
     SOLO_GAMES.forEach(g => {
       const gId = g.id;
@@ -195,21 +264,37 @@ export const syncGlobalBoardWithDB = async (userId) => {
       const localEntries = Array.isArray(localBoard[gId]) ? localBoard[gId] : [];
 
       const userMap = {};
+      const dbScoreByUser = {};
 
-      // 1. Process DB entries (server actively deleted expired scores > 7 days)
+      // 1. Process DB entries (keep highest per user in case of duplicate rows)
       dbEntries.forEach(e => {
         const t = e.timestamp || now;
+        const entryUid = String(e.userId);
         if ((now - t) < SEVEN_DAYS_MS) {
-          userMap[e.userId] = { ...e, timestamp: t };
+          if (dbScoreByUser[entryUid] === undefined || e.score > dbScoreByUser[entryUid]) {
+            dbScoreByUser[entryUid] = e.score;
+            userMap[entryUid] = { ...e, userId: entryUid, timestamp: t, syncedToDb: true };
+          }
         }
       });
 
       // 2. Process local entries (keep only active <= 7 days)
       localEntries.forEach(e => {
         const t = e.timestamp || now;
+        const entryUid = String(e.userId);
         if ((now - t) < SEVEN_DAYS_MS) {
-          if (!userMap[e.userId] || e.score > userMap[e.userId].score) {
-            userMap[e.userId] = { ...e, timestamp: t };
+          const dbScore = dbScoreByUser[entryUid];
+          if (dbScore === undefined || e.score > dbScore) {
+            userMap[entryUid] = { ...e, userId: entryUid, timestamp: t, syncedToDb: false };
+            if (uidStr && uidStr !== 'guest' && uidStr !== 'solo_guest' && entryUid === uidStr) {
+              unsyncedToPush.push({
+                gameId: gId,
+                userId: uidStr,
+                username: e.username,
+                profilePic: e.profilePic,
+                score: e.score
+              });
+            }
           }
         }
       });
@@ -222,12 +307,23 @@ export const syncGlobalBoardWithDB = async (userId) => {
     // Save cleaned merged board to localStorage (all expired items removed)
     saveGlobalBoard(mergedBoard);
 
+    // Push any local-only or higher local scores for the current user to backend
+    if (unsyncedToPush.length > 0) {
+      await Promise.allSettled(
+        unsyncedToPush.map(item =>
+          postScoreToBackend(item.gameId, item.userId, item.username, item.profilePic, item.score)
+        )
+      );
+    }
+
+    const latestBoard = loadGlobalBoard();
+
     // Sync my best scores to local storage as well
-    if (userId && userId !== 'guest' && userId !== 'solo_guest') {
+    if (uidStr && uidStr !== 'guest' && uidStr !== 'solo_guest') {
       const currentSolo = loadSoloScores();
       let changed = false;
       SOLO_GAMES.forEach(g => {
-        const myEntry = mergedBoard[g.id]?.find(e => e.userId === userId);
+        const myEntry = latestBoard[g.id]?.find(e => String(e.userId) === uidStr);
         if (myEntry && myEntry.score > (currentSolo[g.id] || 0)) {
           currentSolo[g.id] = myEntry.score;
           changed = true;
@@ -238,7 +334,7 @@ export const syncGlobalBoardWithDB = async (userId) => {
       }
     }
 
-    return mergedBoard;
+    return latestBoard;
   } catch (err) {
     console.warn('Leaderboard DB sync note:', err?.message);
     return null;
@@ -247,6 +343,9 @@ export const syncGlobalBoardWithDB = async (userId) => {
 
 // Delete score from BOTH Database and LocalStorage simultaneously
 export const deleteScoreBoth = async (gameId, userId) => {
+  const resolvedUid = userId || (typeof window !== 'undefined' ? localStorage.getItem('userId') : null);
+  const uidStr = resolvedUid ? String(resolvedUid) : '';
+
   try {
     // 1. Delete from LocalStorage immediately
     const solo = JSON.parse(localStorage.getItem(LS_SCORES_KEY) || '{}');
@@ -260,11 +359,11 @@ export const deleteScoreBoth = async (gameId, userId) => {
     const board = loadGlobalBoard();
     if (gameId && gameId !== 'all') {
       if (board[gameId]) {
-        board[gameId] = board[gameId].filter(e => e.userId !== userId);
+        board[gameId] = board[gameId].filter(e => String(e.userId) !== uidStr);
       }
     } else {
       Object.keys(board).forEach(k => {
-        board[k] = board[k].filter(e => e.userId !== userId);
+        board[k] = board[k].filter(e => String(e.userId) !== uidStr);
       });
     }
     saveGlobalBoard(board);
@@ -273,12 +372,12 @@ export const deleteScoreBoth = async (gameId, userId) => {
   }
 
   // 2. Delete from Database simultaneously
-  if (userId && userId !== 'guest' && userId !== 'solo_guest') {
+  if (uidStr && uidStr !== 'guest' && uidStr !== 'solo_guest') {
     try {
       await fetch(`${API_BASE_URL}/api/games/score`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ gameId, userId })
+        body: JSON.stringify({ gameId, userId: uidStr })
       });
     } catch (e) {
       console.warn('Database score delete error:', e);
@@ -288,10 +387,14 @@ export const deleteScoreBoth = async (gameId, userId) => {
 
 // Records score to LocalStorage AND MongoDB Database with synchronized 7-day TTL expiration
 const recordGlobalScore = (gameId, userId, username, profilePic, score) => {
+  const uid = userId ? String(userId) : 'guest';
   const board = loadGlobalBoard();
   if (!board[gameId]) board[gameId] = [];
   const now = Date.now();
-  const idx = board[gameId].findIndex(e => e.userId === userId);
+  const idx = board[gameId].findIndex(e => String(e.userId) === uid);
+
+  let scoreToSync = score;
+  let shouldSyncToBackend = false;
 
   if (idx >= 0) {
     if (score > board[gameId][idx].score) {
@@ -300,52 +403,40 @@ const recordGlobalScore = (gameId, userId, username, profilePic, score) => {
         score,
         username,
         profilePic,
-        timestamp: now
+        timestamp: now,
+        syncedToDb: false
       };
+      shouldSyncToBackend = true;
     } else {
       board[gameId][idx] = {
         ...board[gameId][idx],
         username,
         profilePic
       };
+      if (!board[gameId][idx].syncedToDb) {
+        scoreToSync = board[gameId][idx].score;
+        shouldSyncToBackend = true;
+      }
     }
   } else {
     board[gameId].push({
-      userId,
+      userId: uid,
       username,
       profilePic,
       score,
-      timestamp: now
+      timestamp: now,
+      syncedToDb: false
     });
+    shouldSyncToBackend = true;
   }
 
   board[gameId].sort((a, b) => b.score - a.score);
   board[gameId] = board[gameId].slice(0, 50);
   saveGlobalBoard(board);
 
-  // Synchronously record to MongoDB Database (same 7-day TTL expiration)
-  if (userId && userId !== 'guest' && userId !== 'solo_guest') {
-    fetch(`${API_BASE_URL}/api/games/score`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ gameId, userId, username, profilePic, score })
-    })
-      .then(res => res.json())
-      .then(data => {
-        if (data?.success && data.timestamp) {
-          const currentBoard = loadGlobalBoard();
-          if (currentBoard[gameId]) {
-            const entry = currentBoard[gameId].find(e => e.userId === userId);
-            if (entry && entry.score === score) {
-              entry.timestamp = data.timestamp;
-              saveGlobalBoard(currentBoard);
-            }
-          }
-        }
-      })
-      .catch(err => {
-        console.warn('Database score save note:', err?.message);
-      });
+  // Record to MongoDB Database (same 7-day TTL expiration)
+  if (shouldSyncToBackend && uid && uid !== 'guest' && uid !== 'solo_guest') {
+    postScoreToBackend(gameId, uid, username, profilePic, scoreToSync);
   }
 
   return board;
@@ -567,6 +658,7 @@ const RankMedal = ({ rank, t }) => {
 };
 
 const GlobalLeaderboard = ({ gameId, userId, onClose, t }) => {
+  const socket = useSocket();
   const [selectedGame, setSelectedGame] = useState(gameId || SOLO_GAMES[0].id);
   const [board, setBoard] = useState(() => getBoardFor(loadGlobalBoard(), selectedGame));
   const [isSyncing, setIsSyncing] = useState(false);
@@ -591,6 +683,29 @@ const GlobalLeaderboard = ({ gameId, userId, onClose, t }) => {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Live refresh when another user updates a score, tab regains focus, or periodically
+  useEffect(() => {
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') loadData();
+    };
+    window.addEventListener('focus', loadData);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    const pollId = setInterval(loadData, 15000);
+
+    if (socket) {
+      socket.on('gameLeaderboardUpdated', loadData);
+    }
+
+    return () => {
+      window.removeEventListener('focus', loadData);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      clearInterval(pollId);
+      if (socket) {
+        socket.off('gameLeaderboardUpdated', loadData);
+      }
+    };
+  }, [loadData, socket]);
 
   const isOverall = selectedGame === OVERALL_ID;
   const currentGame = isOverall ? OVERALL_META : SOLO_GAMES.find(g => g.id === selectedGame);
@@ -617,6 +732,15 @@ const GlobalLeaderboard = ({ gameId, userId, onClose, t }) => {
               {isOverall ? 'All games combined · Total points (last 7 days)' : `${currentGame?.label} · Top Scores (Saved for 7 days in DB & Local)`}
             </Typography>
           </Box>
+          <Tooltip title="Refresh leaderboard" placement="left">
+            <IconButton
+              onClick={loadData}
+              aria-label="Refresh leaderboard"
+              sx={{ color: '#fff', bgcolor: 'rgba(255,255,255,0.18)', p: 0.8, '&:hover': { bgcolor: 'rgba(255,255,255,0.3)' }, ...t.goldBtnSx }}
+            >
+              <RefreshIcon />
+            </IconButton>
+          </Tooltip>
           <Tooltip title="Select game" placement="left">
             <IconButton
               onClick={(e) => setMenuAnchor(e.currentTarget)}
@@ -848,18 +972,47 @@ const extractGameScore = (newData) => {
   return 0;
 };
 
-const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, onClose, onScoreUpdate, onOpenLeaderboard, t }) => {
+const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, onClose, onScoreUpdate, onOpenLeaderboard, arenaCloseRef, t }) => {
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [arenaKey, setArenaKey] = useState(0);
   const [gameData, setGameData] = useState(() => createSoloInitialData(game, userId, username, profilePic));
   const [isGameOver, setIsGameOver] = useState(false);
+  const [isClosedEarly, setIsClosedEarly] = useState(false);
   const [lastScore, setLastScore] = useState(0);
   const [isNewRecord, setIsNewRecord] = useState(false);
+  const isGameOverRef = useRef(false);
+  const isClosedEarlyRef = useRef(false);
+  const liveScoreRef = useRef(0);
 
   const GameComponent = game.Component;
 
+  const handleLiveScoreUpdate = useCallback((value) => {
+    if (isGameOverRef.current || isClosedEarlyRef.current) return;
+    const n = Number(value);
+    if (Number.isFinite(n) && n >= 0) {
+      liveScoreRef.current = n;
+    }
+  }, []);
+
+  useEffect(() => {
+    const onGlobalScore = (e) => {
+      if (isGameOverRef.current || isClosedEarlyRef.current) return;
+      const raw = e?.detail?.score !== undefined ? e.detail.score : e?.detail;
+      const n = Number(raw);
+      if (Number.isFinite(n) && n >= 0) {
+        liveScoreRef.current = n;
+      }
+    };
+    window.addEventListener('juicy_game_score_update', onGlobalScore);
+    return () => window.removeEventListener('juicy_game_score_update', onGlobalScore);
+  }, []);
+
   const handlePlayAgain = useCallback(() => {
+    isGameOverRef.current = false;
+    isClosedEarlyRef.current = false;
+    liveScoreRef.current = 0;
     setIsGameOver(false);
+    setIsClosedEarly(false);
     setIsNewRecord(false);
     setLastScore(0);
     setGameData(createSoloInitialData(game, userId, username, profilePic));
@@ -867,6 +1020,8 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
   }, [game, userId, username, profilePic]);
 
   const handleMsg = useCallback((newData) => {
+    // Ignore late callbacks if game over or early close already happened
+    if (isGameOverRef.current || isClosedEarlyRef.current) return;
     setGameData(newData);
     const score = extractGameScore(newData);
     setLastScore(score);
@@ -878,8 +1033,38 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
       }
     }
     // Any message sent by a game component indicates the round or run is finished
+    isGameOverRef.current = true;
     setIsGameOver(true);
   }, [game.id, myBestScore, onScoreUpdate]);
+
+  const handleRequestClose = useCallback(() => {
+    if (!isGameOverRef.current) {
+      // Closed mid-game before finishing: show Game Over with earned score, but do not update DB/leaderboard
+      isClosedEarlyRef.current = true;
+      isGameOverRef.current = true;
+      setIsClosedEarly(true);
+      setIsGameOver(true);
+      setLastScore(liveScoreRef.current || 0);
+      setIsNewRecord(false);
+      return 'gameover';
+    }
+    onClose();
+    return 'grid';
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!arenaCloseRef) return;
+    arenaCloseRef.current = () => {
+      if (menuAnchor) {
+        setMenuAnchor(null);
+        return 'menu';
+      }
+      return handleRequestClose();
+    };
+    return () => {
+      arenaCloseRef.current = null;
+    };
+  }, [arenaCloseRef, menuAnchor, handleRequestClose]);
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', background: '#0a0a0a', overflow: 'hidden', position: 'relative' }}>
@@ -895,7 +1080,7 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
         '@media (orientation: landscape) and (max-height: 500px)': { pt: `calc(${SAFE_TOP} + 4px)`, pb: 0.5 }
       }}>
         <Box sx={{ maxWidth: CONTENT_MAX_WIDTH, mx: 'auto', display: 'flex', alignItems: 'center', gap: { xs: 1.1, sm: 1.6 } }}>
-          <IconButton onClick={onClose} aria-label="Back" sx={{ color: '#fff', bgcolor: 'rgba(255,255,255,0.18)', p: 0.7, '&:hover': { bgcolor: 'rgba(255,255,255,0.3)' }, ...t.goldBtnSx }}>
+          <IconButton onClick={handleRequestClose} aria-label="Back" sx={{ color: '#fff', bgcolor: 'rgba(255,255,255,0.18)', p: 0.7, '&:hover': { bgcolor: 'rgba(255,255,255,0.3)' }, ...t.goldBtnSx }}>
             <ArrowBackIcon />
           </IconButton>
           <Box component="img" src={game.image} alt="" sx={{ width: { xs: 34, sm: 42 }, height: { xs: 34, sm: 42 }, borderRadius: '10px', objectFit: 'cover', border: '2px solid rgba(255,255,255,0.55)' }} />
@@ -947,7 +1132,7 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
               { label: 'Play Again', icon: <ReplayIcon fontSize="small" />, onClick: handlePlayAgain },
               { label: `${game.label} Leaderboard`, icon: <LeaderboardIcon fontSize="small" />, onClick: () => onOpenLeaderboard && onOpenLeaderboard() },
               { divider: true },
-              { label: 'Back to Games', icon: <ArrowBackIcon fontSize="small" />, onClick: onClose },
+              { label: 'Back to Games', icon: <ArrowBackIcon fontSize="small" />, onClick: handleRequestClose },
             ]}
           />
         </Box>
@@ -964,12 +1149,13 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
         justifyContent: 'center',
         pb: SAFE_BOTTOM
       }}>
-        {GameComponent ? (
+        {!isGameOver && (GameComponent ? (
           <GameComponent
             key={`${game.id}-${arenaKey}`}
             gameData={gameData}
             userId={userId}
             onSendGameMessage={handleMsg}
+            onScoreUpdate={handleLiveScoreUpdate}
             isDarkTheme={true}
             isLatest={true}
             soloMode={true}
@@ -978,9 +1164,9 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
             <Typography sx={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.9rem' }}>Game not available</Typography>
           </Box>
-        )}
+        ))}
 
-        {/* Solo Game Over Overlay with Play Again Button Only */}
+        {/* Solo Game Over Overlay */}
         {isGameOver && (
           <Box sx={{
             position: 'absolute',
@@ -1008,13 +1194,28 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
               height: { xs: 72, sm: 92 },
               borderRadius: '22px',
               overflow: 'hidden',
-              border: `3px solid ${PRIMARY}`,
-              boxShadow: `0 8px 32px ${primaryA(0.55)}`,
+              border: `3px solid ${isClosedEarly ? '#ef4444' : PRIMARY}`,
+              boxShadow: `0 8px 32px ${isClosedEarly ? 'rgba(239, 68, 68, 0.5)' : primaryA(0.55)}`,
               flexShrink: 0,
               '@media (orientation: landscape) and (max-height: 500px)': { width: 48, height: 48 }
             }}>
               <Box component="img" src={game.image} alt="" sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             </Box>
+
+            {isClosedEarly && (
+              <Chip
+                label="GAME OVER"
+                size="small"
+                sx={{
+                  bgcolor: 'rgba(239, 68, 68, 0.2)',
+                  color: '#fca5a5',
+                  border: '1px solid rgba(239, 68, 68, 0.55)',
+                  fontWeight: 900,
+                  fontSize: '0.78rem',
+                  letterSpacing: 1.5
+                }}
+              />
+            )}
 
             <Typography sx={{ fontSize: { xs: '1.4rem', sm: '1.8rem' }, fontWeight: 900, color: '#fff', textAlign: 'center' }}>
               {game.label}
@@ -1022,7 +1223,7 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
 
             <Box sx={{
               background: 'rgba(255,255,255,0.06)',
-              border: `1.5px solid ${primaryA(0.45)}`,
+              border: `1.5px solid ${isClosedEarly ? 'rgba(239, 68, 68, 0.45)' : primaryA(0.45)}`,
               borderRadius: '20px',
               px: { xs: 3.5, sm: 5 },
               py: { xs: 1.8, sm: 2.4 },
@@ -1030,12 +1231,16 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
               minWidth: { xs: 190, sm: 240 }
             }}>
               <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: 'rgba(255,255,255,0.65)', letterSpacing: 1 }}>
-                FINAL SCORE
+                {isClosedEarly ? 'YOUR SCORE' : 'FINAL SCORE'}
               </Typography>
               <Typography sx={{ fontSize: { xs: '2.2rem', sm: '2.8rem' }, fontWeight: 900, color: '#FFD700', lineHeight: 1.2 }}>
                 {lastScore.toLocaleString()}
               </Typography>
-              {isNewRecord && (
+              {isClosedEarly ? (
+                <Typography sx={{ mt: 0.8, fontSize: '0.72rem', fontWeight: 700, color: '#fca5a5' }}>
+                  Closed early · Score not saved in database
+                </Typography>
+              ) : isNewRecord && (
                 <Chip
                   icon={<EmojiEventsIcon sx={{ fontSize: 14, color: '#1a0800 !important' }} />}
                   label="NEW BEST RECORD!"
@@ -1045,35 +1250,51 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
               )}
             </Box>
 
-            {/* ONLY Play Again Button */}
-            <Button
-              variant="contained"
-              onClick={handlePlayAgain}
-              startIcon={<ReplayIcon sx={{ fontSize: 20 }} />}
-              sx={{
-                mt: 1,
-                px: { xs: 4, sm: 5 },
-                py: 1.3,
-                borderRadius: '18px',
-                fontWeight: 900,
-                fontSize: '1rem',
-                background: t.gradient,
-                boxShadow: `0 10px 26px -6px ${primaryA(0.6)}`,
-                textTransform: 'none',
-                color: '#fff',
-                '&:hover': {
+            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, mt: 1 }}>
+              <Button
+                variant="contained"
+                onClick={handlePlayAgain}
+                startIcon={<ReplayIcon sx={{ fontSize: 20 }} />}
+                sx={{
+                  px: { xs: 4, sm: 5 },
+                  py: 1.3,
+                  borderRadius: '18px',
+                  fontWeight: 900,
+                  fontSize: '1rem',
                   background: t.gradient,
-                  transform: 'translateY(-2px)',
-                  boxShadow: `0 14px 30px -6px ${primaryA(0.75)}`
-                },
-                ...(t.isChristmas ? {
-                  ...t.goldBtnSx,
-                  '&:hover': { ...t.goldBtnSx['&:hover'], transform: 'translateY(-2px)' }
-                } : {})
-              }}
-            >
-              Play Again
-            </Button>
+                  boxShadow: `0 10px 26px -6px ${primaryA(0.6)}`,
+                  textTransform: 'none',
+                  color: '#fff',
+                  '&:hover': {
+                    background: t.gradient,
+                    transform: 'translateY(-2px)',
+                    boxShadow: `0 14px 30px -6px ${primaryA(0.75)}`
+                  },
+                  ...(t.isChristmas ? {
+                    ...t.goldBtnSx,
+                    '&:hover': { ...t.goldBtnSx['&:hover'], transform: 'translateY(-2px)' }
+                  } : {})
+                }}
+              >
+                Play Again
+              </Button>
+              {isClosedEarly && (
+                <Button
+                  variant="text"
+                  onClick={onClose}
+                  startIcon={<ArrowBackIcon sx={{ fontSize: 18 }} />}
+                  sx={{
+                    color: 'rgba(255,255,255,0.78)',
+                    fontWeight: 700,
+                    fontSize: '0.88rem',
+                    textTransform: 'none',
+                    '&:hover': { color: '#fff', bgcolor: 'rgba(255,255,255,0.08)' }
+                  }}
+                >
+                  Back to Games
+                </Button>
+              )}
+            </Box>
           </Box>
         )}
       </Box>
@@ -1106,7 +1327,7 @@ export const getOverallTopPlayer = () => {
   } catch { return null; }
 };
 
-// Returns top-3 overall champions — includes ANY player with a top-3 finish in any game
+// Returns the top-3 overall players (same order as the Overall leaderboard: total points)
 export const getTop3Players = () => {
   try {
     const board = loadGlobalBoard();
@@ -1124,21 +1345,50 @@ export const getTop3Players = () => {
         s.ts = Math.max(s.ts, e.timestamp || 0);
       });
     });
-    // Include every player who appears in ANY game's top-3 (not just winners)
-    const arr = Object.values(stats).filter(s => s.top3 > 0);
-    if (!arr.length) return [];
-    arr.sort((a, b) => b.wins - a.wins || b.top3 - a.top3 || b.bestScore - a.bestScore || b.ts - a.ts);
-    return arr.slice(0, 3);
+    // Rank EXACTLY like the Global Leaderboard "Overall (All Games)" view (total points,
+    // 7-day window) so the chat-list banner place always matches the leaderboard place.
+    const overall = buildOverallBoard(board).slice(0, 3);
+    return overall.map((o) => {
+      const st = stats[o.userId];
+      const bestGameMeta = SOLO_GAMES.find((g) => g.label === o.bestGame);
+      return {
+        userId: o.userId,
+        username: o.username || st?.username,
+        profilePic: o.profilePic || st?.profilePic,
+        wins: st ? st.wins : 0,
+        top3: st ? st.top3 : 0,
+        bestScore: o.bestScore,
+        gameLabel: o.bestGame,
+        gameEmoji: bestGameMeta ? bestGameMeta.emoji : '🏆',
+        ts: o.timestamp,
+        points: o.score,
+        games: o.games,
+      };
+    });
   } catch { return []; }
 };
 
 const JuicyGameHub = ({ open, onClose, user, isDarkTheme, initialView }) => {
-  const userId = user?._id || user?.id || 'guest';
-  const username = user?.username || user?.name || 'You';
-  const profilePic = user?.profilePic || user?.profileImage || '';
+  const cachedUser = React.useMemo(() => {
+    if (user && (user._id || user.id)) return user;
+    try {
+      const raw = typeof window !== 'undefined' ? localStorage.getItem('juicy_cached_user') : null;
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }, [user]);
+  const rawUserId = user?._id || user?.id || user?.userId || cachedUser?._id || cachedUser?.id || (typeof window !== 'undefined' ? localStorage.getItem('userId') : null);
+  const userId = rawUserId ? String(rawUserId) : 'guest';
+  const username = user?.username || user?.name || cachedUser?.username || cachedUser?.name || 'You';
+  const profilePic = user?.profilePic || user?.profileImage || cachedUser?.profilePic || cachedUser?.profileImage || '';
   const [view, setView] = useState('grid');
   const [activeGame, setActiveGame] = useState(null);
   const [soloScores, setSoloScores] = useState(loadSoloScores);
+  const soloScoresRef = useRef(soloScores);
+  useEffect(() => {
+    soloScoresRef.current = soloScores;
+  }, [soloScores]);
   const [leaderboardGame, setLeaderboardGame] = useState(null);
   const [menuAnchor, setMenuAnchor] = useState(null);
   // 🎄 Christmas theme detection (same logic as Settings; Christmas is the default theme)
@@ -1167,6 +1417,7 @@ const JuicyGameHub = ({ open, onClose, user, isDarkTheme, initialView }) => {
   }, []);
   const t = React.useMemo(() => getHubTheme(!!isDarkTheme, isChristmasTheme), [isDarkTheme, isChristmasTheme]);
   const openTimeRef = useRef(Date.now());
+  const arenaCloseRef = useRef(null);
 
   useEffect(() => {
     if (open) {
@@ -1195,15 +1446,26 @@ const JuicyGameHub = ({ open, onClose, user, isDarkTheme, initialView }) => {
   }, []);
 
   const handleScoreUpdate = useCallback((gameId, score) => {
-    setSoloScores(prev => {
-      if (score > (prev[gameId] || 0)) {
-        const updated = { ...prev, [gameId]: score };
-        saveSoloScores(updated);
-        recordGlobalScore(gameId, userId, username, profilePic, score);
-        return updated;
-      }
-      return prev;
-    });
+    if (!(score > 0)) return;
+
+    const currentSolo = soloScoresRef.current || {};
+    const prevBest = currentSolo[gameId] || 0;
+
+    if (score > prevBest) {
+      const updated = { ...currentSolo, [gameId]: score };
+      soloScoresRef.current = updated;
+      saveSoloScores(updated);
+      setSoloScores(updated);
+    }
+
+    const currentBoard = loadGlobalBoard();
+    const myEntry = Array.isArray(currentBoard[gameId])
+      ? currentBoard[gameId].find((e) => String(e.userId) === String(userId))
+      : null;
+
+    if (score > prevBest || !myEntry || !myEntry.syncedToDb || score > myEntry.score) {
+      recordGlobalScore(gameId, userId, username, profilePic, Math.max(score, myEntry?.score || 0));
+    }
   }, [userId, username, profilePic]);
 
   const handleOpenLeaderboard = useCallback((game) => {
@@ -1220,8 +1482,76 @@ const JuicyGameHub = ({ open, onClose, user, isDarkTheme, initialView }) => {
     setSoloScores(loadSoloScores());
   }, []);
 
+  // Push a history entry when the Game Hub opens so mobile browser/PWA back fires popstate
+  useEffect(() => {
+    if (open) {
+      window.history.pushState({ juicyGameHub: true }, '');
+    }
+  }, [open]);
+
+  // Handle mobile hardware back button (Capacitor Android via App.js) and browser back (popstate)
+  useEffect(() => {
+    if (!open) return;
+
+    const handleHubBack = () => {
+      if (view === 'arena') {
+        if (arenaCloseRef.current) {
+          return arenaCloseRef.current();
+        }
+        handleBackToGrid();
+        return 'grid';
+      }
+      if (view === 'leaderboard') {
+        handleBackToGrid();
+        return 'grid';
+      }
+      if (menuAnchor) {
+        setMenuAnchor(null);
+        return 'menu';
+      }
+      onClose();
+      return 'closed';
+    };
+
+    const handleHardwareBack = (e) => {
+      if (e.detail?.handled) return;
+      if (e.detail) e.detail.handled = true;
+      handleHubBack();
+    };
+
+    const handlePopState = () => {
+      const result = handleHubBack();
+      if (result === 'grid' || result === 'menu' || result === 'gameover') {
+        window.history.pushState({ juicyGameHub: true }, '');
+      }
+    };
+
+    window.addEventListener('hardwareBack', handleHardwareBack);
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('hardwareBack', handleHardwareBack);
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [open, view, menuAnchor, handleBackToGrid, onClose]);
+
+  const handleDialogClose = useCallback(() => {
+    if (view === 'arena') {
+      if (arenaCloseRef.current) {
+        arenaCloseRef.current();
+      } else {
+        handleBackToGrid();
+      }
+      return;
+    }
+    if (view === 'leaderboard') {
+      handleBackToGrid();
+      return;
+    }
+    onClose();
+  }, [view, handleBackToGrid, onClose]);
+
   return (
-    <Dialog open={open} onClose={onClose} fullScreen PaperProps={{ sx: { background: 'transparent', boxShadow: 'none', m: 0 } }} sx={{ zIndex: 1400 }}>
+    <Dialog open={open} onClose={handleDialogClose} fullScreen PaperProps={{ sx: { background: 'transparent', boxShadow: 'none', m: 0 } }} sx={{ zIndex: 1400 }}>
       <Box sx={{ width: '100%', height: '100dvh', maxHeight: '100%', background: t.bg, display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative' }}>
 
         {view === 'grid' && (
@@ -1308,6 +1638,7 @@ const JuicyGameHub = ({ open, onClose, user, isDarkTheme, initialView }) => {
             onClose={handleBackToGrid}
             onScoreUpdate={handleScoreUpdate}
             onOpenLeaderboard={() => handleOpenLeaderboard(activeGame)}
+            arenaCloseRef={arenaCloseRef}
             t={t}
           />
         )}

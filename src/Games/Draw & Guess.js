@@ -369,7 +369,8 @@ export const DrawAndGuessGame = ({
   userId,
   onSendGameMessage,
   isDarkTheme = false,
-  soloMode = false
+  soloMode = false,
+  onScoreUpdate
 }) => {
   const {
     status = 'active',
@@ -416,6 +417,17 @@ export const DrawAndGuessGame = ({
   const [roundOver, setRoundOver] = useState(false);
   const [soloScore, setSoloScore] = useState(0);
   const [soloRoundIdx, setSoloRoundIdx] = useState(0);
+
+  // Broadcast live solo score to parent hub without affecting 2-player mode
+  useEffect(() => {
+    if (!isSolo) return;
+    if (onScoreUpdate && typeof onScoreUpdate === 'function') {
+      onScoreUpdate(soloScore);
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('juicy_game_score_update', { detail: { score: soloScore } }));
+    }
+  }, [isSolo, soloScore, onScoreUpdate]);
 
   // Guessing State (for Guesser)
   const targetWord = (isSolo ? WORD_BANK[soloRoundIdx % WORD_BANK.length].word : (savedWord || currentPrompt.word)).toUpperCase();
