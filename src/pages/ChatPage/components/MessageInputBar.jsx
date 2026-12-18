@@ -21,6 +21,7 @@ import JerryPanel from './JerryPanel';
 const MessageInputBar = ({
   inputRef,
   isMobile,
+  isKeyboardOpen,
   isDarkTheme,
   isChristmasTheme,
   blockedUsers,
@@ -36,6 +37,7 @@ const MessageInputBar = ({
   recordingPreviewUrl,
   setRecordingPreviewUrl,
   setGameSelectorOpen,
+  hideGameBall,
   juicyGameImg,
   showAttachMenu,
   setShowAttachMenu,
@@ -81,7 +83,7 @@ const MessageInputBar = ({
   return (
               <Box
                 ref={inputRef}
-                className="chat-input-bar-container"
+                className={`chat-input-bar-container${isKeyboardOpen ? ' keyboard-open' : ''}`}
                 sx={{
                   p: 0,
                   borderTop: 'none',
@@ -97,13 +99,15 @@ const MessageInputBar = ({
                   zIndex: 1100,
                   boxShadow: 'none',
                   flexShrink: 0,
-                  pb: isMobile ? 'calc(env(safe-area-inset-bottom, 0px) + 8px) !important' : '8px !important'
+                  pb: isMobile
+                    ? (isKeyboardOpen ? '8px !important' : 'calc(env(safe-area-inset-bottom, 0px) + 8px) !important')
+                    : '8px !important'
                 }}
               >
                 {/* Typing Indicator above type field */}
                 {otherTyping && (
                   <Box sx={{ px: 2, pt: 1.5, pb: 0.5, display: 'flex', alignItems: 'center' }}>
-                    <PenTypingIndicator userName={selectedUser?.name} />
+                    <PenTypingIndicator userName={selectedUser?.name || selectedUser?.username} />
                   </Box>
                 )}
                 {/* Reply Badge (when active, show above input) */}
@@ -275,10 +279,11 @@ const MessageInputBar = ({
                           disableUnderline: true,
                           sx: {
                             px: 1,
-                            fontSize: '0.95rem',
+                            fontSize: isMobile ? '16px' : '0.95rem',
                             color: 'var(--text-color, #000)',
                             '& textarea': {
                               padding: '4px 0',
+                              fontSize: isMobile ? '16px' : '0.95rem',
                             }
                           }
                         }}
@@ -373,6 +378,7 @@ const MessageInputBar = ({
                         setGameSelectorOpen={setGameSelectorOpen}
                         gameBallPos={gameBallPos}
                         juicyGameImg={juicyGameImg}
+                        hideGameBall={hideGameBall}
                       />
 
                       {/* Circular Action Button */}

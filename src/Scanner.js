@@ -46,6 +46,7 @@ import toast from 'react-hot-toast';
 import jsQR from 'jsqr';
 import { useSocket } from './context/socketContext';
 import API_BASE_URL from './config/apiConfig';
+import { requestUserMedia } from './utils/mediaHelper';
 
 export default function Scanner({ open, onClose, user, onUserScanned }) {
   const isMobile = useMediaQuery('(max-width:600px)');
@@ -213,7 +214,7 @@ export default function Scanner({ open, onClose, user, onUserScanned }) {
 
     if (isScanning) {
       setCameraError(null);
-      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+      requestUserMedia({ video: { facingMode: 'environment' } })
         .then(stream => {
           activeStream = stream;
           if (videoRef.current) {

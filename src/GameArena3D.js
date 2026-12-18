@@ -1687,7 +1687,7 @@ export const GameArena3D = ({
             userId={userId}
             username={username}
             onSendGameMessage={handleArenaGameMessage}
-            isDarkTheme={isDarkTheme}
+            isDarkTheme={true}
           />
         )}
 

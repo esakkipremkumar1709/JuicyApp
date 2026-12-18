@@ -85,7 +85,21 @@ const useJerryAssist = ({
         return;
       }
 
+      const now = new Date();
+      const currentDate = now.toLocaleDateString('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      });
+      const currentTime = now.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+      });
+
       const prompt = `You are Jerry Bot ✨ in the Juicy chat app.
+Current local date and time: ${currentDate}, ${currentTime}. Always use this exact date, day of the week, and time if the message asks about today, the date, day, or time.
 The user received this incoming chat message: "${cleanMsg}".
 Analyze what this message is actually asking, saying, or calculating:
 - If it is a question, math problem (e.g. "1+1=?"), riddle, or fact query: YOU MUST PROVIDE THE ACTUAL CORRECT ANSWER/SOLUTION (e.g. "It's 2! 😄", "The answer is 2", "2! Easy one 😉") along with natural reply options.

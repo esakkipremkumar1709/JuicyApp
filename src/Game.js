@@ -944,10 +944,10 @@ export const TruthOrDareGame = ({ gameData, userId, username, onSendGameMessage,
           <Typography variant="caption" fontWeight="bold" sx={{ color: '#ff9800', display: 'block', wordBreak: 'break-word' }}>
             Last Round: {lastRound.player} ({lastRound.category.toUpperCase()})
           </Typography>
-          <Typography variant="caption" sx={{ fontStyle: 'italic', display: 'block', mb: 0.5, wordBreak: 'break-word' }}>
+          <Typography variant="caption" sx={{ fontStyle: 'italic', display: 'block', mb: 0.5, wordBreak: 'break-word', color: dark ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.8)' }}>
             "{lastRound.prompt}"
           </Typography>
-          <Typography variant="caption" fontWeight={600} sx={{ display: 'block', wordBreak: 'break-word' }}>
+          <Typography variant="caption" fontWeight={600} sx={{ display: 'block', wordBreak: 'break-word', color: dark ? '#ffffff' : 'rgba(0,0,0,0.9)' }}>
             Answer: {lastRound.answer}
           </Typography>
         </Box>
@@ -1076,7 +1076,16 @@ export const TruthOrDareGame = ({ gameData, userId, username, onSendGameMessage,
                     variant="contained"
                     onClick={handleSubmitAnswer}
                     disabled={!typedAnswer.trim()}
-                    sx={{ bgcolor: '#4caf50', '&:hover': { bgcolor: '#45a049' }, color: '#fff', textTransform: 'none' }}
+                    sx={{
+                      bgcolor: '#4caf50',
+                      '&:hover': { bgcolor: '#45a049' },
+                      color: '#fff',
+                      textTransform: 'none',
+                      '&.Mui-disabled': {
+                        bgcolor: dark ? 'rgba(255, 255, 255, 0.14)' : undefined,
+                        color: dark ? 'rgba(255, 255, 255, 0.55)' : undefined,
+                      },
+                    }}
                   >
                     Submit Answer
                   </Button>
@@ -1084,7 +1093,7 @@ export const TruthOrDareGame = ({ gameData, userId, username, onSendGameMessage,
                     size="small"
                     variant="text"
                     onClick={handleSkip}
-                    sx={{ color: dark ? 'rgba(255,255,255,0.65)' : 'rgba(0,0,0,0.6)', textTransform: 'none', fontSize: '0.72rem' }}
+                    sx={{ color: dark ? 'rgba(255,255,255,0.75)' : 'rgba(0,0,0,0.6)', textTransform: 'none', fontSize: '0.72rem' }}
                   >
                     Skip ⏭️
                   </Button>
@@ -1164,7 +1173,11 @@ export const TruthOrDareGame = ({ gameData, userId, username, onSendGameMessage,
                       color: '#fff',
                       textTransform: 'none',
                       fontWeight: 'bold',
-                      mt: 0.5
+                      mt: 0.5,
+                      '&.Mui-disabled': {
+                        background: dark ? 'rgba(255, 255, 255, 0.14)' : undefined,
+                        color: dark ? 'rgba(255, 255, 255, 0.55)' : undefined,
+                      },
                     }}
                   >
                     Send Dare

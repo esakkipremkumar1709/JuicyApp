@@ -295,7 +295,7 @@ const AppContent = () => {
 
   if (checkingIntent) {
     return (
-      <div style={{ height: '100dvh', width: '100vw', backgroundColor: '#000000' }} />
+      <div style={{ height: '100%', width: '100vw', backgroundColor: '#000000' }} />
     );
   }
 
@@ -304,7 +304,7 @@ const AppContent = () => {
       {/* ✅ GLOBAL MOBILE SAFE AREA WRAPPER */}
       <div
         style={{
-          height: '100dvh', // modern viewport height
+          height: '100%', // follows html/body/WebView height across iOS & Android
           width: '100%',
           display: 'flex',
           flexDirection: 'column',

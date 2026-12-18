@@ -1,4 +1,5 @@
 import toast from 'react-hot-toast';
+import { isMediaDevicesSupported, requestUserMedia } from '../../../utils/mediaHelper';
 
 const useCameraCapture = ({
   captureFacingMode,
@@ -18,12 +19,12 @@ const useCameraCapture = ({
 }) => {
   const handleCaptureClick = async () => {
     try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        toast.error('Camera not supported on this device');
+      if (!isMediaDevicesSupported()) {
+        toast.error('Camera requires HTTPS or native iOS permissions (NSCameraUsageDescription).');
         return;
       }
       setCaptureFacingMode('user'); // Reset to front camera when first opening
-      const stream = await navigator.mediaDevices.getUserMedia({
+      const stream = await requestUserMedia({
         video: {
           facingMode: 'user',
           width: { ideal: 1280 },
@@ -67,7 +68,7 @@ const useCameraCapture = ({
         }
       };
       console.log('🔄 Switching capture camera facingMode:', newFacing, 'with constraints:', constraints);
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      const stream = await requestUserMedia(constraints);
       setCameraStream(stream);
 
       if (videoRef.current) {
@@ -78,7 +79,7 @@ const useCameraCapture = ({
       console.warn('⚠️ Switch capture camera failed with resolution constraints, retrying with simple facingMode:', err);
       try {
         // Fallback: simple facingMode without resolution parameters to prevent OverconstrainedError
-        const stream = await navigator.mediaDevices.getUserMedia({
+        const stream = await requestUserMedia({
           video: { facingMode: newFacing }
         });
         setCameraStream(stream);

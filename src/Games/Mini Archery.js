@@ -37,7 +37,7 @@ import VolumeOffIcon from '@mui/icons-material/VolumeOff';
 // ============================================================================
 
 const TOTAL_ROUNDS = 3;
-const ROUND_TIME_SECONDS = 10;
+const ROUND_TIME_SECONDS = 15;
 const CANVAS_W = 320;
 const CANVAS_H = 480;
 
@@ -333,7 +333,7 @@ const MiniArcheryEngine = ({
     s.archer.drawPower = 0;
   };
 
-  // 10-Second Countdown Timer
+  // 15-Second Countdown Timer
   useEffect(() => {
     const timer = setInterval(() => {
       stateRef.current.timeLeft -= 1;
@@ -1247,7 +1247,7 @@ const ArcheryScoreSetDialog = ({
           <Table size="small">
             <TableHead sx={{ bgcolor: '#f1f5f9' }}>
               <TableRow>
-                <TableCell sx={{ fontWeight: 900, fontSize: 11 }}>Round (10s)</TableCell>
+                <TableCell sx={{ fontWeight: 900, fontSize: 11 }}>Round (15s)</TableCell>
                 <TableCell align="center" sx={{ fontWeight: 900, fontSize: 11, color: '#10b981' }}>
                   {player1?.username || 'P1'}
                 </TableCell>

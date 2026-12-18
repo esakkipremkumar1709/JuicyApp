@@ -2292,10 +2292,10 @@ const StickerDialog = forwardRef(({ open, setOpen, selectedUser, user, socket, s
         onClose={() => { setOpen(false); setPickerSearch(''); setImportError(''); }}
         fullWidth
         maxWidth="xs"
-        TransitionComponent={Slide}
-        TransitionProps={{ direction: 'up' }}
+        TransitionComponent={isMobile ? Slide : undefined}
+        TransitionProps={isMobile ? { direction: 'up' } : undefined}
         PaperProps={{
-          sx: {
+          sx: isMobile ? {
             position: 'fixed',
             bottom: 0,
             left: 0,
@@ -2303,22 +2303,34 @@ const StickerDialog = forwardRef(({ open, setOpen, selectedUser, user, socket, s
             mx: 'auto',
             my: 0,
             borderRadius: '20px 20px 0 0',
-            width: { xs: '100%', sm: '480px' },
+            width: '100%',
             maxWidth: '100%',
-            height: { xs: '70vh', sm: '65vh' },
+            height: '70vh',
             overflow: 'hidden',
             bgcolor: '#ffffff',
             display: 'flex',
             flexDirection: 'column',
             paddingBottom: 'env(safe-area-inset-bottom)'
+          } : {
+            borderRadius: '20px',
+            width: '480px',
+            maxWidth: '95vw',
+            height: '65vh',
+            overflow: 'hidden',
+            bgcolor: '#ffffff',
+            display: 'flex',
+            flexDirection: 'column',
+            boxShadow: '0 12px 40px rgba(0,0,0,0.18)'
           }
         }}
         BackdropProps={{ sx: { backgroundColor: 'rgba(0,0,0,0.3)' } }}
       >
-        {/* Pull bar */}
-        <Box sx={{ display: 'flex', justifyContent: 'center', pt: 1, flexShrink: 0 }}>
-          <Box sx={{ width: 40, height: 4, borderRadius: 2, bgcolor: 'rgba(0,0,0,0.15)' }} />
-        </Box>
+        {/* Pull bar (mobile bottom-sheet only) */}
+        {isMobile && (
+          <Box sx={{ display: 'flex', justifyContent: 'center', pt: 1, flexShrink: 0 }}>
+            <Box sx={{ width: 40, height: 4, borderRadius: 2, bgcolor: 'rgba(0,0,0,0.15)' }} />
+          </Box>
+        )}
 
         {/* Top icon bar: scrollable [GIF | Recent | Animated | Imported | sticker sets] + pinned [+] */}
         <Box sx={{

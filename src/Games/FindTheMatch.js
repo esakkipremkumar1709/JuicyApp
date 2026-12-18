@@ -15,7 +15,7 @@ import { Box, Typography, Button, Chip } from '@mui/material';
 // ============================================================================
 
 const TOTAL_ROUNDS = 5;
-const TURN_TIME_SECONDS = 5;
+const TURN_TIME_SECONDS = 15;
 
 // Diverse food & fruit emojis matching the reference image
 const FOOD_EMOJIS = [
@@ -166,7 +166,7 @@ export const FindTheMatchGame = ({ gameData, userId, onSendGameMessage, isDarkTh
     }
   }, [phase, status, isP1]);
 
-  // Handle Timeout (5 seconds expired)
+  // Handle Timeout (15 seconds expired)
   const handleTimeout = useCallback(() => {
     if (!isMyTurn || phase !== 'playing') return;
 
@@ -207,7 +207,7 @@ export const FindTheMatchGame = ({ gameData, userId, onSendGameMessage, isDarkTh
     }, 1200);
   }, [isMyTurn, phase, roundAttempts, roundNum, p1Score, p2Score, player1, player2, opponentPlayer, gameData, onSendGameMessage]);
 
-  // 5-Second Countdown Timer
+  // 15-Second Countdown Timer
   useEffect(() => {
     if (!turnActive || !isMyTurn || phase !== 'playing') return;
 
@@ -588,7 +588,7 @@ export const FindTheMatchGame = ({ gameData, userId, onSendGameMessage, isDarkTh
                   {isP1 ? 'Ready to Spot the Matching Pair?' : `Waiting for ${player1?.username || 'Player 1'} to Start`}
                 </Typography>
                 <Typography variant="caption" sx={{ color: '#94a3b8', mb: 2 }}>
-                  Find the 2 identical images within 5 seconds!
+                  Find the 2 identical images within 15 seconds!
                 </Typography>
                 {isP1 && (
                   <Button

@@ -92,6 +92,21 @@ const TURN_BONUS_COINS = 3; // reward for a clean corner
 const SHOW_BEAST = false;
 const nextTurnSegment = (diff) => 600 + Math.random() * 800 - 300 * diff;
 
+// ----------------------------------------------------------------------------
+// CORNER CAMERA (render only - no game logic reads or writes this).
+// While a corner is being taken the world is ROTATED (yaw) around the runner
+// before it is projected, exactly like the camera swing in the real Temple Run,
+// instead of sliding the whole picture sideways like a page change.
+// ----------------------------------------------------------------------------
+const TURN_RUN_SHIFT = 200; // how far the old junction slips behind the runner during the swing
+let TURN_VIEW = null; // { cos, sin, pivotZ, shiftPx } while the corner camera is yawing, else null
+const setTurnView = (yaw, pivotZ, shiftPx = 0) => {
+  TURN_VIEW = { cos: Math.cos(yaw), sin: Math.sin(yaw), pivotZ, shiftPx };
+};
+const clearTurnView = () => {
+  TURN_VIEW = null;
+};
+
 // Flat arrow painted on the ground, pointing left (dirSign -1) or right (+1)
 const drawGroundChevron = (ctx, x, y, size, dirSign, alpha, color) => {
   ctx.save();
@@ -116,7 +131,7 @@ const drawGroundChevron = (ctx, x, y, size, dirSign, alpha, color) => {
 // 0 at the start, 1 at 3200m (obstacle density, patterns, haze all follow this)
 const getDifficulty = (m) => Math.min(1, m / 3200);
 // Same early ramp as before (18.5 at ~1430m) but it never stops: keeps climbing to 26
-const speedForDistance = (d) => (d <= 1430 ? 8 + (d / 150) * 1.1 : Math.min(26, 18.5 + (d - 1430) / 1200));
+const speedForDistance = (d) => (d <= 1430 ? 11 + (d / 1430) * 7.5 : Math.min(26, 18.5 + (d - 1430) / 1200));
 
 // deterministic pseudo-random in [0,1) so scenery never flickers between frames
 const hash01 = (i) => {
@@ -778,7 +793,7 @@ export const TempleRunGame = ({
     jumpVy: 0,
     isSliding: false,
     slideTimer: 0,
-    speed: 7.5,
+    speed: 11,
     distanceMeters: 0,
     coins: 0,
     gems: 0,
@@ -833,12 +848,22 @@ export const TempleRunGame = ({
 
   // Convert 3D world coords to 2D screen projection
   const project3D = (xOffsetNorm, z, yElev = 0) => {
+    let xNorm = xOffsetNorm;
+    let zDepth = z;
+    if (TURN_VIEW) {
+      // corner camera: rotate the world around the runner (yaw) before projecting
+      const half = BASE_ROAD_W / 2;
+      const dz = z - TURN_VIEW.pivotZ;
+      const xp = xOffsetNorm * half - TURN_VIEW.shiftPx;
+      xNorm = (xp * TURN_VIEW.cos + dz * TURN_VIEW.sin) / half;
+      zDepth = TURN_VIEW.pivotZ + dz * TURN_VIEW.cos - xp * TURN_VIEW.sin;
+    }
     // z is distance from player
-    const relZ = Math.max(1, z);
+    const relZ = Math.max(1, zDepth);
     const pFactor = 280 / (280 + relZ);
     const screenY = HORIZON_Y + (CANVAS_H - HORIZON_Y) * pFactor - yElev * pFactor;
     const roadWidthAtZ = HORIZON_ROAD_W + (BASE_ROAD_W - HORIZON_ROAD_W) * pFactor;
-    const screenX = VANISHING_X + xOffsetNorm * (roadWidthAtZ / 2);
+    const screenX = VANISHING_X + xNorm * (roadWidthAtZ / 2);
     return { x: screenX, y: screenY, scale: pFactor, roadWidth: roadWidthAtZ };
   };
 
@@ -1104,7 +1129,7 @@ export const TempleRunGame = ({
     s.jumpVy = 0;
     s.isSliding = false;
     s.slideTimer = 0;
-    s.speed = 8.0;
+    s.speed = 11;
     s.distanceMeters = 0;
     s.coins = 0;
     s.gems = 0;
@@ -1281,7 +1306,7 @@ export const TempleRunGame = ({
         const diff = getDifficulty(s.distanceMeters);
         s.beastDistance = 110 - 50 * diff; // the beast closes in as you go deeper
         if (!s.falling) s.distanceMeters += (s.speed * 0.16); // no free metres while falling
-        s.runAnimCycle += s.speed * 0.055;
+        s.runAnimCycle += s.speed * 0.07;
 
         // New danger zone every ZONE_LENGTH metres
         const zoneNow = Math.floor(s.distanceMeters / ZONE_LENGTH);
@@ -1596,27 +1621,31 @@ export const TempleRunGame = ({
           }
         : null;
 
-      // camera whip-pan while taking a corner
+      // camera yaw while taking a corner: the whole world rotates around the runner
+      // (real Temple Run feel) instead of sliding sideways like a page change
       const swing = s.turnAnim;
+      if (!swing) s.turnGhost = null;
+      const turnSide = swing ? (swing.dir === 'left' ? -1 : 1) : 0;
+      let turnE = 0;
       if (swing) {
-        const sp = swing.f / TURN_ANIM_FRAMES;
-        const sgn = swing.dir === 'left' ? -1 : 1;
-        let sx;
-        if (sp < 0.5) {
-          const q = sp * 2;
-          sx = -sgn * q * q; // old corridor whips out
-        } else {
-          const q = (sp - 0.5) * 2;
-          sx = sgn * (1 - q) * (1 - q); // new corridor swings in
+        const sp = Math.min(1, swing.f / TURN_ANIM_FRAMES);
+        turnE = sp * sp * sp * (sp * (sp * 6 - 15) + 10); // smootherstep ease
+        if (!s.turnGhost && jT) {
+          // remember the junction: the old corridor is swapped out mid-swing, but
+          // its platform must keep swinging away behind the runner
+          s.turnGhost = { z: jT.z, depth: jT.depth, dir: jT.dir, runway: jT.runway, armSide: jT.armSide };
         }
-        ctx.fillStyle = '#04110f';
-        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
         ctx.save();
-        ctx.translate(CANVAS_W / 2 + sx * CANVAS_W * 1.05, CANVAS_H);
-        ctx.rotate(sgn * 0.09 * Math.sin(sp * Math.PI));
-        ctx.scale(1.1, 1.1);
+        // slight camera bank + zoom into the corner
+        const zoom = 1 + 0.05 * Math.sin(sp * Math.PI);
+        ctx.translate(CANVAS_W / 2, CANVAS_H);
+        ctx.rotate(turnSide * 0.04 * Math.sin(sp * Math.PI));
+        ctx.scale(zoom, zoom);
         ctx.translate(-CANVAS_W / 2, -CANVAS_H);
       }
+      // the sky pans with the camera heading (old + new heading tile side by side)
+      const skyPanOld = -turnSide * turnE * CANVAS_W;
+      const skyPanNew = turnSide * (1 - turnE) * CANVAS_W;
 
       // A. SKY: moonlit jade dusk, stars, moon, jungle ridges, ziggurat
       const skyGrad = ctx.createLinearGradient(0, 0, 0, HORIZON_Y);
@@ -1630,31 +1659,38 @@ export const TempleRunGame = ({
       STAR_FIELD.forEach((st) => {
         ctx.globalAlpha = (0.55 + 0.45 * Math.sin(tNow * 0.002 * st.sp + st.ph)) * st.a;
         ctx.fillStyle = THEME.bone;
-        ctx.fillRect(st.x, st.y, st.r, st.r);
+        ctx.fillRect(((st.x + skyPanOld) % CANVAS_W + CANVAS_W) % CANVAS_W, st.y, st.r, st.r);
       });
       ctx.globalAlpha = 1;
 
-      const moonY = HORIZON_Y - 70;
-      const halo = ctx.createRadialGradient(VANISHING_X, moonY, 10, VANISHING_X, moonY, 96);
-      halo.addColorStop(0, 'rgba(243, 234, 210, 0.55)');
-      halo.addColorStop(0.4, 'rgba(120, 220, 190, 0.16)');
-      halo.addColorStop(1, 'rgba(120, 220, 190, 0)');
-      ctx.fillStyle = halo;
-      ctx.fillRect(VANISHING_X - 100, 0, 200, HORIZON_Y);
-      ctx.fillStyle = THEME.bone;
-      ctx.beginPath();
-      ctx.arc(VANISHING_X, moonY, 30, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(160, 140, 100, 0.28)';
-      [[-9, -6, 6], [8, 4, 8], [-2, 12, 4]].forEach(([dx, dy, r]) => {
+      const drawSkyLandmarks = (pan) => {
+        ctx.save();
+        ctx.translate(pan, 0);
+        const moonY = HORIZON_Y - 70;
+        const halo = ctx.createRadialGradient(VANISHING_X, moonY, 10, VANISHING_X, moonY, 96);
+        halo.addColorStop(0, 'rgba(243, 234, 210, 0.55)');
+        halo.addColorStop(0.4, 'rgba(120, 220, 190, 0.16)');
+        halo.addColorStop(1, 'rgba(120, 220, 190, 0)');
+        ctx.fillStyle = halo;
+        ctx.fillRect(VANISHING_X - 100, 0, 200, HORIZON_Y);
+        ctx.fillStyle = THEME.bone;
         ctx.beginPath();
-        ctx.arc(VANISHING_X + dx, moonY + dy, r, 0, Math.PI * 2);
+        ctx.arc(VANISHING_X, moonY, 30, 0, Math.PI * 2);
         ctx.fill();
-      });
+        ctx.fillStyle = 'rgba(160, 140, 100, 0.28)';
+        [[-9, -6, 6], [8, 4, 8], [-2, 12, 4]].forEach(([dx, dy, r]) => {
+          ctx.beginPath();
+          ctx.arc(VANISHING_X + dx, moonY + dy, r, 0, Math.PI * 2);
+          ctx.fill();
+        });
 
-      drawRidge(ctx, HORIZON_Y - 8, 26, 0.021, 1.2, '#0d3a36');
-      drawRidge(ctx, HORIZON_Y - 2, 18, 0.033, 3.1, '#082421');
-      drawTemple(ctx, tNow);
+        drawRidge(ctx, HORIZON_Y - 8, 26, 0.021, 1.2, '#0d3a36');
+        drawRidge(ctx, HORIZON_Y - 2, 18, 0.033, 3.1, '#082421');
+        drawTemple(ctx, tNow);
+        ctx.restore();
+      };
+      drawSkyLandmarks(skyPanOld);
+      if (swing) drawSkyLandmarks(skyPanNew);
 
       // heat: the sky burns ember-red as the zones get deadlier
       const dz = Math.min(1, s.distanceMeters / 3200);
@@ -1674,555 +1710,601 @@ export const TempleRunGame = ({
       ctx.fillStyle = abyssGrad;
       ctx.fillRect(0, HORIZON_Y, CANVAS_W, CANVAS_H - HORIZON_Y);
 
-      // Jungle trees scrolling past (far -> near)
-      const treeStep = 110;
-      const treeOffset = scroll % treeStep;
-      const treeBase = Math.floor(scroll / treeStep);
-      for (let n = 10; n >= 0; n--) {
-        const tz = n * treeStep - treeOffset + 20;
-        if (tz < 8) continue;
-        const gi = treeBase + n;
-        [-1, 1].forEach((side, si) => {
-          const h1 = hash01(gi * 2 + si + 1);
-          const h2 = hash01(gi * 3 + si + 40);
-          const tp = project3D(side * (1.45 + h1 * 0.5), tz);
-          if (tp.y <= HORIZON_Y + 1) return;
-          const sc = tp.scale * 1.6;
-          const th = (62 + h2 * 38) * sc;
-          const sway = Math.sin(tNow * 0.0012 + gi + si) * 2.2 * sc;
-          ctx.fillStyle = '#1b130e';
-          ctx.fillRect(tp.x - 4 * sc, tp.y - th, 8 * sc, th);
-          const cr = (24 + h1 * 10) * sc;
-          ['#0a2f27', '#0d3f33', '#12503f'].forEach((col, ci) => {
-            ctx.fillStyle = col;
-            ctx.beginPath();
-            ctx.arc(tp.x + sway + (ci - 1) * cr * 0.55, tp.y - th - cr * (0.1 + 0.18 * ci), cr * (1 - ci * 0.12), 0, Math.PI * 2);
-            ctx.fill();
-          });
-        });
-      }
-
-      // C. CARVED SANDSTONE ROAD + PARAPET WALLS (scrolling tiles)
-      ctx.beginPath();
-      ctx.moveTo(VANISHING_X - HORIZON_ROAD_W / 2, HORIZON_Y);
-      ctx.lineTo(VANISHING_X + HORIZON_ROAD_W / 2, HORIZON_Y);
-      ctx.lineTo(VANISHING_X + BASE_ROAD_W / 2, CANVAS_H);
-      ctx.lineTo(VANISHING_X - BASE_ROAD_W / 2, CANVAS_H);
-      ctx.closePath();
-      ctx.fillStyle = '#3a2f24';
-      ctx.fill();
-
-      const tileOffset = scroll % SEGMENT_DEPTH;
-      const scrollIdx = Math.floor(scroll / SEGMENT_DEPTH);
-      const quad = (a, b, c, d) => {
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.lineTo(c.x, c.y);
-        ctx.lineTo(d.x, d.y);
-        ctx.closePath();
-      };
-      for (let k = 30; k >= 0; k--) {
-        const z0 = k * SEGMENT_DEPTH - tileOffset;
-        const z1 = z0 + SEGMENT_DEPTH;
-        if (z1 <= 0) continue;
-        if (jT && z0 >= jT.z) continue; // the corridor ends at the junction
-        const idx = scrollIdx + k;
-        const a = project3D(-1, z0);
-        const b = project3D(1, z0);
-        const c = project3D(1, z1);
-        const d = project3D(-1, z1);
-        const sc = (a.scale + d.scale) / 2;
-
-        // tile
-        ctx.fillStyle = `hsl(34, 26%, ${(idx % 2 === 0 ? 17 : 14) + 30 * sc}%)`;
-        quad(a, b, c, d);
-        ctx.fill();
-        ctx.strokeStyle = `rgba(10, 8, 6, ${Math.min(0.6, 0.15 + sc)})`;
-        ctx.lineWidth = Math.max(0.6, sc * 2);
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-
-        // carved rune in every lane, every few tiles
-        if (idx % 5 === 0) {
-          [-0.66, 0, 0.66].forEach((lx) => {
-            const gp = project3D(lx, (z0 + z1) / 2);
-            const gs = 9 * gp.scale;
-            ctx.strokeStyle = `rgba(52, 211, 160, ${0.12 + 0.3 * gp.scale})`;
-            ctx.lineWidth = Math.max(0.6, 1.4 * gp.scale);
-            ctx.beginPath();
-            ctx.moveTo(gp.x, gp.y - gs * 0.45);
-            ctx.lineTo(gp.x + gs, gp.y);
-            ctx.lineTo(gp.x, gp.y + gs * 0.45);
-            ctx.lineTo(gp.x - gs, gp.y);
-            ctx.closePath();
-            ctx.stroke();
+      // One world (corridor / junction) drawn through the current camera. During a corner
+      // two worlds are drawn: the new corridor and the old junction, each rotated by its own yaw.
+      const drawWorld = (jT, itemsW, opts) => {
+        // Jungle trees scrolling past (far -> near)
+        const treeStep = 110;
+        const treeOffset = scroll % treeStep;
+        const treeBase = Math.floor(scroll / treeStep);
+        for (let n = 10; n >= 0; n--) {
+          const tz = n * treeStep - treeOffset + 20;
+          if (tz < 8) continue;
+          const gi = treeBase + n;
+          [-1, 1].forEach((side, si) => {
+            if (opts.ghost && jT && side === jT.armSide) return;
+            const h1 = hash01(gi * 2 + si + 1);
+            const h2 = hash01(gi * 3 + si + 40);
+            const tp = project3D(side * (1.45 + h1 * 0.5), tz);
+            if (tp.y <= HORIZON_Y + 1) return;
+            const sc = tp.scale * 1.6;
+            const th = (62 + h2 * 38) * sc;
+            const sway = Math.sin(tNow * 0.0012 + gi + si) * 2.2 * sc;
+            ctx.fillStyle = '#1b130e';
+            ctx.fillRect(tp.x - 4 * sc, tp.y - th, 8 * sc, th);
+            const cr = (24 + h1 * 10) * sc;
+            ['#0a2f27', '#0d3f33', '#12503f'].forEach((col, ci) => {
+              ctx.fillStyle = col;
+              ctx.beginPath();
+              ctx.arc(tp.x + sway + (ci - 1) * cr * 0.55, tp.y - th - cr * (0.1 + 0.18 * ci), cr * (1 - ci * 0.12), 0, Math.PI * 2);
+              ctx.fill();
+            });
           });
         }
 
-        // parapet walls
-        [-1, 1].forEach((side) => {
-          const wh = 15;
-          const i0 = project3D(side, z0);
-          const i1 = project3D(side, z1);
-          const t0 = project3D(side, z0, wh);
-          const t1 = project3D(side, z1, wh);
-          const o0 = project3D(side * 1.13, z0, wh);
-          const o1 = project3D(side * 1.13, z1, wh);
-          ctx.fillStyle = `hsl(32, 22%, ${(idx % 2 === 0 ? 11 : 9) + 22 * sc}%)`;
-          quad(i0, i1, t1, t0);
-          ctx.fill();
-          ctx.fillStyle = `hsl(36, 28%, ${20 + 34 * sc}%)`;
-          quad(t0, t1, o1, o0);
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
-          ctx.lineWidth = Math.max(0.5, sc * 1.5);
+        // C. CARVED SANDSTONE ROAD + PARAPET WALLS (scrolling tiles)
+        if (!opts.ghost) {
           ctx.beginPath();
-          ctx.moveTo(t0.x, t0.y);
-          ctx.lineTo(i0.x, i0.y);
-          ctx.stroke();
-        });
-      }
+          if (!TURN_VIEW) {
+            ctx.moveTo(VANISHING_X - HORIZON_ROAD_W / 2, HORIZON_Y);
+            ctx.lineTo(VANISHING_X + HORIZON_ROAD_W / 2, HORIZON_Y);
+            ctx.lineTo(VANISHING_X + BASE_ROAD_W / 2, CANVAS_H);
+            ctx.lineTo(VANISHING_X - BASE_ROAD_W / 2, CANVAS_H);
+          } else {
+            // yawing camera: the road base follows the rotated road
+            const rb0 = project3D(-1, 0);
+            const rb1 = project3D(1, 0);
+            const rb2 = project3D(1, 3000);
+            const rb3 = project3D(-1, 3000);
+            ctx.moveTo(rb0.x, rb0.y);
+            ctx.lineTo(rb1.x, rb1.y);
+            ctx.lineTo(rb2.x, rb2.y);
+            ctx.lineTo(rb3.x, rb3.y);
+          }
+          ctx.closePath();
+          ctx.fillStyle = '#3a2f24';
+          ctx.fill();
+        }
 
-      // >>> CORNER JUNCTION: T-platform, side path, open edges
-      if (jT && jT.z < 1500) {
-        const zN = jT.z;
-        const zF = jT.z + jT.depth;
-        const armSide = jT.armSide;
+        const tileOffset = scroll % SEGMENT_DEPTH;
+        const scrollIdx = Math.floor(scroll / SEGMENT_DEPTH);
+        const quad = (a, b, c, d) => {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.lineTo(c.x, c.y);
+          ctx.lineTo(d.x, d.y);
+          ctx.closePath();
+        };
+        for (let k = 30; k >= 0; k--) {
+          const z0 = k * SEGMENT_DEPTH - tileOffset;
+          const z1 = z0 + SEGMENT_DEPTH;
+          if (z1 <= 0) continue;
+          if (jT && z0 >= jT.z) continue; // the corridor ends at the junction
+          const idx = scrollIdx + k;
+          const a = project3D(-1, z0);
+          const b = project3D(1, z0);
+          const c = project3D(1, z1);
+          const d = project3D(-1, z1);
+          const sc = (a.scale + d.scale) / 2;
 
-        // the old road beyond the junction becomes the abyss
-        const capL = project3D(-1, zF);
-        const capR = project3D(1, zF);
-        ctx.fillStyle = abyssGrad;
-        ctx.beginPath();
-        ctx.moveTo(VANISHING_X - HORIZON_ROAD_W / 2 - 2, HORIZON_Y);
-        ctx.lineTo(VANISHING_X + HORIZON_ROAD_W / 2 + 2, HORIZON_Y);
-        ctx.lineTo(capR.x + 2, capR.y);
-        ctx.lineTo(capL.x - 2, capL.y);
-        ctx.closePath();
-        ctx.fill();
-
-        // junction platform (same carved sandstone as the road)
-        const strips = 5;
-        for (let i = strips - 1; i >= 0; i--) {
-          const za = Math.max(1, zN + (jT.depth * i) / strips);
-          const zb = Math.max(1, zN + (jT.depth * (i + 1)) / strips);
-          if (zb <= 1) continue;
-          const a = project3D(-1, za);
-          const b = project3D(1, za);
-          const c = project3D(1, zb);
-          const d = project3D(-1, zb);
-          const psc = (a.scale + d.scale) / 2;
-          ctx.fillStyle = `hsl(34, 30%, ${(i % 2 === 0 ? 21 : 18) + 30 * psc}%)`;
+          // tile
+          ctx.fillStyle = `hsl(34, 26%, ${(idx % 2 === 0 ? 17 : 14) + 30 * sc}%)`;
           quad(a, b, c, d);
           ctx.fill();
-          ctx.strokeStyle = `rgba(10, 8, 6, ${Math.min(0.6, 0.15 + psc)})`;
-          ctx.lineWidth = Math.max(0.6, psc * 2);
+          ctx.strokeStyle = `rgba(10, 8, 6, ${Math.min(0.6, 0.15 + sc)})`;
+          ctx.lineWidth = Math.max(0.6, sc * 2);
           ctx.beginPath();
           ctx.moveTo(a.x, a.y);
           ctx.lineTo(b.x, b.y);
           ctx.stroke();
-        }
 
-        // side path (the way on)
-        const az0 = zN + jT.depth * 0.16;
-        const az1 = zF - jT.depth * 0.16;
-        for (let xi = 1; xi < 8; xi++) {
-          const p00 = project3D(armSide * xi, az0);
-          const p10 = project3D(armSide * (xi + 1), az0);
-          const p11 = project3D(armSide * (xi + 1), az1);
-          const p01 = project3D(armSide * xi, az1);
-          const asc = (p00.scale + p01.scale) / 2;
-          ctx.fillStyle = `hsl(34, 28%, ${(xi % 2 === 0 ? 20 : 17) + 30 * asc}%)`;
-          quad(p00, p10, p11, p01);
-          ctx.fill();
-        }
-        // back wall of the side path
-        const wb0 = project3D(armSide * 1, az1);
-        const wb1 = project3D(armSide * 8, az1);
-        const wb2 = project3D(armSide * 8, az1, 22);
-        const wb3 = project3D(armSide * 1, az1, 22);
-        ctx.fillStyle = `hsl(32, 22%, ${10 + 22 * wb0.scale}%)`;
-        quad(wb0, wb1, wb2, wb3);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(245, 192, 74, 0.55)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(wb3.x, wb3.y);
-        ctx.lineTo(wb2.x, wb2.y);
-        ctx.stroke();
-
-        // glowing arrows pointing the way (platform + side path)
-        const midZ = (zN + zF) / 2;
-        [0.15, 0.6].forEach((fx, i) => {
-          const cp = project3D(armSide * fx, midZ);
-          const al = 0.4 + 0.55 * Math.max(0, Math.sin(tNow * 0.012 - i * 1.1));
-          drawGroundChevron(ctx, cp.x, cp.y, 15 * cp.scale * 1.4, armSide, al, THEME.jade);
-        });
-        const armMidZ = (az0 + az1) / 2;
-        [2.2, 3.8, 5.4].forEach((xi, i) => {
-          const cp = project3D(armSide * xi, armMidZ);
-          const al = 0.35 + 0.55 * Math.max(0, Math.sin(tNow * 0.012 - (i + 2) * 1.1));
-          drawGroundChevron(ctx, cp.x, cp.y, 15 * cp.scale * 1.5, armSide, al, THEME.jade);
-        });
-
-        // glowing crumbling cliff edge along the far side of the platform
-        ctx.save();
-        ctx.strokeStyle = 'rgba(255, 110, 50, 0.85)';
-        ctx.lineWidth = Math.max(1.5, 3.2 * capL.scale);
-        ctx.shadowColor = '#ff5a2a';
-        ctx.shadowBlur = 8;
-        ctx.beginPath();
-        ctx.moveTo(capL.x, capL.y);
-        ctx.lineTo(capR.x, capR.y);
-        ctx.stroke();
-        ctx.restore();
-
-        // braziers at the mouth of the side path
-        [az0, az1].forEach((bz, bi) => {
-          const tp = project3D(armSide * 1.08, bz, 15);
-          if (bz <= 8 || tp.y <= HORIZON_Y + 5) return;
-          const bsc = tp.scale * 1.5;
-          const bph = 28 * bsc;
-          drawPillar(ctx, tp.x, tp.y - bph, tp.y, 9 * bsc, bsc);
-          drawFlame(ctx, tp.x, tp.y - bph - 3 * bsc, 5.5 * bsc, tNow, bz + bi);
-        });
-      }
-      // <<< CORNER JUNCTION
-
-      // gold trim along the top of each wall
-      [-1, 1].forEach((side) => {
-        const farP = project3D(side, jT ? Math.min(MAX_Z * 0.75, jT.z) : MAX_Z * 0.75, 15);
-        const nearP = project3D(side, 0, 15);
-        ctx.strokeStyle = 'rgba(245, 192, 74, 0.55)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(farP.x, farP.y);
-        ctx.lineTo(nearP.x, nearP.y);
-        ctx.stroke();
-      });
-
-      // Lane dividers: inlaid gold dashes
-      for (const laneDiv of [-0.33, 0.33]) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(245, 192, 74, 0.4)';
-        ctx.lineWidth = 2.5;
-        ctx.setLineDash([12, 12]);
-        ctx.lineDashOffset = -(s.distanceMeters * 4) % 24;
-        ctx.beginPath();
-        const topP = project3D(laneDiv, jT ? Math.min(MAX_Z, jT.z) : MAX_Z);
-        const botP = project3D(laneDiv, 0);
-        ctx.moveTo(topP.x, topP.y);
-        ctx.lineTo(botP.x, botP.y);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Brazier pillars on the walls, flames flicker (far -> near)
-      const torchStep = 180;
-      const torchOffset = scroll % torchStep;
-      for (let n = 6; n >= 1; n--) {
-        const tz = n * torchStep - torchOffset;
-        if (tz <= 1 || tz > MAX_Z * 0.85 || (jT && tz > jT.z)) continue;
-        for (const side of [-1.06, 1.06]) {
-          const tp = project3D(side, tz, 15);
-          if (tp.y <= HORIZON_Y + 5) continue;
-          const sc = tp.scale * 1.5;
-          const ph = 28 * sc;
-          drawPillar(ctx, tp.x, tp.y - ph, tp.y, 9 * sc, sc);
-          ctx.fillStyle = '#2a2018';
-          ctx.beginPath();
-          ctx.moveTo(tp.x - 8 * sc, tp.y - ph - 3 * sc);
-          ctx.lineTo(tp.x + 8 * sc, tp.y - ph - 3 * sc);
-          ctx.lineTo(tp.x + 5 * sc, tp.y - ph + 3 * sc);
-          ctx.lineTo(tp.x - 5 * sc, tp.y - ph + 3 * sc);
-          ctx.closePath();
-          ctx.fill();
-          drawFlame(ctx, tp.x, tp.y - ph - 3 * sc, 5.5 * sc, tNow, tz);
-        }
-      }
-
-      // D. ITEMS & OBSTACLES (back -> front)
-      const sortedItems = [...s.items].sort((a, b) => b.z - a.z);
-
-      sortedItems.forEach(item => {
-        if (item.z < 0 || item.z > MAX_Z) return;
-        const normLaneX = (item.lane - 1) * 0.66;
-        const p = project3D(normLaneX, item.z);
-
-        // COIN
-        if (item.type === 'coin' && !item.collected) {
-          const coinR = 14 * p.scale;
-          const spin = Math.sin(tNow * 0.008 + item.z * 0.05);
-
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-          ctx.beginPath();
-          ctx.ellipse(p.x, p.y, coinR * 0.9, coinR * 0.28, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.save();
-          ctx.translate(p.x, p.y - 20 * p.scale);
-          ctx.fillStyle = 'rgba(250, 204, 21, 0.16)';
-          ctx.beginPath();
-          ctx.arc(0, 0, coinR * 1.7, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.scale(Math.abs(spin) * 0.85 + 0.15, 1);
-
-          ctx.fillStyle = THEME.gold;
-          ctx.beginPath();
-          ctx.arc(0, 0, coinR, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#b7791f';
-          ctx.lineWidth = Math.max(1, 2 * p.scale);
-          ctx.stroke();
-          ctx.strokeStyle = '#fde68a';
-          ctx.lineWidth = Math.max(0.6, 1.2 * p.scale);
-          ctx.beginPath();
-          ctx.arc(0, 0, coinR * 0.68, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.fillStyle = '#7c4a12';
-          ctx.beginPath();
-          ctx.moveTo(0, -coinR * 0.4);
-          ctx.lineTo(coinR * 0.3, 0);
-          ctx.lineTo(0, coinR * 0.4);
-          ctx.lineTo(-coinR * 0.3, 0);
-          ctx.closePath();
-          ctx.fill();
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-          ctx.beginPath();
-          ctx.arc(-coinR * 0.4, -coinR * 0.4, coinR * 0.18, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-        // RUBY
-        else if (item.type === 'gem' && !item.collected) {
-          const gemSize = 18 * p.scale;
-          const bob = Math.sin(tNow * 0.006) * 4 * p.scale;
-          ctx.save();
-          ctx.translate(p.x, p.y - 25 * p.scale + bob);
-          ctx.fillStyle = 'rgba(244, 63, 94, 0.2)';
-          ctx.beginPath();
-          ctx.arc(0, 0, gemSize * 1.7, 0, Math.PI * 2);
-          ctx.fill();
-
-          const gg = ctx.createLinearGradient(-gemSize, -gemSize, gemSize, gemSize);
-          gg.addColorStop(0, '#fb7185');
-          gg.addColorStop(1, '#9f1239');
-          ctx.fillStyle = gg;
-          ctx.beginPath();
-          ctx.moveTo(0, -gemSize);
-          ctx.lineTo(gemSize * 0.85, -gemSize * 0.15);
-          ctx.lineTo(0, gemSize);
-          ctx.lineTo(-gemSize * 0.85, -gemSize * 0.15);
-          ctx.closePath();
-          ctx.fill();
-          // facets
-          ctx.strokeStyle = 'rgba(255, 228, 232, 0.75)';
-          ctx.lineWidth = Math.max(0.8, 1.4 * p.scale);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(-gemSize * 0.85, -gemSize * 0.15);
-          ctx.lineTo(gemSize * 0.85, -gemSize * 0.15);
-          ctx.moveTo(-gemSize * 0.35, -gemSize * 0.15);
-          ctx.lineTo(0, -gemSize);
-          ctx.lineTo(gemSize * 0.35, -gemSize * 0.15);
-          ctx.lineTo(0, gemSize);
-          ctx.lineTo(-gemSize * 0.35, -gemSize * 0.15);
-          ctx.stroke();
-          ctx.restore();
-        }
-        // MAGNET / SHIELD POWER-UPS
-        else if ((item.type === 'magnet' || item.type === 'shield') && !item.collected) {
-          const isMag = item.type === 'magnet';
-          const pulse = 1 + Math.sin(tNow * 0.007) * 0.08;
-          ctx.save();
-          ctx.translate(p.x, p.y - 22 * p.scale);
-          ctx.fillStyle = isMag ? 'rgba(56, 189, 248, 0.22)' : 'rgba(52, 211, 160, 0.22)';
-          ctx.strokeStyle = isMag ? 'rgba(125, 211, 252, 0.9)' : 'rgba(110, 231, 183, 0.9)';
-          ctx.lineWidth = Math.max(1, 2 * p.scale);
-          ctx.beginPath();
-          ctx.arc(0, 0, 19 * p.scale * pulse, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.font = `${Math.max(12, Math.round(24 * p.scale))}px sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = '#fff';
-          ctx.fillText(isMag ? '🧲' : '🛡️', 0, 0);
-          ctx.restore();
-        }
-        // OBSTACLES
-        else if (item.type === 'obstacle' && !item.cleared) {
-          const obsW = 52 * p.scale;
-          const sc = p.scale;
-
-          // contact shadow
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-          ctx.beginPath();
-          ctx.ellipse(p.x, p.y, obsW * 0.62, 6 * sc, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          // 1. Spike pit (jump over)
-          if (item.subType === 'jump_spikes') {
-            const h = 18 * sc;
-            ctx.fillStyle = '#07070a';
-            ctx.beginPath();
-            ctx.ellipse(p.x, p.y, obsW * 0.58, 7 * sc, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#8d7352';
-            ctx.lineWidth = Math.max(1, 2 * sc);
-            ctx.stroke();
-            const glow = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, obsW * 0.6);
-            glow.addColorStop(0, 'rgba(255, 90, 40, 0.5)');
-            glow.addColorStop(1, 'rgba(255, 90, 40, 0)');
-            ctx.fillStyle = glow;
-            ctx.fillRect(p.x - obsW * 0.6, p.y - obsW * 0.3, obsW * 1.2, obsW * 0.6);
-            for (let k = 0; k < 5; k++) {
-              const sx = p.x - obsW / 2 + (k + 0.5) * (obsW / 5);
-              const sw = obsW / 11;
-              const sh = h * (0.85 + 0.15 * ((k + 1) % 2));
-              ctx.fillStyle = '#e7dcc0';
+          // carved rune in every lane, every few tiles
+          if (idx % 5 === 0) {
+            [-0.66, 0, 0.66].forEach((lx) => {
+              const gp = project3D(lx, (z0 + z1) / 2);
+              const gs = 9 * gp.scale;
+              ctx.strokeStyle = `rgba(52, 211, 160, ${0.12 + 0.3 * gp.scale})`;
+              ctx.lineWidth = Math.max(0.6, 1.4 * gp.scale);
               ctx.beginPath();
-              ctx.moveTo(sx - sw, p.y);
-              ctx.lineTo(sx, p.y - sh);
-              ctx.lineTo(sx, p.y);
+              ctx.moveTo(gp.x, gp.y - gs * 0.45);
+              ctx.lineTo(gp.x + gs, gp.y);
+              ctx.lineTo(gp.x, gp.y + gs * 0.45);
+              ctx.lineTo(gp.x - gs, gp.y);
               ctx.closePath();
-              ctx.fill();
-              ctx.fillStyle = '#9d8d6c';
-              ctx.beginPath();
-              ctx.moveTo(sx, p.y - sh);
-              ctx.lineTo(sx + sw, p.y);
-              ctx.lineTo(sx, p.y);
-              ctx.closePath();
-              ctx.fill();
-              ctx.fillStyle = THEME.ember;
-              ctx.beginPath();
-              ctx.arc(sx, p.y - sh, Math.max(0.8, 1.6 * sc), 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-          // 2. Stone arch with saw blade / flame beam (slide under)
-          else if (item.subType === 'slide_blade' || item.subType === 'fire_arch') {
-            const archH = 46 * sc;
-            const beamY = p.y - 22 * sc;
-            const pw = 7 * sc;
-            drawPillar(ctx, p.x - obsW / 2, p.y - archH, p.y, pw, sc);
-            drawPillar(ctx, p.x + obsW / 2, p.y - archH, p.y, pw, sc);
-            // lintel
-            const lg = ctx.createLinearGradient(0, p.y - archH - 4 * sc, 0, p.y - archH + 4 * sc);
-            lg.addColorStop(0, '#b39668');
-            lg.addColorStop(1, '#5b4a35');
-            ctx.fillStyle = lg;
-            rr(ctx, p.x - obsW / 2 - 6 * sc, p.y - archH - 4 * sc, obsW + 12 * sc, 8 * sc, 2 * sc);
-            ctx.fill();
-
-            if (item.subType === 'slide_blade') {
-              const bx = p.x + Math.sin(tNow * 0.004 + item.z * 0.01) * obsW * 0.2;
-              ctx.strokeStyle = '#2a2118';
-              ctx.lineWidth = Math.max(1, 2 * sc);
-              ctx.beginPath();
-              ctx.moveTo(bx, p.y - archH + 4 * sc);
-              ctx.lineTo(bx, beamY);
               ctx.stroke();
-              drawSawBlade(ctx, bx, beamY, 15 * sc, tNow * 0.02);
-            } else {
-              ctx.fillStyle = '#2a1a10';
-              rr(ctx, p.x - obsW / 2, beamY + 5 * sc, obsW, 4 * sc, 2 * sc);
-              ctx.fill();
-              for (let f = 0; f < 5; f++) {
-                drawFlame(ctx, p.x - obsW / 2 + (f + 0.5) * (obsW / 5), beamY + 6 * sc, 5 * sc, tNow, f + item.z);
-              }
-            }
+            });
           }
-          // 3. Rolling boulder (sweeps across lanes)
-          else if (item.subType === 'rolling_boulder') {
-            const br = 22 * sc;
-            ctx.save();
-            ctx.translate(p.x, p.y - br);
-            const bgr = ctx.createRadialGradient(-br * 0.35, -br * 0.4, br * 0.1, 0, 0, br);
-            bgr.addColorStop(0, '#b39668');
-            bgr.addColorStop(1, '#3f3225');
-            ctx.fillStyle = bgr;
-            ctx.beginPath();
-            ctx.arc(0, 0, br, 0, Math.PI * 2);
+
+          // parapet walls
+          [-1, 1].forEach((side) => {
+            const wh = 15;
+            const i0 = project3D(side, z0);
+            const i1 = project3D(side, z1);
+            const t0 = project3D(side, z0, wh);
+            const t1 = project3D(side, z1, wh);
+            const o0 = project3D(side * 1.13, z0, wh);
+            const o1 = project3D(side * 1.13, z1, wh);
+            ctx.fillStyle = `hsl(32, 22%, ${(idx % 2 === 0 ? 11 : 9) + 22 * sc}%)`;
+            quad(i0, i1, t1, t0);
             ctx.fill();
-            ctx.rotate(item.z * 0.08 + item.phase * 3);
-            ctx.shadowColor = '#ff5a2a';
-            ctx.shadowBlur = 6 * sc;
-            ctx.strokeStyle = THEME.ember;
-            ctx.lineWidth = Math.max(0.8, 1.6 * sc);
+            ctx.fillStyle = `hsl(36, 28%, ${20 + 34 * sc}%)`;
+            quad(t0, t1, o1, o0);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.lineWidth = Math.max(0.5, sc * 1.5);
             ctx.beginPath();
-            ctx.moveTo(-br * 0.7, -br * 0.1);
-            ctx.lineTo(-br * 0.2, br * 0.15);
-            ctx.lineTo(br * 0.15, -br * 0.3);
-            ctx.lineTo(br * 0.65, br * 0.2);
-            ctx.moveTo(-br * 0.2, br * 0.15);
-            ctx.lineTo(-br * 0.1, br * 0.7);
+            ctx.moveTo(t0.x, t0.y);
+            ctx.lineTo(i0.x, i0.y);
             ctx.stroke();
-            ctx.restore();
-          }
-          // 4. Carved sandstone block (change lane)
-          else {
-            const blockH = 42 * sc;
-            const bg = ctx.createLinearGradient(p.x - obsW / 2, 0, p.x + obsW / 2, 0);
-            bg.addColorStop(0, '#8a6a3f');
-            bg.addColorStop(0.5, '#a98756');
-            bg.addColorStop(1, '#6f5330');
-            ctx.fillStyle = bg;
-            ctx.fillRect(p.x - obsW / 2, p.y - blockH, obsW, blockH);
-            // top face
-            ctx.fillStyle = '#c9a56a';
+          });
+        }
+
+        // >>> CORNER JUNCTION: T-platform, side path, open edges
+        if (jT && jT.z < 1500) {
+          const zN = jT.z;
+          const zF = jT.z + jT.depth;
+          const armSide = jT.armSide;
+
+          // the old road beyond the junction becomes the abyss
+          const capL = project3D(-1, zF);
+          const capR = project3D(1, zF);
+          ctx.fillStyle = abyssGrad;
+          ctx.beginPath();
+          const farTopL = TURN_VIEW ? project3D(-1, 3000) : { x: VANISHING_X - HORIZON_ROAD_W / 2 - 2, y: HORIZON_Y };
+          const farTopR = TURN_VIEW ? project3D(1, 3000) : { x: VANISHING_X + HORIZON_ROAD_W / 2 + 2, y: HORIZON_Y };
+          ctx.moveTo(farTopL.x, farTopL.y);
+          ctx.lineTo(farTopR.x, farTopR.y);
+          ctx.lineTo(capR.x + 2, capR.y);
+          ctx.lineTo(capL.x - 2, capL.y);
+          ctx.closePath();
+          ctx.fill();
+
+          // junction platform (same carved sandstone as the road)
+          const strips = 5;
+          for (let i = strips - 1; i >= 0; i--) {
+            const za = opts.ghost ? zN + (jT.depth * i) / strips : Math.max(1, zN + (jT.depth * i) / strips);
+            const zb = opts.ghost ? zN + (jT.depth * (i + 1)) / strips : Math.max(1, zN + (jT.depth * (i + 1)) / strips);
+            if (!opts.ghost && zb <= 1) continue;
+            const a = project3D(-1, za);
+            const b = project3D(1, za);
+            const c = project3D(1, zb);
+            const d = project3D(-1, zb);
+            const psc = (a.scale + d.scale) / 2;
+            ctx.fillStyle = `hsl(34, 30%, ${(i % 2 === 0 ? 21 : 18) + 30 * psc}%)`;
+            quad(a, b, c, d);
+            ctx.fill();
+            ctx.strokeStyle = `rgba(10, 8, 6, ${Math.min(0.6, 0.15 + psc)})`;
+            ctx.lineWidth = Math.max(0.6, psc * 2);
             ctx.beginPath();
-            ctx.moveTo(p.x - obsW / 2, p.y - blockH);
-            ctx.lineTo(p.x + obsW / 2, p.y - blockH);
-            ctx.lineTo(p.x + obsW * 0.45, p.y - blockH - 8 * sc);
-            ctx.lineTo(p.x - obsW * 0.45, p.y - blockH - 8 * sc);
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+
+          // side path (the way on)
+          const az0 = zN + jT.depth * 0.16;
+          const az1 = zF - jT.depth * 0.16;
+          for (let xi = 1; xi < (opts.showArm ? 8 : 1); xi++) {
+            const p00 = project3D(armSide * xi, az0);
+            const p10 = project3D(armSide * (xi + 1), az0);
+            const p11 = project3D(armSide * (xi + 1), az1);
+            const p01 = project3D(armSide * xi, az1);
+            const asc = (p00.scale + p01.scale) / 2;
+            ctx.fillStyle = `hsl(34, 28%, ${(xi % 2 === 0 ? 20 : 17) + 30 * asc}%)`;
+            quad(p00, p10, p11, p01);
+            ctx.fill();
+          }
+          // back wall of the side path
+          if (opts.showArm) {
+          const wb0 = project3D(armSide * 1, az1);
+          const wb1 = project3D(armSide * 8, az1);
+          const wb2 = project3D(armSide * 8, az1, 22);
+          const wb3 = project3D(armSide * 1, az1, 22);
+          ctx.fillStyle = `hsl(32, 22%, ${10 + 22 * wb0.scale}%)`;
+          quad(wb0, wb1, wb2, wb3);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(245, 192, 74, 0.55)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(wb3.x, wb3.y);
+          ctx.lineTo(wb2.x, wb2.y);
+          ctx.stroke();
+          }
+
+          // glowing arrows pointing the way (platform + side path)
+          const midZ = (zN + zF) / 2;
+          [0.15, 0.6].forEach((fx, i) => {
+            const cp = project3D(armSide * fx, midZ);
+            const al = 0.4 + 0.55 * Math.max(0, Math.sin(tNow * 0.012 - i * 1.1));
+            drawGroundChevron(ctx, cp.x, cp.y, 15 * cp.scale * 1.4, armSide, al, THEME.jade);
+          });
+          const armMidZ = (az0 + az1) / 2;
+          (opts.showArm ? [2.2, 3.8, 5.4] : []).forEach((xi, i) => {
+            const cp = project3D(armSide * xi, armMidZ);
+            const al = 0.35 + 0.55 * Math.max(0, Math.sin(tNow * 0.012 - (i + 2) * 1.1));
+            drawGroundChevron(ctx, cp.x, cp.y, 15 * cp.scale * 1.5, armSide, al, THEME.jade);
+          });
+
+          // glowing crumbling cliff edge along the far side of the platform
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 110, 50, 0.85)';
+          ctx.lineWidth = Math.max(1.5, 3.2 * capL.scale);
+          ctx.shadowColor = '#ff5a2a';
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.moveTo(capL.x, capL.y);
+          ctx.lineTo(capR.x, capR.y);
+          ctx.stroke();
+          ctx.restore();
+
+          // braziers at the mouth of the side path
+          (opts.showArm ? [az0, az1] : []).forEach((bz, bi) => {
+            const tp = project3D(armSide * 1.08, bz, 15);
+            if (bz <= 8 || tp.y <= HORIZON_Y + 5) return;
+            const bsc = tp.scale * 1.5;
+            const bph = 28 * bsc;
+            drawPillar(ctx, tp.x, tp.y - bph, tp.y, 9 * bsc, bsc);
+            drawFlame(ctx, tp.x, tp.y - bph - 3 * bsc, 5.5 * bsc, tNow, bz + bi);
+          });
+        }
+        // <<< CORNER JUNCTION
+
+        if (!opts.ghost) {
+        // gold trim along the top of each wall
+        [-1, 1].forEach((side) => {
+          const farP = project3D(side, jT ? Math.min(MAX_Z * 0.75, jT.z) : MAX_Z * 0.75, 15);
+          const nearP = project3D(side, 0, 15);
+          ctx.strokeStyle = 'rgba(245, 192, 74, 0.55)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(farP.x, farP.y);
+          ctx.lineTo(nearP.x, nearP.y);
+          ctx.stroke();
+        });
+
+        // Lane dividers: inlaid gold dashes
+        for (const laneDiv of [-0.33, 0.33]) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(245, 192, 74, 0.4)';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([12, 12]);
+          ctx.lineDashOffset = -(s.distanceMeters * 4) % 24;
+          ctx.beginPath();
+          const topP = project3D(laneDiv, jT ? Math.min(MAX_Z, jT.z) : MAX_Z);
+          const botP = project3D(laneDiv, 0);
+          ctx.moveTo(topP.x, topP.y);
+          ctx.lineTo(botP.x, botP.y);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Brazier pillars on the walls, flames flicker (far -> near)
+        const torchStep = 180;
+        const torchOffset = scroll % torchStep;
+        for (let n = 6; n >= 1; n--) {
+          const tz = n * torchStep - torchOffset;
+          if (tz <= 1 || tz > MAX_Z * 0.85 || (jT && tz > jT.z)) continue;
+          for (const side of [-1.06, 1.06]) {
+            const tp = project3D(side, tz, 15);
+            if (tp.y <= HORIZON_Y + 5) continue;
+            const sc = tp.scale * 1.5;
+            const ph = 28 * sc;
+            drawPillar(ctx, tp.x, tp.y - ph, tp.y, 9 * sc, sc);
+            ctx.fillStyle = '#2a2018';
+            ctx.beginPath();
+            ctx.moveTo(tp.x - 8 * sc, tp.y - ph - 3 * sc);
+            ctx.lineTo(tp.x + 8 * sc, tp.y - ph - 3 * sc);
+            ctx.lineTo(tp.x + 5 * sc, tp.y - ph + 3 * sc);
+            ctx.lineTo(tp.x - 5 * sc, tp.y - ph + 3 * sc);
             ctx.closePath();
             ctx.fill();
-            // brick joints
-            ctx.strokeStyle = 'rgba(40, 25, 10, 0.55)';
-            ctx.lineWidth = Math.max(0.8, 1.5 * sc);
+            drawFlame(ctx, tp.x, tp.y - ph - 3 * sc, 5.5 * sc, tNow, tz);
+          }
+        }
+
+        }
+
+        // D. ITEMS & OBSTACLES (back -> front)
+        const sortedItems = [...itemsW].sort((a, b) => b.z - a.z);
+
+        sortedItems.forEach(item => {
+          if (item.z < 0 || item.z > MAX_Z) return;
+          const normLaneX = (item.lane - 1) * 0.66;
+          const p = project3D(normLaneX, item.z);
+
+          // COIN
+          if (item.type === 'coin' && !item.collected) {
+            const coinR = 14 * p.scale;
+            const spin = Math.sin(tNow * 0.008 + item.z * 0.05);
+
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
             ctx.beginPath();
-            ctx.moveTo(p.x - obsW / 2, p.y - blockH * 0.66);
-            ctx.lineTo(p.x + obsW / 2, p.y - blockH * 0.66);
-            ctx.moveTo(p.x - obsW / 2, p.y - blockH * 0.33);
-            ctx.lineTo(p.x + obsW / 2, p.y - blockH * 0.33);
-            ctx.moveTo(p.x - obsW * 0.12, p.y - blockH);
-            ctx.lineTo(p.x - obsW * 0.12, p.y - blockH * 0.66);
-            ctx.moveTo(p.x + obsW * 0.18, p.y - blockH * 0.66);
-            ctx.lineTo(p.x + obsW * 0.18, p.y - blockH * 0.33);
-            ctx.stroke();
-            ctx.strokeStyle = '#5b4224';
-            ctx.lineWidth = Math.max(1, 2 * sc);
-            ctx.strokeRect(p.x - obsW / 2, p.y - blockH, obsW, blockH);
-            // moss
-            ctx.fillStyle = 'rgba(52, 140, 90, 0.7)';
-            ctx.beginPath();
-            ctx.ellipse(p.x - obsW * 0.3, p.y - blockH, obsW * 0.18, 4 * sc, 0, 0, Math.PI * 2);
+            ctx.ellipse(p.x, p.y, coinR * 0.9, coinR * 0.28, 0, 0, Math.PI * 2);
             ctx.fill();
-            // glowing carved eye
-            const ex = p.x;
-            const ey = p.y - blockH * 0.5;
+
             ctx.save();
-            ctx.shadowColor = '#ff5a2a';
-            ctx.shadowBlur = 8 * sc;
-            ctx.strokeStyle = THEME.ember;
-            ctx.lineWidth = Math.max(0.8, 1.6 * sc);
+            ctx.translate(p.x, p.y - 20 * p.scale);
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.16)';
             ctx.beginPath();
-            ctx.moveTo(ex - 10 * sc, ey);
-            ctx.quadraticCurveTo(ex, ey - 9 * sc, ex + 10 * sc, ey);
-            ctx.quadraticCurveTo(ex, ey + 9 * sc, ex - 10 * sc, ey);
+            ctx.arc(0, 0, coinR * 1.7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.scale(Math.abs(spin) * 0.85 + 0.15, 1);
+
+            ctx.fillStyle = THEME.gold;
+            ctx.beginPath();
+            ctx.arc(0, 0, coinR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#b7791f';
+            ctx.lineWidth = Math.max(1, 2 * p.scale);
             ctx.stroke();
-            ctx.fillStyle = THEME.ember;
+            ctx.strokeStyle = '#fde68a';
+            ctx.lineWidth = Math.max(0.6, 1.2 * p.scale);
             ctx.beginPath();
-            ctx.arc(ex, ey, 2.6 * sc, 0, Math.PI * 2);
+            ctx.arc(0, 0, coinR * 0.68, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = '#7c4a12';
+            ctx.beginPath();
+            ctx.moveTo(0, -coinR * 0.4);
+            ctx.lineTo(coinR * 0.3, 0);
+            ctx.lineTo(0, coinR * 0.4);
+            ctx.lineTo(-coinR * 0.3, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+            ctx.beginPath();
+            ctx.arc(-coinR * 0.4, -coinR * 0.4, coinR * 0.18, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
           }
+          // RUBY
+          else if (item.type === 'gem' && !item.collected) {
+            const gemSize = 18 * p.scale;
+            const bob = Math.sin(tNow * 0.006) * 4 * p.scale;
+            ctx.save();
+            ctx.translate(p.x, p.y - 25 * p.scale + bob);
+            ctx.fillStyle = 'rgba(244, 63, 94, 0.2)';
+            ctx.beginPath();
+            ctx.arc(0, 0, gemSize * 1.7, 0, Math.PI * 2);
+            ctx.fill();
+
+            const gg = ctx.createLinearGradient(-gemSize, -gemSize, gemSize, gemSize);
+            gg.addColorStop(0, '#fb7185');
+            gg.addColorStop(1, '#9f1239');
+            ctx.fillStyle = gg;
+            ctx.beginPath();
+            ctx.moveTo(0, -gemSize);
+            ctx.lineTo(gemSize * 0.85, -gemSize * 0.15);
+            ctx.lineTo(0, gemSize);
+            ctx.lineTo(-gemSize * 0.85, -gemSize * 0.15);
+            ctx.closePath();
+            ctx.fill();
+            // facets
+            ctx.strokeStyle = 'rgba(255, 228, 232, 0.75)';
+            ctx.lineWidth = Math.max(0.8, 1.4 * p.scale);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(-gemSize * 0.85, -gemSize * 0.15);
+            ctx.lineTo(gemSize * 0.85, -gemSize * 0.15);
+            ctx.moveTo(-gemSize * 0.35, -gemSize * 0.15);
+            ctx.lineTo(0, -gemSize);
+            ctx.lineTo(gemSize * 0.35, -gemSize * 0.15);
+            ctx.lineTo(0, gemSize);
+            ctx.lineTo(-gemSize * 0.35, -gemSize * 0.15);
+            ctx.stroke();
+            ctx.restore();
+          }
+          // MAGNET / SHIELD POWER-UPS
+          else if ((item.type === 'magnet' || item.type === 'shield') && !item.collected) {
+            const isMag = item.type === 'magnet';
+            const pulse = 1 + Math.sin(tNow * 0.007) * 0.08;
+            ctx.save();
+            ctx.translate(p.x, p.y - 22 * p.scale);
+            ctx.fillStyle = isMag ? 'rgba(56, 189, 248, 0.22)' : 'rgba(52, 211, 160, 0.22)';
+            ctx.strokeStyle = isMag ? 'rgba(125, 211, 252, 0.9)' : 'rgba(110, 231, 183, 0.9)';
+            ctx.lineWidth = Math.max(1, 2 * p.scale);
+            ctx.beginPath();
+            ctx.arc(0, 0, 19 * p.scale * pulse, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.font = `${Math.max(12, Math.round(24 * p.scale))}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#fff';
+            ctx.fillText(isMag ? '🧲' : '🛡️', 0, 0);
+            ctx.restore();
+          }
+          // OBSTACLES
+          else if (item.type === 'obstacle' && !item.cleared) {
+            const obsW = 52 * p.scale;
+            const sc = p.scale;
+
+            // contact shadow
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.beginPath();
+            ctx.ellipse(p.x, p.y, obsW * 0.62, 6 * sc, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 1. Spike pit (jump over)
+            if (item.subType === 'jump_spikes') {
+              const h = 18 * sc;
+              ctx.fillStyle = '#07070a';
+              ctx.beginPath();
+              ctx.ellipse(p.x, p.y, obsW * 0.58, 7 * sc, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = '#8d7352';
+              ctx.lineWidth = Math.max(1, 2 * sc);
+              ctx.stroke();
+              const glow = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, obsW * 0.6);
+              glow.addColorStop(0, 'rgba(255, 90, 40, 0.5)');
+              glow.addColorStop(1, 'rgba(255, 90, 40, 0)');
+              ctx.fillStyle = glow;
+              ctx.fillRect(p.x - obsW * 0.6, p.y - obsW * 0.3, obsW * 1.2, obsW * 0.6);
+              for (let k = 0; k < 5; k++) {
+                const sx = p.x - obsW / 2 + (k + 0.5) * (obsW / 5);
+                const sw = obsW / 11;
+                const sh = h * (0.85 + 0.15 * ((k + 1) % 2));
+                ctx.fillStyle = '#e7dcc0';
+                ctx.beginPath();
+                ctx.moveTo(sx - sw, p.y);
+                ctx.lineTo(sx, p.y - sh);
+                ctx.lineTo(sx, p.y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = '#9d8d6c';
+                ctx.beginPath();
+                ctx.moveTo(sx, p.y - sh);
+                ctx.lineTo(sx + sw, p.y);
+                ctx.lineTo(sx, p.y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = THEME.ember;
+                ctx.beginPath();
+                ctx.arc(sx, p.y - sh, Math.max(0.8, 1.6 * sc), 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+            // 2. Stone arch with saw blade / flame beam (slide under)
+            else if (item.subType === 'slide_blade' || item.subType === 'fire_arch') {
+              const archH = 46 * sc;
+              const beamY = p.y - 22 * sc;
+              const pw = 7 * sc;
+              drawPillar(ctx, p.x - obsW / 2, p.y - archH, p.y, pw, sc);
+              drawPillar(ctx, p.x + obsW / 2, p.y - archH, p.y, pw, sc);
+              // lintel
+              const lg = ctx.createLinearGradient(0, p.y - archH - 4 * sc, 0, p.y - archH + 4 * sc);
+              lg.addColorStop(0, '#b39668');
+              lg.addColorStop(1, '#5b4a35');
+              ctx.fillStyle = lg;
+              rr(ctx, p.x - obsW / 2 - 6 * sc, p.y - archH - 4 * sc, obsW + 12 * sc, 8 * sc, 2 * sc);
+              ctx.fill();
+
+              if (item.subType === 'slide_blade') {
+                const bx = p.x + Math.sin(tNow * 0.004 + item.z * 0.01) * obsW * 0.2;
+                ctx.strokeStyle = '#2a2118';
+                ctx.lineWidth = Math.max(1, 2 * sc);
+                ctx.beginPath();
+                ctx.moveTo(bx, p.y - archH + 4 * sc);
+                ctx.lineTo(bx, beamY);
+                ctx.stroke();
+                drawSawBlade(ctx, bx, beamY, 15 * sc, tNow * 0.02);
+              } else {
+                ctx.fillStyle = '#2a1a10';
+                rr(ctx, p.x - obsW / 2, beamY + 5 * sc, obsW, 4 * sc, 2 * sc);
+                ctx.fill();
+                for (let f = 0; f < 5; f++) {
+                  drawFlame(ctx, p.x - obsW / 2 + (f + 0.5) * (obsW / 5), beamY + 6 * sc, 5 * sc, tNow, f + item.z);
+                }
+              }
+            }
+            // 3. Rolling boulder (sweeps across lanes)
+            else if (item.subType === 'rolling_boulder') {
+              const br = 22 * sc;
+              ctx.save();
+              ctx.translate(p.x, p.y - br);
+              const bgr = ctx.createRadialGradient(-br * 0.35, -br * 0.4, br * 0.1, 0, 0, br);
+              bgr.addColorStop(0, '#b39668');
+              bgr.addColorStop(1, '#3f3225');
+              ctx.fillStyle = bgr;
+              ctx.beginPath();
+              ctx.arc(0, 0, br, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.rotate(item.z * 0.08 + item.phase * 3);
+              ctx.shadowColor = '#ff5a2a';
+              ctx.shadowBlur = 6 * sc;
+              ctx.strokeStyle = THEME.ember;
+              ctx.lineWidth = Math.max(0.8, 1.6 * sc);
+              ctx.beginPath();
+              ctx.moveTo(-br * 0.7, -br * 0.1);
+              ctx.lineTo(-br * 0.2, br * 0.15);
+              ctx.lineTo(br * 0.15, -br * 0.3);
+              ctx.lineTo(br * 0.65, br * 0.2);
+              ctx.moveTo(-br * 0.2, br * 0.15);
+              ctx.lineTo(-br * 0.1, br * 0.7);
+              ctx.stroke();
+              ctx.restore();
+            }
+            // 4. Carved sandstone block (change lane)
+            else {
+              const blockH = 42 * sc;
+              const bg = ctx.createLinearGradient(p.x - obsW / 2, 0, p.x + obsW / 2, 0);
+              bg.addColorStop(0, '#8a6a3f');
+              bg.addColorStop(0.5, '#a98756');
+              bg.addColorStop(1, '#6f5330');
+              ctx.fillStyle = bg;
+              ctx.fillRect(p.x - obsW / 2, p.y - blockH, obsW, blockH);
+              // top face
+              ctx.fillStyle = '#c9a56a';
+              ctx.beginPath();
+              ctx.moveTo(p.x - obsW / 2, p.y - blockH);
+              ctx.lineTo(p.x + obsW / 2, p.y - blockH);
+              ctx.lineTo(p.x + obsW * 0.45, p.y - blockH - 8 * sc);
+              ctx.lineTo(p.x - obsW * 0.45, p.y - blockH - 8 * sc);
+              ctx.closePath();
+              ctx.fill();
+              // brick joints
+              ctx.strokeStyle = 'rgba(40, 25, 10, 0.55)';
+              ctx.lineWidth = Math.max(0.8, 1.5 * sc);
+              ctx.beginPath();
+              ctx.moveTo(p.x - obsW / 2, p.y - blockH * 0.66);
+              ctx.lineTo(p.x + obsW / 2, p.y - blockH * 0.66);
+              ctx.moveTo(p.x - obsW / 2, p.y - blockH * 0.33);
+              ctx.lineTo(p.x + obsW / 2, p.y - blockH * 0.33);
+              ctx.moveTo(p.x - obsW * 0.12, p.y - blockH);
+              ctx.lineTo(p.x - obsW * 0.12, p.y - blockH * 0.66);
+              ctx.moveTo(p.x + obsW * 0.18, p.y - blockH * 0.66);
+              ctx.lineTo(p.x + obsW * 0.18, p.y - blockH * 0.33);
+              ctx.stroke();
+              ctx.strokeStyle = '#5b4224';
+              ctx.lineWidth = Math.max(1, 2 * sc);
+              ctx.strokeRect(p.x - obsW / 2, p.y - blockH, obsW, blockH);
+              // moss
+              ctx.fillStyle = 'rgba(52, 140, 90, 0.7)';
+              ctx.beginPath();
+              ctx.ellipse(p.x - obsW * 0.3, p.y - blockH, obsW * 0.18, 4 * sc, 0, 0, Math.PI * 2);
+              ctx.fill();
+              // glowing carved eye
+              const ex = p.x;
+              const ey = p.y - blockH * 0.5;
+              ctx.save();
+              ctx.shadowColor = '#ff5a2a';
+              ctx.shadowBlur = 8 * sc;
+              ctx.strokeStyle = THEME.ember;
+              ctx.lineWidth = Math.max(0.8, 1.6 * sc);
+              ctx.beginPath();
+              ctx.moveTo(ex - 10 * sc, ey);
+              ctx.quadraticCurveTo(ex, ey - 9 * sc, ex + 10 * sc, ey);
+              ctx.quadraticCurveTo(ex, ey + 9 * sc, ex - 10 * sc, ey);
+              ctx.stroke();
+              ctx.fillStyle = THEME.ember;
+              ctx.beginPath();
+              ctx.arc(ex, ey, 2.6 * sc, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+          }
+        });
+
+      };
+
+      try {
+        if (swing) {
+          const ghost = s.turnGhost;
+          const pivotZ = ghost ? ghost.z + ghost.depth / 2 : 40;
+          // the new corridor is already visible (coming in from the side) while the camera swings round
+          setTurnView(turnSide * (1 - turnE) * (Math.PI / 2), pivotZ, 0);
+          drawWorld(null, swing.swapped ? s.items : [], { ghost: false, showArm: false });
+          // the old junction platform swings away and slips behind the runner
+          if (ghost) {
+            setTurnView(-turnSide * turnE * (Math.PI / 2), pivotZ, turnSide * turnE * TURN_RUN_SHIFT);
+            drawWorld(ghost, [], { ghost: true, showArm: false });
+          }
+        } else {
+          drawWorld(jT, s.items, { ghost: false, showArm: true });
         }
-      });
+      } finally {
+        clearTurnView();
+      }
 
       // Distance haze over the horizon
       const mist = ctx.createLinearGradient(0, HORIZON_Y - 10, 0, HORIZON_Y + 120);
@@ -2549,9 +2631,6 @@ export const TempleRunGame = ({
 
       if (swing) {
         ctx.restore();
-        // white flash at the heart of the swing
-        ctx.fillStyle = `rgba(255, 255, 255, ${0.16 * Math.sin((swing.f / TURN_ANIM_FRAMES) * Math.PI)})`;
-        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
       }
 
       // CORNER WARNING BANNER

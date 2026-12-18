@@ -1213,8 +1213,8 @@ export const WhoKnowsWhomGame = ({
         width: '100%',
         maxWidth: 720,
         mx: 'auto',
-        my: 'auto',
-        p: { xs: 1.5, sm: 2.5 },
+        my: { xs: 0, sm: 'auto' },
+        p: 0,
         color: isDarkTheme ? '#fff' : '#1e293b',
         borderRadius: 4,
         background: isDarkTheme
@@ -1226,7 +1226,12 @@ export const WhoKnowsWhomGame = ({
         border: isDarkTheme ? '1px solid rgba(168, 85, 247, 0.25)' : '1px solid #e2e8f0',
         fontFamily: "'Inter', sans-serif",
         position: 'relative',
-        overflow: 'hidden'
+        overflow: 'hidden',
+        display: 'flex',
+        flexDirection: 'column',
+        flex: { xs: '0 1 auto', sm: '0 0 auto' },
+        minHeight: { xs: 0, sm: 'auto' },
+        maxHeight: { xs: 'calc(100dvh - 190px)', sm: 'none' }
       }}
     >
       {/* 🌟 Glowing Ambient Orbs */}
@@ -1254,6 +1259,25 @@ export const WhoKnowsWhomGame = ({
           pointerEvents: 'none'
         }}
       />
+
+      {/* Scrollable inner container on mobile screens */}
+      <Box
+        sx={{
+          position: 'relative',
+          zIndex: 1,
+          p: { xs: 1.5, sm: 2.5 },
+          flex: { xs: '1 1 auto', sm: '0 0 auto' },
+          minHeight: 0,
+          overflowY: { xs: 'auto', sm: 'visible' },
+          overflowX: 'hidden',
+          WebkitOverflowScrolling: 'touch',
+          '&::-webkit-scrollbar': { width: { xs: 4, sm: 6 } },
+          '&::-webkit-scrollbar-thumb': {
+            background: isDarkTheme ? 'rgba(168, 85, 247, 0.35)' : 'rgba(148, 163, 184, 0.5)',
+            borderRadius: 3
+          }
+        }}
+      >
 
       {/* ── TOP HEADER / LIVE BAR ─────────────────────────────────────── */}
       <Box
@@ -2034,6 +2058,7 @@ export const WhoKnowsWhomGame = ({
           </Button>
         </Box>
       )}
+      </Box>
 
       {/* ── HOW TO PLAY DIALOG ───────────────────────────────────────── */}
       <Dialog

@@ -35,6 +35,7 @@ import UploadFileIcon from '@mui/icons-material/UploadFile';
 import GroupIcon from '@mui/icons-material/Group';
 import HistoryIcon from '@mui/icons-material/History';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
 import { useTheme } from '@mui/material/styles';
 import { io } from 'socket.io-client';
 import * as XLSX from 'xlsx';
@@ -102,7 +103,7 @@ const SantaHat = ({ size = 30 }) => (
   </Box>
 );
 
-const SearchPage = () => {
+const SearchPage = ({ onMessageUser }) => {
   const [search, setSearch] = useState('');
   const [filteredUsers, setFilteredUsers] = useState([]);
   const [friendRequests, setFriendRequests] = useState(() => {
@@ -165,6 +166,7 @@ const SearchPage = () => {
   // New state for profile dialog
   const [selectedUser, setSelectedUser] = useState(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [selectedFromSuggestion, setSelectedFromSuggestion] = useState(false);
 
   // New states for synced contacts
   const [syncedUsers, setSyncedUsers] = useState([]);
@@ -203,7 +205,7 @@ const SearchPage = () => {
         const id = (parsed.id || '').toLowerCase();
         return id.includes('christmas') || id.includes('xmas');
       }
-    } catch (e) {}
+    } catch (e) { }
     return false;
   };
 
@@ -223,7 +225,7 @@ const SearchPage = () => {
           return (r * 299 + g * 587 + b * 114) / 1000 < 128;
         }
       }
-    } catch (e) {}
+    } catch (e) { }
     return theme.palette.mode === 'dark';
   });
   const isDark = currentIsDark;
@@ -245,7 +247,7 @@ const SearchPage = () => {
             return;
           }
         }
-      } catch (e) {}
+      } catch (e) { }
       setCurrentIsDark(theme.palette.mode === 'dark');
     };
     window.addEventListener('themeChanged', handleThemeChange);
@@ -260,8 +262,9 @@ const SearchPage = () => {
   const supportsContactPicker = 'contacts' in navigator && 'ContactsManager' in window;
 
   // Handle opening profile dialog
-  const handleOpenProfile = (user) => {
+  const handleOpenProfile = (user, fromSuggestion = false) => {
     setSelectedUser(user);
+    setSelectedFromSuggestion(Boolean(fromSuggestion));
     setDialogOpen(true);
   };
 
@@ -269,6 +272,23 @@ const SearchPage = () => {
   const handleCloseProfile = () => {
     setDialogOpen(false);
     setSelectedUser(null);
+    setSelectedFromSuggestion(false);
+  };
+
+  // Navigate to the selected user's chat section without affecting other logic
+  const handleMessageUser = (targetUser) => {
+    if (!targetUser || !onMessageUser) return;
+    if (dialogOpen) {
+      handleCloseProfile();
+    }
+    onMessageUser({
+      ...targetUser,
+      _id: targetUser._id,
+      username: targetUser.username,
+      name: targetUser.name || targetUser.username,
+      profilePic: targetUser.profilePic || targetUser.profileImage || '',
+      profileImage: targetUser.profileImage || targetUser.profilePic || '',
+    });
   };
 
   // Handle menu open
@@ -1199,6 +1219,46 @@ const SearchPage = () => {
     );
   };
 
+  // Shared compact Message button for user list rows (Search Results, Friends, Synced, Recent)
+  const renderMessageButton = (user) => {
+    if (!onMessageUser || !user) return null;
+    return (
+      <Tooltip title="Message" arrow disableTouchListener={isMobile}>
+        <IconButton
+          size="small"
+          aria-label={`Message ${user.name || user.username}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleMessageUser(user);
+          }}
+          sx={{
+            color: isChristmasTheme ? '#8B1E1E !important' : 'var(--primary-color, #ec4899)',
+            bgcolor: isChristmasTheme ? undefined : (isDark ? 'rgba(236, 72, 153, 0.14)' : 'rgba(236, 72, 153, 0.08)'),
+            background: isChristmasTheme
+              ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+              : undefined,
+            border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
+            width: isMobile ? 32 : 36,
+            height: isMobile ? 32 : 36,
+            borderRadius: '12px',
+            boxShadow: isChristmasTheme ? '0 2px 6px rgba(184, 134, 11, 0.3)' : 'none',
+            transition: 'all 0.2s ease',
+            flexShrink: 0,
+            '&:hover': {
+              bgcolor: isChristmasTheme ? undefined : 'rgba(236, 72, 153, 0.2)',
+              background: isChristmasTheme
+                ? 'radial-gradient(circle at 35% 35%, #fff7be 0%, #e6c46a 45%, #c99718 100%) !important'
+                : undefined,
+              transform: 'scale(1.08)'
+            },
+          }}
+        >
+          <ChatBubbleOutlineIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+    );
+  };
+
   return (
     <Box
       sx={{
@@ -1231,7 +1291,7 @@ const SearchPage = () => {
       {/* 🎄 Christmas Floating Sparkles */}
       {isChristmasTheme && (
         <Box sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 0 }}>
-          {['❄','✦','❅','✧','❆','✦','❄','✧'].map((s, i) => (
+          {['❄', '✦', '❅', '✧', '❆', '✦', '❄', '✧'].map((s, i) => (
             <Box
               key={i}
               component="span"
@@ -1432,99 +1492,99 @@ const SearchPage = () => {
                             '&:hover': { bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.05)' : (isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(125, 125, 125, 0.06)') }
                           }}
                           onClick={() => handleOpenProfile(user)}
-                          secondaryAction={
-                            <Box>
-                              {userFriends.some(f => String(f._id) === String(user._id)) ? (
-                                <Button
-                                  size="small"
-                                  variant="outlined"
-                                  color="error"
-                                  startIcon={<PersonRemoveIcon />}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleRemoveFriend(user._id);
-                                  }}
-                                  sx={{ textTransform: 'none', borderRadius: '20px', px: 2, fontWeight: 650, borderColor: isChristmasTheme ? '#8B1E1E' : 'rgba(239, 68, 68, 0.4)', color: isChristmasTheme ? '#8B1E1E' : undefined }}
-                                >
-                                  Remove
-                                </Button>
-                              ) : !friendRequests[user._id] ? (
-                                <Button
-                                  size="small"
-                                  variant="contained"
-                                  startIcon={<PersonAddIcon />}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleAddFriend(user._id);
-                                  }}
-                                  sx={{
-                                    background: isChristmasTheme
-                                      ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
-                                      : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
-                                    color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
-                                    border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
-                                    '&:hover': {
-                                      opacity: 0.95,
-                                      background: isChristmasTheme
-                                        ? 'radial-gradient(circle at 35% 35%, #ffffff 0%, #ecd366 45%, #c5971a 100%) !important'
-                                        : undefined,
-                                      boxShadow: isChristmasTheme ? '0 6px 16px rgba(139, 30, 30, 0.35)' : '0 6px 16px rgba(0, 0, 0, 0.3)'
-                                    },
-                                    textTransform: 'none',
-                                    borderRadius: '20px',
-                                    boxShadow: isChristmasTheme ? '0 4px 12px rgba(139, 30, 30, 0.25)' : '0 4px 12px rgba(0, 0, 0, 0.2)',
-                                    fontWeight: 650,
-                                    px: 2.2
-                                  }}
-                                >
-                                  Add
-                                </Button>
-                              ) : (
-                                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                                  <Chip
-                                    label="Requested"
-                                    size="small"
-                                    variant="outlined"
-                                    sx={{
-                                      borderColor: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
-                                      bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.08)' : 'rgba(125, 125, 125, 0.08)',
-                                      color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
-                                      fontWeight: 650,
-                                      borderRadius: '16px'
-                                    }}
-                                  />
-                                  <Button
-                                    size="small"
-                                    variant="outlined"
-                                    color="error"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleCancelRequest(user._id);
-                                    }}
-                                    sx={{ textTransform: 'none', borderRadius: '20px', fontWeight: 650, borderColor: isChristmasTheme ? '#8B1E1E' : 'rgba(239, 68, 68, 0.4)', color: isChristmasTheme ? '#8B1E1E' : undefined }}
-                                  >
-                                    Cancel
-                                  </Button>
-                                </Box>
-                              )}
-                            </Box>
-                          }
                         >
                           <ListItemAvatar>
                             {renderAvatar(user, 48)}
                           </ListItemAvatar>
                           <ListItemText
+                            sx={{ flex: '1 1 auto', minWidth: 0, mr: 1 }}
                             primary={
-                              <Typography fontWeight={700} color={isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)'}>
+                              <Typography fontWeight={700} color={isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)'} noWrap>
                                 {user.name || user.username}
                               </Typography>
                             }
                             secondary={
-                              <Typography fontSize={13} color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.9 : 0.6 }}>
+                              <Typography fontSize={13} color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.9 : 0.6 }} noWrap>
                                 @{user.username}
                               </Typography>
                             }
                           />
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, ml: 'auto', flexShrink: 0 }}>
+                            {renderMessageButton(user)}
+                            {userFriends.some(f => String(f._id) === String(user._id)) ? (
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                color="error"
+                                startIcon={<PersonRemoveIcon />}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleRemoveFriend(user._id);
+                                }}
+                                sx={{ textTransform: 'none', borderRadius: '20px', px: 2, fontWeight: 650, borderColor: isChristmasTheme ? '#8B1E1E' : 'rgba(239, 68, 68, 0.4)', color: isChristmasTheme ? '#8B1E1E' : undefined }}
+                              >
+                                Remove
+                              </Button>
+                            ) : !friendRequests[user._id] ? (
+                              <Button
+                                size="small"
+                                variant="contained"
+                                startIcon={<PersonAddIcon />}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleAddFriend(user._id);
+                                }}
+                                sx={{
+                                  background: isChristmasTheme
+                                    ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                                    : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                                  color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
+                                  border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
+                                  '&:hover': {
+                                    opacity: 0.95,
+                                    background: isChristmasTheme
+                                      ? 'radial-gradient(circle at 35% 35%, #ffffff 0%, #ecd366 45%, #c5971a 100%) !important'
+                                      : undefined,
+                                    boxShadow: isChristmasTheme ? '0 6px 16px rgba(139, 30, 30, 0.35)' : '0 6px 16px rgba(0, 0, 0, 0.3)'
+                                  },
+                                  textTransform: 'none',
+                                  borderRadius: '20px',
+                                  boxShadow: isChristmasTheme ? '0 4px 12px rgba(139, 30, 30, 0.25)' : '0 4px 12px rgba(0, 0, 0, 0.2)',
+                                  fontWeight: 650,
+                                  px: 2.2
+                                }}
+                              >
+                                Add
+                              </Button>
+                            ) : (
+                              <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                                <Chip
+                                  label="Requested"
+                                  size="small"
+                                  variant="outlined"
+                                  sx={{
+                                    borderColor: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
+                                    bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.08)' : 'rgba(125, 125, 125, 0.08)',
+                                    color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
+                                    fontWeight: 650,
+                                    borderRadius: '16px'
+                                  }}
+                                />
+                                <Button
+                                  size="small"
+                                  variant="outlined"
+                                  color="error"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleCancelRequest(user._id);
+                                  }}
+                                  sx={{ textTransform: 'none', borderRadius: '20px', fontWeight: 650, borderColor: isChristmasTheme ? '#8B1E1E' : 'rgba(239, 68, 68, 0.4)', color: isChristmasTheme ? '#8B1E1E' : undefined }}
+                                >
+                                  Cancel
+                                </Button>
+                              </Box>
+                            )}
+                          </Box>
                         </ListItem>
                         {index < filteredUsers.length - 1 && (
                           <Divider sx={{ my: 0.5, borderColor: isChristmasTheme ? 'rgba(139, 30, 30, 0.12)' : undefined, opacity: isChristmasTheme ? 1 : (isDark ? 0.08 : 0.15) }} />
@@ -1599,7 +1659,32 @@ const SearchPage = () => {
                               '&:hover': { bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.05)' : (isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(125, 125, 125, 0.06)') }
                             }}
                             onClick={() => handleOpenProfile(user)}
-                            secondaryAction={
+                          >
+                            <ListItemAvatar>
+                              {renderAvatar(user, 48)}
+                            </ListItemAvatar>
+                            <ListItemText
+                              sx={{ flex: '1 1 auto', minWidth: 0, mr: 1 }}
+                              primary={
+                                <Typography fontWeight={700} color={isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)'} noWrap>
+                                  {user.name || user.username}
+                                </Typography>
+                              }
+                              secondary={
+                                <>
+                                  <Typography component="span" variant="body2" color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.9 : 0.6 }} noWrap>
+                                    @{user.username}
+                                  </Typography>
+                                  {user.phone && (
+                                    <Typography component="span" variant="caption" display="block" color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.8 : 0.5 }} noWrap>
+                                      {user.phone}
+                                    </Typography>
+                                  )}
+                                </>
+                              }
+                            />
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, ml: 'auto', flexShrink: 0 }}>
+                              {renderMessageButton(user)}
                               <Chip
                                 label="Friend"
                                 size="small"
@@ -1612,30 +1697,7 @@ const SearchPage = () => {
                                   borderRadius: '16px'
                                 }}
                               />
-                            }
-                          >
-                            <ListItemAvatar>
-                              {renderAvatar(user, 48)}
-                            </ListItemAvatar>
-                            <ListItemText
-                              primary={
-                                <Typography fontWeight={700} color={isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)'}>
-                                  {user.name || user.username}
-                                </Typography>
-                              }
-                              secondary={
-                                <>
-                                  <Typography component="span" variant="body2" color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.9 : 0.6 }}>
-                                    @{user.username}
-                                  </Typography>
-                                  {user.phone && (
-                                    <Typography component="span" variant="caption" display="block" color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.8 : 0.5 }}>
-                                      {user.phone}
-                                    </Typography>
-                                  )}
-                                </>
-                              }
-                            />
+                            </Box>
                           </ListItem>
                           {index < userFriends.length - 1 && (
                             <Divider sx={{ my: 0.5, borderColor: isChristmasTheme ? 'rgba(139, 30, 30, 0.12)' : undefined, opacity: isChristmasTheme ? 1 : (isDark ? 0.08 : 0.15) }} />
@@ -1690,8 +1752,26 @@ const SearchPage = () => {
                               '&:hover': { bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.05)' : (isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(125, 125, 125, 0.06)') }
                             }}
                             onClick={() => handleOpenProfile(user)}
-                            secondaryAction={
-                              !friendRequests[user._id] && !userFriends.some(f => String(f._id) === String(user._id)) ? (
+                          >
+                            <ListItemAvatar>
+                              {renderAvatar(user, 48)}
+                            </ListItemAvatar>
+                            <ListItemText
+                              sx={{ flex: '1 1 auto', minWidth: 0, mr: 1 }}
+                              primary={
+                                <Typography fontWeight={700} color={isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)'} noWrap>
+                                  {user.name || user.username}
+                                </Typography>
+                              }
+                              secondary={
+                                <Typography fontSize={13} color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.9 : 0.6 }} noWrap>
+                                  @{user.username}
+                                </Typography>
+                              }
+                            />
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, ml: 'auto', flexShrink: 0 }}>
+                              {renderMessageButton(user)}
+                              {!friendRequests[user._id] && !userFriends.some(f => String(f._id) === String(user._id)) ? (
                                 <Button
                                   size="small"
                                   variant="contained"
@@ -1741,24 +1821,8 @@ const SearchPage = () => {
                                     borderRadius: '16px'
                                   }}
                                 />
-                              )
-                            }
-                          >
-                            <ListItemAvatar>
-                              {renderAvatar(user, 48)}
-                            </ListItemAvatar>
-                            <ListItemText
-                              primary={
-                                <Typography fontWeight={700} color={isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)'}>
-                                  {user.name || user.username}
-                                </Typography>
-                              }
-                              secondary={
-                                <Typography fontSize={13} color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.9 : 0.6 }}>
-                                  @{user.username}
-                                </Typography>
-                              }
-                            />
+                              )}
+                            </Box>
                           </ListItem>
                           {index < syncedUsers.length - 1 && (
                             <Divider sx={{ my: 0.5, borderColor: isChristmasTheme ? 'rgba(139, 30, 30, 0.12)' : undefined, opacity: isChristmasTheme ? 1 : (isDark ? 0.08 : 0.15) }} />
@@ -1813,7 +1877,32 @@ const SearchPage = () => {
                               '&:hover': { bgcolor: isChristmasTheme ? 'rgba(139, 30, 30, 0.05)' : (isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(125, 125, 125, 0.06)') }
                             }}
                             onClick={() => handleOpenProfile(user)}
-                            secondaryAction={
+                          >
+                            <ListItemAvatar>
+                              {renderAvatar(user, 48)}
+                            </ListItemAvatar>
+                            <ListItemText
+                              sx={{ flex: '1 1 auto', minWidth: 0, mr: 1 }}
+                              primary={
+                                <Typography fontWeight={700} color={isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)'} noWrap>
+                                  {user.name || user.username}
+                                </Typography>
+                              }
+                              secondary={
+                                <>
+                                  <Typography component="span" variant="body2" color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.9 : 0.6 }} noWrap>
+                                    @{user.username}
+                                  </Typography>
+                                  {user.phone && (
+                                    <Typography component="span" variant="caption" display="block" color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.8 : 0.5 }} noWrap>
+                                      {user.phone}
+                                    </Typography>
+                                  )}
+                                </>
+                              }
+                            />
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, ml: 'auto', flexShrink: 0 }}>
+                              {renderMessageButton(user)}
                               <IconButton
                                 edge="end"
                                 onClick={(e) => handleRemoveRecent(user._id, e)}
@@ -1821,30 +1910,7 @@ const SearchPage = () => {
                               >
                                 <CloseIcon fontSize="small" />
                               </IconButton>
-                            }
-                          >
-                            <ListItemAvatar>
-                              {renderAvatar(user, 48)}
-                            </ListItemAvatar>
-                            <ListItemText
-                              primary={
-                                <Typography fontWeight={700} color={isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)'}>
-                                  {user.name || user.username}
-                                </Typography>
-                              }
-                              secondary={
-                                <>
-                                  <Typography component="span" variant="body2" color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.9 : 0.6 }}>
-                                    @{user.username}
-                                  </Typography>
-                                  {user.phone && (
-                                    <Typography component="span" variant="caption" display="block" color={isChristmasTheme ? '#6b5757' : 'var(--text-color, #000000)'} sx={{ opacity: isChristmasTheme ? 0.8 : 0.5 }}>
-                                      {user.phone}
-                                    </Typography>
-                                  )}
-                                </>
-                              }
-                            />
+                            </Box>
                           </ListItem>
                           {index < recentSearches.length - 1 && (
                             <Divider sx={{ my: 0.5, borderColor: isChristmasTheme ? 'rgba(139, 30, 30, 0.12)' : undefined, opacity: isChristmasTheme ? 1 : (isDark ? 0.08 : 0.15) }} />
@@ -1910,7 +1976,7 @@ const SearchPage = () => {
                             bgcolor: isChristmasTheme ? '#FFF9EE' : undefined
                           }
                         }}
-                        onClick={() => handleOpenProfile(user)}
+                        onClick={() => handleOpenProfile(user, true)}
                       >
                         {renderAvatar(user, 56)}
                         <Typography
@@ -2133,6 +2199,35 @@ const SearchPage = () => {
 
                 {/* Action Buttons */}
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, width: '100%' }}>
+                  {!selectedFromSuggestion && onMessageUser && (
+                    <Button
+                      fullWidth
+                      variant="contained"
+                      startIcon={<ChatBubbleOutlineIcon />}
+                      onClick={() => handleMessageUser(selectedUser)}
+                      sx={{
+                        background: isChristmasTheme
+                          ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                          : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                        color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
+                        border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
+                        '&:hover': {
+                          opacity: 0.95,
+                          background: isChristmasTheme
+                            ? 'radial-gradient(circle at 35% 35%, #ffffff 0%, #ecd366 45%, #c5971a 100%) !important'
+                            : undefined,
+                          boxShadow: isChristmasTheme ? '0 8px 24px rgba(139, 30, 30, 0.4)' : '0 8px 24px rgba(0, 0, 0, 0.35)'
+                        },
+                        borderRadius: '16px',
+                        py: 1.3,
+                        boxShadow: isChristmasTheme ? '0 6px 18px rgba(139, 30, 30, 0.3)' : '0 6px 18px rgba(0, 0, 0, 0.25)',
+                        textTransform: 'none',
+                        fontWeight: 700
+                      }}
+                    >
+                      Message
+                    </Button>
+                  )}
                   {userFriends.some(f => String(f._id) === String(selectedUser._id)) ? (
                     <Button
                       fullWidth

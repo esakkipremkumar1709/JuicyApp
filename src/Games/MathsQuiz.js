@@ -8,7 +8,7 @@ import { Box, Typography, Button } from '@mui/material';
 // ⏱ 8-second timer per question — auto-submits timeout if time runs out
 
 const TOTAL_ROUNDS = 3;
-const QUESTION_TIME = 8; // seconds per question
+const QUESTION_TIME = 15; // seconds per question
 const TIMEOUT_SENTINEL = '__timeout__';
 
 export function generateQuestion() {

@@ -17,12 +17,38 @@ import {
   Videocam as VideocamIcon
 } from '@mui/icons-material';
 
+const XMAS_GOLD_CIRCLE_BTN = {
+  background: 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)',
+  color: '#8B1E1E',
+  border: '1.5px solid rgba(255, 244, 170, 0.9)',
+  boxShadow: '0 3px 10px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.55)',
+  transition: 'all 0.2s ease',
+  '&:hover': {
+    background: 'radial-gradient(circle at 35% 35%, #fff6bd 0%, #ecc466 45%, #c79728 100%)',
+    transform: 'scale(1.08)',
+    boxShadow: '0 5px 14px rgba(0, 0, 0, 0.38)'
+  }
+};
+
+const XMAS_GOLD_PILL_BTN = {
+  background: 'linear-gradient(135deg, #fff2a3 0%, #dfb755 45%, #b8860b 100%)',
+  color: '#8B1E1E',
+  border: '1.5px solid rgba(255, 244, 170, 0.9)',
+  boxShadow: '0 3px 10px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.55)',
+  transition: 'all 0.2s ease',
+  '&:hover': {
+    background: 'linear-gradient(135deg, #fff6bd 0%, #ecc466 45%, #c79728 100%)',
+    transform: 'scale(1.06)'
+  }
+};
+
 const QuickProfileDialog = ({
   quickProfileUser,
   setQuickProfileUser,
   quickProfileToggleAbout,
   setQuickProfileToggleAbout,
   isDarkTheme,
+  isChristmasTheme = false,
   getProfileSrc,
   setFullScreenImage,
   quickProfileLoadingAbout,
@@ -41,11 +67,17 @@ const QuickProfileDialog = ({
           width: { xs: 260, sm: 280 },
           borderRadius: 3.5,
           overflow: 'hidden',
-          boxShadow: isDarkTheme ? '0 16px 48px rgba(0,0,0,0.7)' : '0 16px 48px rgba(255, 45, 108, 0.22)',
+          boxShadow: isChristmasTheme
+            ? '0 16px 48px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 215, 0, 0.2)'
+            : (isDarkTheme ? '0 16px 48px rgba(0,0,0,0.7)' : '0 16px 48px rgba(255, 45, 108, 0.22)'),
           p: 0,
           m: 0,
-          bgcolor: isDarkTheme ? '#181220' : 'var(--surface-color, #fff)',
-          border: isDarkTheme ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(255, 45, 108, 0.15)'
+          bgcolor: isChristmasTheme
+            ? '#6B0D0D'
+            : (isDarkTheme ? '#181220' : 'var(--surface-color, #fff)'),
+          border: isChristmasTheme
+            ? '1.5px solid rgba(212, 175, 55, 0.8)'
+            : (isDarkTheme ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(255, 45, 108, 0.15)')
         }
       }}
     >
@@ -112,7 +144,8 @@ const QuickProfileDialog = ({
                     '&:hover': {
                       transform: 'scale(1.06)',
                       bgcolor: 'var(--primary-color, #ff2d6c)'
-                    }
+                    },
+                    ...(isChristmasTheme ? XMAS_GOLD_PILL_BTN : {})
                   }}
                 >
                   <InfoIcon sx={{ fontSize: 13 }} />
@@ -158,7 +191,11 @@ const QuickProfileDialog = ({
                     backdropFilter: 'blur(8px)',
                     border: '1px solid rgba(255,255,255,0.25)',
                     p: 0.6,
-                    '&:hover': { bgcolor: 'rgba(0,0,0,0.85)', transform: 'scale(1.1)' }
+                    '&:hover': { bgcolor: 'rgba(0,0,0,0.85)', transform: 'scale(1.1)' },
+                    ...(isChristmasTheme ? {
+                      ...XMAS_GOLD_CIRCLE_BTN,
+                      '&:hover': { ...XMAS_GOLD_CIRCLE_BTN['&:hover'], transform: 'scale(1.1)' }
+                    } : {})
                   }}
                 >
                   <OpenInNewIcon sx={{ fontSize: 15 }} />
@@ -177,10 +214,12 @@ const QuickProfileDialog = ({
                 flexDirection: 'column',
                 justifyContent: 'space-between',
                 cursor: 'pointer',
-                background: isDarkTheme
-                  ? 'linear-gradient(145deg, #1f1827 0%, #15101c 100%)'
-                  : 'linear-gradient(145deg, #fff7f9 0%, #ffeef3 100%)',
-                color: isDarkTheme ? '#f1f5f9' : 'var(--text-color, #1e293b)',
+                background: isChristmasTheme
+                  ? 'radial-gradient(circle at 20% 15%, #C41E1E 0%, #8C1010 60%, #6B0D0D 100%)'
+                  : (isDarkTheme
+                    ? 'linear-gradient(145deg, #1f1827 0%, #15101c 100%)'
+                    : 'linear-gradient(145deg, #fff7f9 0%, #ffeef3 100%)'),
+                color: isChristmasTheme ? '#ffffff' : (isDarkTheme ? '#f1f5f9' : 'var(--text-color, #1e293b)'),
                 boxSizing: 'border-box',
                 animation: 'fadeInAbout 0.25s ease-out',
                 '@keyframes fadeInAbout': {
@@ -197,17 +236,17 @@ const QuickProfileDialog = ({
                     sx={{
                       width: 38,
                       height: 38,
-                      border: '2px solid var(--primary-color, #ff4081)',
-                      boxShadow: '0 2px 8px rgba(255, 64, 129, 0.3)'
+                      border: isChristmasTheme ? '2px solid #FFD700' : '2px solid var(--primary-color, #ff4081)',
+                      boxShadow: isChristmasTheme ? '0 2px 10px rgba(255, 215, 0, 0.4)' : '0 2px 8px rgba(255, 64, 129, 0.3)'
                     }}
                   >
                     {(quickProfileUser.username || quickProfileUser.name || '?')[0].toUpperCase()}
                   </Avatar>
                   <Box sx={{ minWidth: 0, maxWidth: 130 }}>
-                    <Typography sx={{ fontWeight: 700, fontSize: '0.94rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <Typography sx={{ fontWeight: 700, fontSize: '0.94rem', color: isChristmasTheme ? '#ffffff' : 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {quickProfileUser.username || quickProfileUser.name}
                     </Typography>
-                    <Typography sx={{ fontSize: '0.72rem', color: quickProfileUser.online ? '#10b981' : (isDarkTheme ? '#94a3b8' : '#64748b'), fontWeight: 600 }}>
+                    <Typography sx={{ fontSize: '0.72rem', color: quickProfileUser.online ? '#10b981' : (isChristmasTheme ? 'rgba(255, 255, 255, 0.78)' : (isDarkTheme ? '#94a3b8' : '#64748b')), fontWeight: 600 }}>
                       {quickProfileUser.online ? '● Online' : '● Offline'}
                     </Typography>
                   </Box>
@@ -233,7 +272,8 @@ const QuickProfileDialog = ({
                     gap: 0.4,
                     boxShadow: '0 2px 8px rgba(255, 45, 108, 0.3)',
                     transition: 'transform 0.2s ease',
-                    '&:hover': { transform: 'scale(1.05)' }
+                    '&:hover': { transform: 'scale(1.05)' },
+                    ...(isChristmasTheme ? XMAS_GOLD_PILL_BTN : {})
                   }}
                 >
                   <ImageIcon sx={{ fontSize: 13 }} />
@@ -244,26 +284,32 @@ const QuickProfileDialog = ({
               {/* About Content Card */}
               <Box
                 sx={{
-                  bgcolor: isDarkTheme ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.85)',
+                  bgcolor: isChristmasTheme
+                    ? 'rgba(0, 0, 0, 0.22)'
+                    : (isDarkTheme ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.85)'),
                   borderRadius: '16px',
                   p: 1.8,
                   my: 'auto',
-                  border: isDarkTheme ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(255, 92, 141, 0.25)',
-                  boxShadow: isDarkTheme ? '0 4px 16px rgba(0,0,0,0.3)' : '0 4px 16px rgba(255, 45, 108, 0.08)'
+                  border: isChristmasTheme
+                    ? '1px solid rgba(255, 215, 0, 0.45)'
+                    : (isDarkTheme ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(255, 92, 141, 0.25)'),
+                  boxShadow: isChristmasTheme
+                    ? '0 4px 16px rgba(0, 0, 0, 0.3)'
+                    : (isDarkTheme ? '0 4px 16px rgba(0,0,0,0.3)' : '0 4px 16px rgba(255, 45, 108, 0.08)')
                 }}
               >
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.6 }}>
-                  <Typography sx={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', color: 'var(--primary-color, #ff4081)', letterSpacing: 0.8 }}>
+                  <Typography sx={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', color: isChristmasTheme ? '#ffffff' : 'var(--primary-color, #ff4081)', letterSpacing: 0.8 }}>
                     About
                   </Typography>
                   {quickProfileLoadingAbout && (
-                    <CircularProgress size={12} sx={{ color: 'var(--primary-color, #ff4081)' }} />
+                    <CircularProgress size={12} sx={{ color: isChristmasTheme ? '#FFD700' : 'var(--primary-color, #ff4081)' }} />
                   )}
                 </Box>
 
                 {quickProfileLoadingAbout && !quickProfileUser.about ? (
                   <Box sx={{ py: 1 }}>
-                    <Typography sx={{ fontSize: '0.84rem', color: isDarkTheme ? '#94a3b8' : '#64748b', fontStyle: 'italic' }}>
+                    <Typography sx={{ fontSize: '0.84rem', color: isChristmasTheme ? 'rgba(255, 255, 255, 0.85)' : (isDarkTheme ? '#94a3b8' : '#64748b'), fontStyle: 'italic' }}>
                       Fetching about...
                     </Typography>
                   </Box>
@@ -273,7 +319,7 @@ const QuickProfileDialog = ({
                       fontSize: '0.9rem',
                       fontWeight: 500,
                       lineHeight: 1.45,
-                      color: isDarkTheme ? '#f1f5f9' : '#1e293b',
+                      color: isChristmasTheme ? '#ffffff' : (isDarkTheme ? '#f1f5f9' : '#1e293b'),
                       wordBreak: 'break-word',
                       maxHeight: '90px',
                       overflowY: 'auto',
@@ -286,14 +332,14 @@ const QuickProfileDialog = ({
                 )}
 
                 {quickProfileUser.city && (
-                  <Typography sx={{ fontSize: '0.74rem', color: isDarkTheme ? '#94a3b8' : '#64748b', mt: 0.8, fontWeight: 500 }}>
+                  <Typography sx={{ fontSize: '0.74rem', color: isChristmasTheme ? 'rgba(255, 255, 255, 0.85)' : (isDarkTheme ? '#94a3b8' : '#64748b'), mt: 0.8, fontWeight: 500 }}>
                     📍 {quickProfileUser.city}
                   </Typography>
                 )}
               </Box>
 
               {/* Footer hint */}
-              <Typography sx={{ fontSize: '0.7rem', color: isDarkTheme ? '#64748b' : '#94a3b8', textAlign: 'center', fontWeight: 500 }}>
+              <Typography sx={{ fontSize: '0.7rem', color: isChristmasTheme ? 'rgba(255, 255, 255, 0.75)' : (isDarkTheme ? '#64748b' : '#94a3b8'), textAlign: 'center', fontWeight: 500 }}>
                 Tap anywhere to toggle back to photo
               </Typography>
             </Box>
@@ -307,9 +353,12 @@ const QuickProfileDialog = ({
           display: 'flex',
           justifyContent: 'space-around',
           alignItems: 'center',
-          bgcolor: isDarkTheme ? '#15101c' : 'var(--surface-color, #fff)',
+          bgcolor: isChristmasTheme ? '#8C1010' : (isDarkTheme ? '#15101c' : 'var(--surface-color, #fff)'),
+          background: isChristmasTheme ? 'linear-gradient(180deg, #8C1010 0%, #6B0D0D 100%)' : undefined,
           py: 1,
-          borderTop: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(0,0,0,0.06)'
+          borderTop: isChristmasTheme
+            ? '1px solid rgba(212, 175, 55, 0.45)'
+            : (isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(0,0,0,0.06)')
         }}
       >
         {/* Chat Icon */}
@@ -322,7 +371,9 @@ const QuickProfileDialog = ({
               setQuickProfileUser(null);
               setQuickProfileToggleAbout(false);
             }}
-            sx={{ color: 'var(--primary-color, #ec407a)', '&:hover': { bgcolor: isDarkTheme ? 'rgba(255,255,255,0.08)' : 'var(--background-color, #ffecec)' } }}
+            sx={isChristmasTheme
+              ? XMAS_GOLD_CIRCLE_BTN
+              : { color: 'var(--primary-color, #ec407a)', '&:hover': { bgcolor: isDarkTheme ? 'rgba(255,255,255,0.08)' : 'var(--background-color, #ffecec)' } }}
           >
             <ChatIcon />
           </IconButton>
@@ -341,7 +392,9 @@ const QuickProfileDialog = ({
               setQuickProfileUser(null);
               setQuickProfileToggleAbout(false);
             }}
-            sx={{ color: 'var(--primary-color, #ec407a)', '&:hover': { bgcolor: isDarkTheme ? 'rgba(255,255,255,0.08)' : 'var(--background-color, #ffecec)' } }}
+            sx={isChristmasTheme
+              ? XMAS_GOLD_CIRCLE_BTN
+              : { color: 'var(--primary-color, #ec407a)', '&:hover': { bgcolor: isDarkTheme ? 'rgba(255,255,255,0.08)' : 'var(--background-color, #ffecec)' } }}
           >
             <PhoneIcon />
           </IconButton>
@@ -360,7 +413,9 @@ const QuickProfileDialog = ({
               setQuickProfileUser(null);
               setQuickProfileToggleAbout(false);
             }}
-            sx={{ color: 'var(--primary-color, #ec407a)', '&:hover': { bgcolor: isDarkTheme ? 'rgba(255,255,255,0.08)' : 'var(--background-color, #ffecec)' } }}
+            sx={isChristmasTheme
+              ? XMAS_GOLD_CIRCLE_BTN
+              : { color: 'var(--primary-color, #ec407a)', '&:hover': { bgcolor: isDarkTheme ? 'rgba(255,255,255,0.08)' : 'var(--background-color, #ffecec)' } }}
           >
             <VideocamIcon />
           </IconButton>
@@ -372,13 +427,21 @@ const QuickProfileDialog = ({
             onClick={() => {
               setQuickProfileToggleAbout(prev => !prev);
             }}
-            sx={{
-              color: quickProfileToggleAbout ? '#fff' : 'var(--primary-color, #ec407a)',
-              bgcolor: quickProfileToggleAbout ? 'var(--primary-color, #ec407a)' : 'transparent',
-              '&:hover': {
-                bgcolor: quickProfileToggleAbout ? 'var(--primary-color, #d81b60)' : (isDarkTheme ? 'rgba(255,255,255,0.08)' : 'var(--background-color, #ffecec)')
-              }
-            }}
+            sx={isChristmasTheme
+              ? {
+                  ...XMAS_GOLD_CIRCLE_BTN,
+                  ...(quickProfileToggleAbout ? {
+                    border: '2px solid #ffffff',
+                    boxShadow: '0 0 12px rgba(255, 215, 0, 0.75)'
+                  } : {})
+                }
+              : {
+                  color: quickProfileToggleAbout ? '#fff' : 'var(--primary-color, #ec407a)',
+                  bgcolor: quickProfileToggleAbout ? 'var(--primary-color, #ec407a)' : 'transparent',
+                  '&:hover': {
+                    bgcolor: quickProfileToggleAbout ? 'var(--primary-color, #d81b60)' : (isDarkTheme ? 'rgba(255,255,255,0.08)' : 'var(--background-color, #ffecec)')
+                  }
+                }}
           >
             <InfoIcon />
           </IconButton>

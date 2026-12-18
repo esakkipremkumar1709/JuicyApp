@@ -11,9 +11,15 @@ const GameBall = ({
   gameBallMoved,
   setGameSelectorOpen,
   gameBallPos,
-  juicyGameImg
+  juicyGameImg,
+  hideGameBall
 }) => {
   if (!selectedUser || selectedUser.isBot || selectedUser._id === 'lovebot') {
+    return null;
+  }
+
+  // Game box (selector / arena) is open -> hide the ball; it shows again when the box closes
+  if (hideGameBall) {
     return null;
   }
 

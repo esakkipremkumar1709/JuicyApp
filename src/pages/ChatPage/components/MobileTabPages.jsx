@@ -38,7 +38,7 @@ const MobileTabPages = ({
           )}
           {isMobile && bottomNav === 2 && (
             <Box sx={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'flex-start', mt: { xs: 0, md: 2 } }}>
-              <SearchPage />
+              <SearchPage onMessageUser={handleSelectUser} />
             </Box>
           )}
           {isMobile && bottomNav === 3 && (

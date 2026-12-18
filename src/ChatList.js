@@ -331,6 +331,9 @@ const ChatList = ({
   user,
   dbFriends,
   lockedSet,
+  blockedUsers = [],
+  deletedUserIds = [],
+  hiddenChatIds = [],
   onlineUserIds,
   socket,
   handleSelectUser,
@@ -398,191 +401,7 @@ const ChatList = ({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showGameHub]); // refresh on mount + every time hub closes/opens
 
-  // ── Assistive ball drag state ──────────────────────────────────────────────
-  const BALL_SIZE = 62; // px
-
-  const clampBall = (x, y) => {
-    const W = typeof window !== 'undefined' ? window.innerWidth : 400;
-    const H = typeof window !== 'undefined' ? window.innerHeight : 800;
-    return {
-      x: Math.max(0, Math.min(x, W - BALL_SIZE)),
-      y: Math.max(0, Math.min(y, H - BALL_SIZE)),
-    };
-  };
-
-  // Calculates default position right on top of Jerry Bot Mascot
-  const getDefaultBallPos = (mobile = isMobile) => {
-    // 1. If Jerry Bot mascot DOM element exists, use its live bounding box for 100% pixel-perfect alignment
-    if (loveBotFabRef.current) {
-      const rect = loveBotFabRef.current.getBoundingClientRect();
-      if (rect && rect.width > 0 && rect.height > 0) {
-        const gap = mobile ? 10 : 12;
-        // If Jerry Bot is currently hovered, adjust for the -5px hover translateY
-        const isHovered = loveBotFabRef.current.matches?.(':hover') || false;
-        const baseTop = isHovered ? rect.top + 5 : rect.top;
-        const targetX = rect.left + (rect.width - BALL_SIZE) / 2;
-        const targetY = baseTop - BALL_SIZE - gap;
-        return clampBall(targetX, targetY);
-      }
-    }
-
-    // 2. High-precision viewport layout fallback matching Jerry Bot's exact coordinates
-    const W = typeof window !== 'undefined' ? window.innerWidth : 400;
-    const H = typeof window !== 'undefined' ? window.innerHeight : 800;
-    const jerrySize = mobile ? 75 : 85;
-    const jerryRight = mobile ? 20 : 30;
-    const jerryBottom = mobile ? 80 : 30;
-    const gap = mobile ? 10 : 12;
-
-    const defaultX = W - jerryRight - (jerrySize + BALL_SIZE) / 2;
-    const defaultY = H - jerryBottom - jerrySize - gap - BALL_SIZE;
-
-    return clampBall(defaultX, defaultY);
-  };
-
-  const [ballPos, setBallPos] = useState(() => {
-    // Clean up any stale localStorage position so ball defaults on top of Jerry Bot Mascot
-    try {
-      localStorage.removeItem('juicyGameBallPos');
-      localStorage.removeItem('juicyGameBallPos_mobile');
-      localStorage.removeItem('juicyGameBallPos_desktop');
-    } catch (e) { }
-    return { x: null, y: null };
-  });
-  const ballDragRef = useRef({ dragging: false, startX: 0, startY: 0, originX: 0, originY: 0 });
-  const ballRef = useRef(null);
-  const ballMoved = useRef(false);
-
-  // Reset ball position to default on top of Jerry Bot when device view switches between mobile and desktop
-  useEffect(() => {
-    setBallPos({ x: null, y: null });
-  }, [isMobile]);
-
-  // Keep Jerry Bot position measured dynamically after mount, screen resize & orientation change
-  const [, setJerryPosTick] = useState(0);
-  useEffect(() => {
-    const update = () => setJerryPosTick((t) => t + 1);
-    update();
-    const raf = requestAnimationFrame(update);
-    const timer = setTimeout(update, 100);
-    window.addEventListener('resize', update);
-    return () => {
-      cancelAnimationFrame(raf);
-      clearTimeout(timer);
-      window.removeEventListener('resize', update);
-    };
-  }, [isMobile, showChatList, selectedUser, hideJerryBot, showGameHub]);
-
-  const onBallPointerDown = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    ballDragRef.current = {
-      dragging: true,
-      startX: e.clientX,
-      startY: e.clientY,
-      originX: rect.left,
-      originY: rect.top,
-      startTime: Date.now(),
-      hasDragged: false,
-    };
-    ballMoved.current = false;
-  };
-
-  const onBallPointerMove = (e) => {
-    if (!ballDragRef.current.dragging) return;
-    const dx = e.clientX - ballDragRef.current.startX;
-    const dy = e.clientY - ballDragRef.current.startY;
-    const dist = Math.hypot(dx, dy);
-
-    // Require genuine movement threshold (> 10px) to distinguish drag from mobile finger tap jitter
-    if (dist > 10) {
-      if (!ballDragRef.current.hasDragged) {
-        try {
-          if (e.currentTarget?.setPointerCapture && !e.currentTarget.hasPointerCapture?.(e.pointerId)) {
-            e.currentTarget.setPointerCapture(e.pointerId);
-          }
-        } catch (_) { }
-      }
-      ballMoved.current = true;
-      ballDragRef.current.hasDragged = true;
-    }
-    if (!ballMoved.current) return;
-    const nextPos = clampBall(ballDragRef.current.originX + dx, ballDragRef.current.originY + dy);
-    ballDragRef.current.last = nextPos;
-    setBallPos(nextPos);
-  };
-
-  const onBallPointerUp = (e) => {
-    if (!ballDragRef.current.dragging) return;
-    ballDragRef.current.dragging = false;
-
-    try {
-      if (e.currentTarget?.hasPointerCapture?.(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      }
-    } catch (_) { }
-
-    const dx = e.clientX - ballDragRef.current.startX;
-    const dy = e.clientY - ballDragRef.current.startY;
-    const dist = Math.hypot(dx, dy);
-    const duration = Date.now() - (ballDragRef.current.startTime || 0);
-
-    const isTap = !ballDragRef.current.hasDragged || dist < 12 || (duration < 350 && dist < 16);
-
-    if (isTap) {
-      ballMoved.current = false;
-    } else {
-      // Stay exactly where the user dropped it during this session
-      const dropped = ballDragRef.current.last;
-      if (dropped) {
-        setBallPos(dropped);
-      }
-      ballMoved.current = true;
-      setTimeout(() => {
-        ballMoved.current = false;
-      }, 300);
-    }
-  };
-
-  const onBallPointerCancel = (e) => {
-    if (!ballDragRef.current.dragging) return;
-    ballDragRef.current.dragging = false;
-
-    try {
-      if (e?.currentTarget?.hasPointerCapture?.(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      }
-    } catch (_) { }
-
-    const dx = (e?.clientX ?? ballDragRef.current.startX) - ballDragRef.current.startX;
-    const dy = (e?.clientY ?? ballDragRef.current.startY) - ballDragRef.current.startY;
-    const dist = Math.hypot(dx, dy);
-    const duration = Date.now() - (ballDragRef.current.startTime || 0);
-
-    if (!ballDragRef.current.hasDragged && dist < 12 && duration < 350) {
-      ballMoved.current = false;
-    } else {
-      const dropped = ballDragRef.current.last;
-      if (ballMoved.current && dropped) {
-        setBallPos(dropped);
-      }
-      setTimeout(() => {
-        ballMoved.current = false;
-      }, 300);
-    }
-  };
-
-  // Keep the position dynamically anchored and inside screen after resize / rotation
-  const [, setWindowResizeTick] = useState(0);
-  useEffect(() => {
-    const onResize = () => {
-      setWindowResizeTick((t) => t + 1);
-      setBallPos((prev) => (prev && prev.x !== null && prev.y !== null ? clampBall(prev.x, prev.y) : prev));
-    };
-    onResize();
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Refresh top-3 leaderboard on mount + every time hub closes/opens
 
   const [currentIsDark, setCurrentIsDark] = useState(() => {
     try {
@@ -649,6 +468,43 @@ const ChatList = ({
   }, []);
 
   const activeIsChristmas = typeof isChristmasTheme === 'boolean' ? isChristmasTheme : currentIsChristmas;
+
+  const blockedSet = React.useMemo(() => {
+    const set = new Set();
+    (Array.isArray(blockedUsers) ? blockedUsers : []).forEach((b) => {
+      const id = typeof b === 'string' ? b : (b?.userId || b?._id || b?.id);
+      if (id) set.add(String(id));
+    });
+    return set;
+  }, [blockedUsers]);
+
+  const deletedSet = React.useMemo(() => {
+    const set = new Set();
+    (Array.isArray(deletedUserIds) ? deletedUserIds : []).forEach((d) => {
+      if (d) set.add(String(d));
+    });
+    return set;
+  }, [deletedUserIds]);
+
+  const hiddenSet = React.useMemo(() => {
+    const set = new Set();
+    (Array.isArray(hiddenChatIds) ? hiddenChatIds : []).forEach((h) => {
+      if (h) set.add(String(h));
+    });
+    return set;
+  }, [hiddenChatIds]);
+
+  const visibleMembers = React.useMemo(() => {
+    const source = searchTerm ? filteredMembers : sortedMembers;
+    if (!Array.isArray(source)) return [];
+    return source.filter((member) => {
+      if (!member) return false;
+      const idStr = member._id ? String(member._id) : (member.id ? String(member.id) : '');
+      if (idStr && (blockedSet.has(idStr) || deletedSet.has(idStr) || hiddenSet.has(idStr))) return false;
+      if (member.isBlocked || member.blocked || member.isDeleted || member.deleted) return false;
+      return true;
+    });
+  }, [searchTerm, filteredMembers, sortedMembers, blockedSet, deletedSet, hiddenSet]);
 
   const [selectedMemberIds, setSelectedMemberIds] = useState(new Set());
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -1117,134 +973,202 @@ const ChatList = ({
             </>
           )}
 
-          {/* Overall Top 3 Players — auto-sliding banner */}
-          {top3Players.length > 0 && (() => {
-            const RANK_MEDALS = ['🥇', '🥈', '🥉'];
-            const RANK_LABELS = ['👑 Overall #1', '🥈 Runner-up', '🥉 Third Place'];
-            const p = top3Players[bannerSlide] || top3Players[0];
-            return (
-              <Box sx={{ mb: !isMobile ? 1.5 : 2, position: 'relative' }}>
-                {/* Slide track wrapper — clips the sliding content */}
-                <Box sx={{ overflow: 'hidden', borderRadius: '18px', position: 'relative' }}>
-                  <Box
-                    role="button" tabIndex={0}
-                    aria-label="Open global leaderboard"
-                    onClick={() => { setHubInitialView('leaderboard'); setShowGameHub(true); }}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setHubInitialView('leaderboard'); setShowGameHub(true); } }}
-                    key={bannerSlide}
-                    sx={{
-                      display: 'flex', alignItems: 'center', gap: 1.2,
-                      px: 1.4, py: 0.9, minHeight: 52,
-                      borderRadius: '18px', cursor: 'pointer', userSelect: 'none',
-                      position: 'relative', overflow: 'hidden',
-                      background: activeIsChristmas
-                        ? (bannerSlide === 0
-                          ? 'linear-gradient(135deg,#8B1E1E 0%,#C41E1E 55%,#8B1E1E 100%)'
-                          : bannerSlide === 1
-                            ? 'linear-gradient(135deg,#6b2f00 0%,#9e4a0a 55%,#6b2f00 100%)'
-                            : 'linear-gradient(135deg,#1a3a1a 0%,#2e6b2e 55%,#1a3a1a 100%)')
-                        : (bannerSlide === 0
-                          ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))'
-                          : bannerSlide === 1
-                            ? (currentIsDark
-                              ? 'linear-gradient(135deg, rgba(var(--primary-rgb, 240, 98, 146), 0.34) 0%, rgba(var(--primary-rgb, 240, 98, 146), 0.16) 100%)'
-                              : 'linear-gradient(135deg, #ffffff 0%, rgba(var(--primary-rgb, 240, 98, 146), 0.18) 50%, rgba(var(--primary-rgb, 240, 98, 146), 0.34) 100%)')
-                            : (currentIsDark
-                              ? 'linear-gradient(135deg, rgba(var(--primary-rgb, 240, 98, 146), 0.22) 0%, rgba(255, 255, 255, 0.06) 100%)'
-                              : 'linear-gradient(135deg, var(--surface-color, #ffffff) 0%, rgba(var(--primary-rgb, 240, 98, 146), 0.16) 100%)')),
-                      color: activeIsChristmas ? '#fff' : (bannerSlide === 0 ? '#ffffff' : (currentIsDark ? '#ffffff' : 'var(--text-color, #2b1f26)')),
-                      textShadow: !activeIsChristmas && bannerSlide === 0 ? '0 1px 2px rgba(0,0,0,0.16)' : 'none',
-                      border: activeIsChristmas
-                        ? (bannerSlide === 0 ? '1.5px solid rgba(255,215,0,0.75)' : bannerSlide === 1 ? '1.5px solid rgba(255,200,120,0.6)' : '1.5px solid rgba(100,220,100,0.5)')
-                        : (bannerSlide === 0 ? '1.5px solid rgba(255,255,255,0.45)' : bannerSlide === 1 ? '1.5px solid rgba(var(--primary-rgb, 240, 98, 146), 0.45)' : '1.5px solid rgba(var(--primary-rgb, 240, 98, 146), 0.3)'),
-                      boxShadow: activeIsChristmas
-                        ? '0 4px 14px rgba(0,0,0,0.35)'
-                        : (bannerSlide === 0 ? '0 4px 14px rgba(var(--primary-rgb, 240, 98, 146), 0.35)' : bannerSlide === 1 ? '0 4px 14px rgba(var(--primary-rgb, 240, 98, 146), 0.2)' : '0 4px 14px rgba(var(--primary-rgb, 240, 98, 146), 0.14)'),
-                      transition: 'transform .2s ease, box-shadow .2s ease',
-                      '&:hover': { transform: 'translateY(-1px) scale(1.01)' },
-                      '&:active': { transform: 'scale(0.98)' },
-                      animation: 'bannerFadeSlide 0.45s cubic-bezier(0.4,0,0.2,1) both',
-                      '@keyframes bannerFadeSlide': {
-                        '0%': { opacity: 0, transform: 'translateX(32px)' },
-                        '100%': { opacity: 1, transform: 'translateX(0)' },
-                      },
-                      '&::after': { content: '""', position: 'absolute', top: 0, left: '-60%', width: '40%', height: '100%', background: 'linear-gradient(100deg,transparent,rgba(255,255,255,0.32),transparent)', transform: 'skewX(-20deg)', animation: 'topBannerShine 4.5s ease-in-out infinite', pointerEvents: 'none' },
-                      '@keyframes topBannerShine': { '0%': { left: '-60%' }, '55%,100%': { left: '130%' } },
-                      '@media (prefers-reduced-motion: reduce)': { '&::after': { animation: 'none', display: 'none' }, animation: 'none' },
-                    }}
-                  >
-                    {/* Rank medal */}
-                    <Box sx={{ fontSize: 24, lineHeight: 1, flexShrink: 0 }}>{RANK_MEDALS[bannerSlide]}</Box>
-
-                    {/* Avatar */}
-                    <Avatar
-                      src={getProfileImageSrc(p.profilePic) || undefined}
+          {/* Overall Top 3 Players — auto-sliding banner + Juicy Game Hub icon */}
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              justifyContent: top3Players.length > 0 ? 'flex-start' : 'flex-end',
+              gap: 1.2,
+              mb: !isMobile ? 1.5 : 2,
+              position: 'relative'
+            }}
+          >
+            {top3Players.length > 0 && (() => {
+              const RANK_MEDALS = ['🥇', '🥈', '🥉'];
+              const RANK_LABELS = ['👑 Overall #1', '🥈 Runner-up', '🥉 Third Place'];
+              const p = top3Players[bannerSlide] || top3Players[0];
+              return (
+                <Box sx={{ flex: 1, minWidth: 0, position: 'relative' }}>
+                  {/* Slide track wrapper — clips the sliding content */}
+                  <Box sx={{ overflow: 'hidden', borderRadius: '18px', position: 'relative' }}>
+                    <Box
+                      role="button" tabIndex={0}
+                      aria-label="Open global leaderboard"
+                      onClick={() => { setHubInitialView('leaderboard'); setShowGameHub(true); }}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setHubInitialView('leaderboard'); setShowGameHub(true); } }}
+                      key={bannerSlide}
                       sx={{
-                        width: 34, height: 34, flexShrink: 0,
+                        display: 'flex', alignItems: 'center', gap: 1,
+                        px: 1.2, py: 0.9, minHeight: 52,
+                        borderRadius: '18px', cursor: 'pointer', userSelect: 'none',
+                        position: 'relative', overflow: 'hidden',
+                        background: activeIsChristmas
+                          ? (bannerSlide === 0
+                            ? 'linear-gradient(135deg,#8B1E1E 0%,#C41E1E 55%,#8B1E1E 100%)'
+                            : bannerSlide === 1
+                              ? 'linear-gradient(135deg,#6b2f00 0%,#9e4a0a 55%,#6b2f00 100%)'
+                              : 'linear-gradient(135deg,#1a3a1a 0%,#2e6b2e 55%,#1a3a1a 100%)')
+                          : (bannerSlide === 0
+                            ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))'
+                            : bannerSlide === 1
+                              ? (currentIsDark
+                                ? 'linear-gradient(135deg, rgba(var(--primary-rgb, 240, 98, 146), 0.34) 0%, rgba(var(--primary-rgb, 240, 98, 146), 0.16) 100%)'
+                                : 'linear-gradient(135deg, #ffffff 0%, rgba(var(--primary-rgb, 240, 98, 146), 0.18) 50%, rgba(var(--primary-rgb, 240, 98, 146), 0.34) 100%)')
+                              : (currentIsDark
+                                ? 'linear-gradient(135deg, rgba(var(--primary-rgb, 240, 98, 146), 0.22) 0%, rgba(255, 255, 255, 0.06) 100%)'
+                                : 'linear-gradient(135deg, var(--surface-color, #ffffff) 0%, rgba(var(--primary-rgb, 240, 98, 146), 0.16) 100%)')),
+                        color: activeIsChristmas ? '#fff' : (bannerSlide === 0 ? '#ffffff' : (currentIsDark ? '#ffffff' : 'var(--text-color, #2b1f26)')),
+                        textShadow: !activeIsChristmas && bannerSlide === 0 ? '0 1px 2px rgba(0,0,0,0.16)' : 'none',
                         border: activeIsChristmas
-                          ? (bannerSlide === 0 ? '2px solid #ffd700' : bannerSlide === 1 ? '2px solid #c0c0c0' : '2px solid #cd7f32')
-                          : (bannerSlide === 0 ? '2px solid rgba(255,255,255,0.9)' : '2px solid rgba(var(--primary-rgb, 240, 98, 146), 0.7)'),
+                          ? (bannerSlide === 0 ? '1.5px solid rgba(255,215,0,0.75)' : bannerSlide === 1 ? '1.5px solid rgba(255,200,120,0.6)' : '1.5px solid rgba(100,220,100,0.5)')
+                          : (bannerSlide === 0 ? '1.5px solid rgba(255,255,255,0.45)' : bannerSlide === 1 ? '1.5px solid rgba(var(--primary-rgb, 240, 98, 146), 0.45)' : '1.5px solid rgba(var(--primary-rgb, 240, 98, 146), 0.3)'),
+                        boxShadow: activeIsChristmas
+                          ? '0 4px 14px rgba(0,0,0,0.35)'
+                          : (bannerSlide === 0 ? '0 4px 14px rgba(var(--primary-rgb, 240, 98, 146), 0.35)' : bannerSlide === 1 ? '0 4px 14px rgba(var(--primary-rgb, 240, 98, 146), 0.2)' : '0 4px 14px rgba(var(--primary-rgb, 240, 98, 146), 0.14)'),
+                        transition: 'transform .2s ease, box-shadow .2s ease',
+                        '&:hover': { transform: 'translateY(-1px) scale(1.01)' },
+                        '&:active': { transform: 'scale(0.98)' },
+                        animation: 'bannerFadeSlide 0.45s cubic-bezier(0.4,0,0.2,1) both',
+                        '@keyframes bannerFadeSlide': {
+                          '0%': { opacity: 0, transform: 'translateX(32px)' },
+                          '100%': { opacity: 1, transform: 'translateX(0)' },
+                        },
+                        '&::after': { content: '""', position: 'absolute', top: 0, left: '-60%', width: '40%', height: '100%', background: 'linear-gradient(100deg,transparent,rgba(255,255,255,0.32),transparent)', transform: 'skewX(-20deg)', animation: 'topBannerShine 4.5s ease-in-out infinite', pointerEvents: 'none' },
+                        '@keyframes topBannerShine': { '0%': { left: '-60%' }, '55%,100%': { left: '130%' } },
+                        '@media (prefers-reduced-motion: reduce)': { '&::after': { animation: 'none', display: 'none' }, animation: 'none' },
                       }}
                     >
-                      {(p.username || '?').charAt(0).toUpperCase()}
-                    </Avatar>
+                      {/* Rank medal */}
+                      <Box sx={{ fontSize: 22, lineHeight: 1, flexShrink: 0 }}>{RANK_MEDALS[bannerSlide]}</Box>
 
-                    {/* Name + label */}
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography sx={{ fontSize: '0.64rem', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', opacity: 0.82, lineHeight: 1.1 }}>
-                        {RANK_LABELS[bannerSlide]}
-                      </Typography>
-                      <Typography noWrap sx={{ fontSize: '0.93rem', fontWeight: 800, lineHeight: 1.25 }}>
-                        {p.username || 'Player'}
-                      </Typography>
-                    </Box>
-
-                    {/* Stats */}
-                    <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
-                      <Typography sx={{ fontSize: '0.76rem', fontWeight: 800, lineHeight: 1.2 }}>
-                        {p.wins > 0
-                          ? `🏆 ${p.wins} ${p.wins === 1 ? 'win' : 'wins'}`
-                          : `🎖 ${p.top3} top-3`}
-                      </Typography>
-                      <Typography sx={{ fontSize: '0.67rem', fontWeight: 600, opacity: 0.88, lineHeight: 1.2 }}>
-                        {p.gameEmoji} {Number(p.bestScore).toLocaleString()}
-                      </Typography>
-                    </Box>
-
-                    <Box sx={{ fontSize: 20, fontWeight: 900, opacity: 0.75, flexShrink: 0 }}>›</Box>
-                  </Box>
-                </Box>
-
-                {/* Dot indicators (only when >1 player) */}
-                {top3Players.length > 1 && (
-                  <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.6, mt: 0.6 }}>
-                    {top3Players.map((_, i) => (
-                      <Box
-                        key={i}
-                        onClick={() => { bannerSlideRef.current = i; setBannerSlide(i); startBannerTimer(top3Players); }}
+                      {/* Avatar */}
+                      <Avatar
+                        src={getProfileImageSrc(p.profilePic) || undefined}
                         sx={{
-                          width: i === bannerSlide ? 18 : 6,
-                          height: 6,
-                          borderRadius: '3px',
-                          cursor: 'pointer',
-                          transition: 'width 0.3s ease, background 0.3s ease',
-                          background: i === bannerSlide
-                            ? (activeIsChristmas ? '#FFD700' : 'var(--primary-color, #f06292)')
-                            : (activeIsChristmas ? 'rgba(255,215,0,0.35)' : (currentIsDark ? 'rgba(255,255,255,0.22)' : 'rgba(var(--primary-rgb, 240, 98, 146), 0.28)')),
+                          width: 32, height: 32, flexShrink: 0,
+                          border: activeIsChristmas
+                            ? (bannerSlide === 0 ? '2px solid #ffd700' : bannerSlide === 1 ? '2px solid #c0c0c0' : '2px solid #cd7f32')
+                            : (bannerSlide === 0 ? '2px solid rgba(255,255,255,0.9)' : '2px solid rgba(var(--primary-rgb, 240, 98, 146), 0.7)'),
                         }}
-                      />
-                    ))}
+                      >
+                        {(p.username || '?').charAt(0).toUpperCase()}
+                      </Avatar>
+
+                      {/* Name + label */}
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography sx={{ fontSize: '0.62rem', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', opacity: 0.82, lineHeight: 1.1 }}>
+                          {RANK_LABELS[bannerSlide]}
+                        </Typography>
+                        <Typography noWrap sx={{ fontSize: '0.9rem', fontWeight: 800, lineHeight: 1.25 }}>
+                          {p.username || 'Player'}
+                        </Typography>
+                      </Box>
+
+                      {/* Stats */}
+                      <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
+                        <Typography sx={{ fontSize: '0.74rem', fontWeight: 800, lineHeight: 1.2 }}>
+                          {p.wins > 0
+                            ? `🏆 ${p.wins} ${p.wins === 1 ? 'win' : 'wins'}`
+                            : `🎖 ${p.top3} top-3`}
+                        </Typography>
+                        <Typography sx={{ fontSize: '0.65rem', fontWeight: 600, opacity: 0.88, lineHeight: 1.2 }}>
+                          {Number(p.points ?? p.bestScore).toLocaleString()} pts
+                        </Typography>
+                      </Box>
+
+                      <Box sx={{ fontSize: 18, fontWeight: 900, opacity: 0.75, flexShrink: 0 }}>›</Box>
+                    </Box>
                   </Box>
-                )}
+
+                  {/* Dot indicators (only when >1 player) */}
+                  {top3Players.length > 1 && (
+                    <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.6, mt: 0.6 }}>
+                      {top3Players.map((_, i) => (
+                        <Box
+                          key={i}
+                          onClick={() => { bannerSlideRef.current = i; setBannerSlide(i); startBannerTimer(top3Players); }}
+                          sx={{
+                            width: i === bannerSlide ? 18 : 6,
+                            height: 6,
+                            borderRadius: '3px',
+                            cursor: 'pointer',
+                            transition: 'width 0.3s ease, background 0.3s ease',
+                            background: i === bannerSlide
+                              ? (activeIsChristmas ? '#FFD700' : 'var(--primary-color, #f06292)')
+                              : (activeIsChristmas ? 'rgba(255,215,0,0.35)' : (currentIsDark ? 'rgba(255,255,255,0.22)' : 'rgba(var(--primary-rgb, 240, 98, 146), 0.28)')),
+                          }}
+                        />
+                      ))}
+                    </Box>
+                  )}
+                </Box>
+              );
+            })()}
+
+            {/* 🎮 Juicy Game Hub Toggle Icon */}
+            <Tooltip title="Juicy Arcade 🎮" placement="left" arrow disableTouchListener>
+              <Box
+                component="button"
+                type="button"
+                aria-label="Open Juicy Arcade"
+                onClick={() => {
+                  setHubInitialView('');
+                  setShowGameHub(true);
+                }}
+                sx={{
+                  width: 52,
+                  height: 52,
+                  flexShrink: 0,
+                  borderRadius: '50%',
+                  bgcolor: 'transparent',
+                  background: 'transparent',
+                  border: 'none',
+                  boxShadow: 'none',
+                  outline: 'none',
+                  boxSizing: 'border-box',
+                  p: 0,
+                  m: 0,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  WebkitTapHighlightColor: 'transparent',
+                  userSelect: 'none',
+                  transition: 'transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                  '&:hover': { animation: 'none', transform: 'scale(1.08)' },
+                  '&:active': { animation: 'none', transform: 'scale(0.94)' },
+                  '&:focus': { outline: 'none' },
+                  animation: 'gameIconFloat 3s ease-in-out infinite',
+                  '@keyframes gameIconFloat': {
+                    '0%,100%': { transform: 'translateY(0) scale(1)' },
+                    '50%': { transform: 'translateY(-3px) scale(1.04)' }
+                  },
+                  '@media (prefers-reduced-motion: reduce)': { animation: 'none' }
+                }}
+              >
+                <img
+                  src={juicyGameImg}
+                  alt="Juicy Arcade"
+                  draggable={false}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    borderRadius: '50%',
+                    objectFit: 'cover',
+                    pointerEvents: 'none',
+                    filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.25))'
+                  }}
+                />
               </Box>
-            );
-          })()}
+            </Tooltip>
+          </Box>
 
           {/* Daily mood row — hidden from chat list UI, logic preserved */}
           <Box sx={{ display: 'none' }}>
             <Yourmood
               user={user}
-              dbFriends={dbFriends.filter((f) => f && !lockedSet.has(String(f._id)))}
+              dbFriends={(Array.isArray(dbFriends) ? dbFriends : []).filter((f) => f && !lockedSet.has(String(f._id)) && !blockedSet.has(String(f._id)) && !deletedSet.has(String(f._id)))}
               onlineUserIds={onlineUserIds}
               socket={socket}
               handleSelectUser={handleSelectUser}
@@ -1272,7 +1196,7 @@ const ChatList = ({
             msOverflowStyle: 'none'
           }}>
             <List sx={{ pt: 0 }}>
-              {(searchTerm ? filteredMembers : sortedMembers).map((member, index) => (
+              {visibleMembers.map((member, index) => (
                 <ListItem key={member._id || member.username || index} sx={{ mb: !isMobile ? 1 : 1.5 }} disablePadding>
                   <ListItemButton
                     onClick={() => handleItemClick(member)}
@@ -1702,79 +1626,6 @@ const ChatList = ({
           </Box>
         </Tooltip>
       )}
-
-      {/* 🎮 Juicy Game Hub Toggle Icon - Assistive Ball (draggable, snaps to edge) */}
-      {bottomNav === 0 && showChatList && !selectedUser && !hideJerryBot && !showGameHub && (() => {
-        const def = getDefaultBallPos(isMobile);
-        const posX = (ballPos && typeof ballPos.x === 'number') ? ballPos.x : def.x;
-        const posY = (ballPos && typeof ballPos.y === 'number') ? ballPos.y : def.y;
-        return (
-          <Tooltip title="Juicy Arcade 🎮" placement="left" arrow disableTouchListener>
-            <Box
-              ref={ballRef}
-              component="button"
-              type="button"
-              aria-label="Open Juicy Arcade"
-              onPointerDown={onBallPointerDown}
-              onPointerMove={onBallPointerMove}
-              onPointerUp={onBallPointerUp}
-              onPointerCancel={onBallPointerCancel}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (!ballMoved.current) {
-                  setShowGameHub(true);
-                }
-              }}
-              sx={{
-                position: 'fixed',
-                left: posX,
-                top: posY,
-                width: BALL_SIZE,
-                height: BALL_SIZE,
-                borderRadius: '50%',
-                bgcolor: 'transparent',
-                background: 'transparent',
-                border: 'none',
-                boxShadow: 'none',
-                outline: 'none',
-                boxSizing: 'border-box',
-                p: 0,
-                m: 0,
-                cursor: ballDragRef.current?.dragging ? 'grabbing' : 'grab',
-                zIndex: 2000,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                WebkitTapHighlightColor: 'transparent',
-                touchAction: 'none',
-                userSelect: 'none',
-                transition: ballDragRef.current?.dragging ? 'none' : 'left 0.25s cubic-bezier(0.34,1.56,0.64,1), top 0.1s ease',
-                '&:focus': { outline: 'none' },
-                animation: ballDragRef.current?.dragging ? 'none' : 'gameIconFloat 3s ease-in-out infinite',
-                '@keyframes gameIconFloat': {
-                  '0%,100%': { transform: 'translateY(0) scale(1)' },
-                  '50%': { transform: 'translateY(-6px) scale(1.06)' }
-                }
-              }}
-            >
-              <img
-                src={juicyGameImg}
-                alt="Juicy Arcade"
-                draggable={false}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  borderRadius: '50%',
-                  objectFit: 'cover',
-                  pointerEvents: 'none',
-                  filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.25))'
-                }}
-              />
-            </Box>
-          </Tooltip>
-        );
-      })()}
 
       {/* Juicy Game Hub Dialog */}
       {showGameHub && (

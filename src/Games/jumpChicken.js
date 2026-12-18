@@ -14,11 +14,10 @@ import VolumeOffIcon from '@mui/icons-material/VolumeOff';
 // ============================================================================
 //  PERFECT CHICKEN JUMP - PREMIUM ARCADE 2-PLAYER & SOLO EXPERIENCE
 //  - "PERFECT CHICKEN JUMP" bubbly 3D arcade title with thick outline & depth
-//  - Dual Tactile Arcade Controls:
-//      * FORWARD MOVE (➡️ WALK): Hold or tap to walk forward along the island.
-//          Be careful not to walk off the edge!
-//      * JUMP TO BOX (🚀 JUMP): Click to launch the chicken into a dynamic leap
-//          towards the next floating island box!
+//  - Single-tap Arcade Control:
+//      * JUMP TO BOX (🚀 JUMP): Tap / click to launch the chicken towards the
+//          next floating island box. The landing box now SLIDES left & right,
+//          so time your jump to land on it!
 //  - Faithful cute chicken character from reference artwork:
 //      * Rounded cubic white body with perky tail
 //      * Dual red comb crest with lively jiggle
@@ -35,7 +34,7 @@ import VolumeOffIcon from '@mui/icons-material/VolumeOff';
 //  - Multi-layer parallax sunny cartoon sky with floating puffy clouds & sunbeams
 //  - High-DPI Retina canvas rendering for razor-sharp visuals on all screens
 //  - Web Audio API synthesizer for comical clucks, boings, landing thuds, and victory fanfare
-//  - Keyboard controls: [ ➡️ / D ] to Walk Forward, [ Space / ⬆️ / W ] to Jump to Box
+//  - Keyboard controls: [ Space / ⬆️ / W ] to Jump to Box
 //  - Full compatibility with existing 2-Player challenge & Solo mode logic
 // ============================================================================
 
@@ -253,7 +252,6 @@ export const JumpChickenGame = ({ gameData, userId, onSendGameMessage, isDarkThe
     }
   }, [score, onScoreUpdate]);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [isWalking, setIsWalking] = useState(false);
 
   // References for continuous physics, particles, and smooth camera rendering
   const chickenRef = useRef({
@@ -279,7 +277,6 @@ export const JumpChickenGame = ({ gameData, userId, onSendGameMessage, isDarkThe
   ]);
 
   const currentPlatformIdxRef = useRef(0);
-  const walkIntervalRef = useRef(null);
   const cameraXRef = useRef(0);
   const targetCameraXRef = useRef(0);
 
@@ -308,7 +305,6 @@ export const JumpChickenGame = ({ gameData, userId, onSendGameMessage, isDarkThe
   useEffect(() => {
     audioRef.current = new ChickenJumperAudioSynthesizer();
     return () => {
-      if (walkIntervalRef.current) clearInterval(walkIntervalRef.current);
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
   }, []);
@@ -391,11 +387,6 @@ export const JumpChickenGame = ({ gameData, userId, onSendGameMessage, isDarkThe
 
   // Reset local run
   const resetLocalGame = () => {
-    if (walkIntervalRef.current) {
-      clearInterval(walkIntervalRef.current);
-      walkIntervalRef.current = null;
-    }
-    setIsWalking(false);
     stateRef.current = 'ready';
     setGameState('ready');
     setScore(0);
@@ -426,91 +417,6 @@ export const JumpChickenGame = ({ gameData, userId, onSendGameMessage, isDarkThe
     };
   };
 
-  // 1. FORWARD MOVE ACTION (Moves the chicken forward along the platform)
-  const startWalking = useCallback(() => {
-    const chicken = chickenRef.current;
-    if (!amICurrentJumper || chicken.isJumping || chicken.isFalling) return;
-
-    if (stateRef.current === 'ready') {
-      stateRef.current = 'playing';
-      setGameState('playing');
-    }
-
-    if (stateRef.current !== 'playing') return;
-
-    setIsWalking(true);
-
-    if (walkIntervalRef.current) clearInterval(walkIntervalRef.current);
-    walkIntervalRef.current = setInterval(() => {
-      const c = chickenRef.current;
-      if (c.isJumping || c.isFalling) {
-        clearInterval(walkIntervalRef.current);
-        setIsWalking(false);
-        return;
-      }
-
-      // Move forward step
-      c.x += 2.4;
-      c.wingFlap += 0.55;
-      c.squashX = 1 + Math.sin(Date.now() * 0.025) * 0.08;
-      c.squashY = 1 - Math.sin(Date.now() * 0.025) * 0.08;
-
-      if (audioRef.current && Math.random() < 0.3) {
-        audioRef.current.playStep();
-      }
-
-      // Footstep grass clippings
-      if (Math.random() < 0.28) {
-        particlesRef.current.push({
-          type: 'grass',
-          x: c.x + CHICKEN_SIZE / 2 + (Math.random() - 0.5) * 12,
-          y: BASE_Y,
-          vx: -Math.random() * 1.5,
-          vy: -Math.random() * 1.2,
-          color: '#86efac',
-          size: 2.2,
-          alpha: 0.7,
-          life: 0,
-          maxLife: 18
-        });
-      }
-
-      // Camera soft follow if moving far right
-      if (c.x - cameraXRef.current > 140) {
-        targetCameraXRef.current = c.x - 100;
-      }
-
-      // Check if chicken walked past the edge of the current platform!
-      const currentP = platformsRef.current[currentPlatformIdxRef.current];
-      if (currentP) {
-        const chickenCenter = c.x + CHICKEN_SIZE / 2;
-        if (chickenCenter > currentP.x + BLOCK_W + 4) {
-          // Walked off the edge! Begin falling into abyss
-          clearInterval(walkIntervalRef.current);
-          setIsWalking(false);
-          c.isFalling = true;
-          c.isJumping = true;
-          c.vx = 1.0;
-          c.vy = 1.6;
-          spawnFeatherParticles(c.x + CHICKEN_SIZE / 2, c.y + 15, 6);
-          if (audioRef.current) audioRef.current.playCluck();
-        }
-      }
-    }, 28);
-  }, [amICurrentJumper]);
-
-  const stopWalking = useCallback(() => {
-    setIsWalking(false);
-    if (walkIntervalRef.current) {
-      clearInterval(walkIntervalRef.current);
-      walkIntervalRef.current = null;
-    }
-    if (chickenRef.current) {
-      chickenRef.current.squashX = 1;
-      chickenRef.current.squashY = 1;
-    }
-  }, []);
-
   // 2. JUMP TO BOX ACTION (Click to jump forward onto the next platform box)
   const handleJumpToBox = useCallback(() => {
     const chicken = chickenRef.current;
@@ -523,9 +429,6 @@ export const JumpChickenGame = ({ gameData, userId, onSendGameMessage, isDarkThe
 
     if (stateRef.current !== 'playing') return;
 
-    // Stop walking if active
-    stopWalking();
-
     // Target the next platform box
     const nextIdx = currentPlatformIdxRef.current + 1;
     let targetPlatform = platformsRef.current[nextIdx];
@@ -537,7 +440,7 @@ export const JumpChickenGame = ({ gameData, userId, onSendGameMessage, isDarkThe
       const randomGap = baseGap + Math.floor(Math.random() * 45);
       const nextDistance = BLOCK_W + randomGap;
       targetPlatform = {
-        x: lastPlatform.x + nextDistance,
+        x: (lastPlatform.anchorX ?? lastPlatform.x) + nextDistance,
         y: BASE_Y,
         hasFlag: Math.random() < 0.45,
         hasFlower: Math.random() < 0.4,
@@ -546,9 +449,10 @@ export const JumpChickenGame = ({ gameData, userId, onSendGameMessage, isDarkThe
       platformsRef.current.push(targetPlatform);
     }
 
-    // Calculate leap trajectory towards the center of the next box
+    // Calculate leap trajectory towards the CENTER POINT of the sliding box's
+    // path (its anchor) - the box slides, so the player times the jump
     const currentChickenCenter = chicken.x + CHICKEN_SIZE / 2;
-    const targetLandingX = targetPlatform.x + BLOCK_W / 2;
+    const targetLandingX = (targetPlatform.anchorX ?? targetPlatform.x) + BLOCK_W / 2;
     const deltaX = targetLandingX - currentChickenCenter;
 
     // Air time calibrated for a natural arc
@@ -565,17 +469,12 @@ export const JumpChickenGame = ({ gameData, userId, onSendGameMessage, isDarkThe
 
     if (audioRef.current) audioRef.current.playJump(0.65);
     spawnFeatherParticles(chicken.x + 8, chicken.y + 20, 5);
-  }, [amICurrentJumper, score, stopWalking]);
+  }, [amICurrentJumper, score]);
 
   // Keyboard controls for desktop convenience
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.code === 'ArrowRight' || e.code === 'KeyD') {
-        if (!isWalking && amICurrentJumper && !chickenRef.current.isJumping && !chickenRef.current.isFalling) {
-          e.preventDefault();
-          startWalking();
-        }
-      } else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
         if (!e.repeat && amICurrentJumper && !chickenRef.current.isJumping && !chickenRef.current.isFalling) {
           e.preventDefault();
           handleJumpToBox();
@@ -583,22 +482,11 @@ export const JumpChickenGame = ({ gameData, userId, onSendGameMessage, isDarkThe
       }
     };
 
-    const handleKeyUp = (e) => {
-      if (e.code === 'ArrowRight' || e.code === 'KeyD') {
-        if (isWalking) {
-          e.preventDefault();
-          stopWalking();
-        }
-      }
-    };
-
     window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [startWalking, stopWalking, handleJumpToBox, isWalking, amICurrentJumper]);
+  }, [handleJumpToBox, amICurrentJumper]);
 
   // Main Canvas Render & Physics Loop
   useEffect(() => {
@@ -655,9 +543,25 @@ export const JumpChickenGame = ({ gameData, userId, onSendGameMessage, isDarkThe
       }
 
       // Smoothly return squash to 1
-      if (!isWalking && !chicken.isFalling && !chicken.isJumping) {
+      if (!chicken.isFalling && !chicken.isJumping) {
         chicken.squashY += (1 - chicken.squashY) * 0.15;
         chicken.squashX += (1 - chicken.squashX) * 0.15;
+      }
+
+      // 2b. Slide ONLY the next landing box left & right (all other boxes stay put,
+      //     so the box the chicken stands on never moves under its feet)
+      if (stateRef.current !== 'gameover') {
+        const movingBox = platformsRef.current[currentPlatformIdxRef.current + 1];
+        if (movingBox) {
+          if (movingBox.anchorX === undefined) movingBox.anchorX = movingBox.x;
+          if (movingBox.slidePhase === undefined) movingBox.slidePhase = Math.random() * Math.PI * 2;
+          if (movingBox.slideEase === undefined) movingBox.slideEase = 0;
+          const slideAmp = Math.min(22 + score * 2, 40);
+          const slideSpeed = Math.min(0.03 + score * 0.002, 0.055);
+          movingBox.slidePhase += slideSpeed;
+          movingBox.slideEase = Math.min(1, movingBox.slideEase + 0.03);
+          movingBox.x = movingBox.anchorX + Math.sin(movingBox.slidePhase) * slideAmp * movingBox.slideEase;
+        }
       }
 
       // 3. Physics if Chicken is in Air / Falling
@@ -756,7 +660,7 @@ export const JumpChickenGame = ({ gameData, userId, onSendGameMessage, isDarkThe
                 const nextDistance = BLOCK_W + randomGap;
 
                 platformsRef.current.push({
-                  x: lastPlatform.x + nextDistance,
+                  x: (lastPlatform.anchorX ?? lastPlatform.x) + nextDistance,
                   y: BASE_Y,
                   hasFlag: Math.random() < 0.45,
                   hasFlower: Math.random() < 0.4,
@@ -873,7 +777,7 @@ export const JumpChickenGame = ({ gameData, userId, onSendGameMessage, isDarkThe
         chicken.wingFlap,
         chicken.isBlinking,
         chicken.rotation,
-        isWalking,
+        false,
         chicken.isFalling
       );
 
@@ -912,7 +816,7 @@ export const JumpChickenGame = ({ gameData, userId, onSendGameMessage, isDarkThe
 
     animFrameRef.current = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(animFrameRef.current);
-  }, [isWalking, amICurrentJumper, score, soloMode, gameData, onSendGameMessage]);
+  }, [amICurrentJumper, score, soloMode, gameData, onSendGameMessage]);
 
   // Cartoon Cloud Drawer
   const drawCloud = (ctx, x, y, size, opacity) => {
@@ -1501,7 +1405,7 @@ export const JumpChickenGame = ({ gameData, userId, onSendGameMessage, isDarkThe
           )}
         </Box>
 
-        {/* DUAL ARCADE CONTROLS: FORWARD MOVE BUTTON + CLICK TO JUMP TO BOX */}
+        {/* ARCADE CONTROL: TAP TO JUMP TO THE SLIDING BOX */}
         {amICurrentJumper && (gameState === 'ready' || gameState === 'playing') && (
           <Box sx={{
             position: 'absolute',
@@ -1518,15 +1422,15 @@ export const JumpChickenGame = ({ gameData, userId, onSendGameMessage, isDarkThe
               fontFamily: '"Fredoka One", "Arial Black", sans-serif',
               fontWeight: 900,
               fontSize: '0.82rem',
-              color: isWalking ? '#fef08a' : '#ffffff',
+              color: '#ffffff',
               textShadow: '-1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 3px 0 #000',
               mb: 1.2,
               letterSpacing: 1
             }}>
-              {gameState === 'ready' ? 'MOVE FORWARD & JUMP TO BOX! 🐔' : 'WALK [ ➡️ ] • JUMP TO BOX [ 🚀 ]'}
+              {gameState === 'ready' ? 'TIME YOUR JUMP TO THE MOVING BOX! 🐔' : 'JUMP TO BOX [ 🚀 ]'}
             </Typography>
 
-            {/* Dual Action Buttons Row */}
+            {/* Action Button Row */}
             <Box sx={{
               display: 'flex',
               gap: 2,
@@ -1535,62 +1439,7 @@ export const JumpChickenGame = ({ gameData, userId, onSendGameMessage, isDarkThe
               width: '100%',
               px: 2
             }}>
-              {/* 1. CHICKEN FORWARD MOVE BUTTON */}
-              <Box
-                onMouseDown={startWalking}
-                onMouseUp={stopWalking}
-                onMouseLeave={stopWalking}
-                onTouchStart={(e) => { e.preventDefault(); startWalking(); }}
-                onTouchEnd={(e) => { e.preventDefault(); stopWalking(); }}
-                onContextMenu={(e) => e.preventDefault()}
-                sx={{
-                  flex: 1,
-                  maxWidth: 130,
-                  height: 64,
-                  borderRadius: 4,
-                  bgcolor: isWalking ? '#f59e0b' : '#fde047',
-                  border: '3.5px solid #000000',
-                  boxShadow: isWalking
-                    ? '0 2px 0 #000000, 0 4px 8px rgba(0,0,0,0.25)'
-                    : '0 6px 0 #000000, 0 8px 14px rgba(0,0,0,0.3)',
-                  transform: isWalking ? 'translateY(4px)' : 'translateY(0)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                  WebkitTapHighlightColor: 'transparent',
-                  transition: 'transform 0.08s ease, box-shadow 0.08s ease, background-color 0.08s ease'
-                }}
-              >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
-                  <Typography sx={{ fontSize: '1.35rem', lineHeight: 1 }}>
-                    ➡️
-                  </Typography>
-                  <Typography sx={{
-                    fontFamily: '"Fredoka One", "Arial Black", sans-serif',
-                    fontWeight: 900,
-                    fontSize: '1rem',
-                    color: '#000000',
-                    lineHeight: 1
-                  }}>
-                    WALK
-                  </Typography>
-                </Box>
-                <Typography sx={{
-                  fontFamily: 'sans-serif',
-                  fontWeight: 900,
-                  fontSize: '0.62rem',
-                  color: '#78350f',
-                  mt: 0.3,
-                  letterSpacing: 0.5
-                }}>
-                  HOLD / [ ➡️ ]
-                </Typography>
-              </Box>
-
-              {/* 2. JUMP TO BOX BUTTON */}
+              {/* JUMP TO BOX BUTTON */}
               <Box
                 onClick={handleJumpToBox}
                 onTouchStart={(e) => { e.preventDefault(); handleJumpToBox(); }}
@@ -1962,16 +1811,9 @@ export const JumpChickenGame = ({ gameData, userId, onSendGameMessage, isDarkThe
         <DialogContent>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
-              <Typography sx={{ fontSize: '1.4rem' }}>➡️</Typography>
-              <Typography variant="body2" sx={{ lineHeight: 1.5 }}>
-                <b>Forward Move [ ➡️ / D ]:</b> Hold or tap to walk the chicken forward along the platform! Watch out and don't walk off the edge!
-              </Typography>
-            </Box>
-
-            <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
               <Typography sx={{ fontSize: '1.4rem' }}>🚀</Typography>
               <Typography variant="body2" sx={{ lineHeight: 1.5 }}>
-                <b>Jump to Box [ Space / ⬆️ / W ]:</b> Click to leap across the gap onto the next floating island box!
+                <b>Jump to Box [ Space / ⬆️ / W ]:</b> Tap to leap across the gap. The next box slides left & right, so time your jump to land on it!
               </Typography>
             </Box>
 

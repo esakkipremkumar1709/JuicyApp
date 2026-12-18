@@ -104,11 +104,13 @@ import {
   saveSingleMessageLocally,
   saveFriendsLocally,
   saveUserProfileLocally,
-  saveContactGesturesLocally
+  saveContactGesturesLocally,
+  getBlockedUsersLocally,
+  saveBlockedUsersLocally
 } from '../../db/offlineDb';
 import { getProfileImageSrc } from '../../utils/imageUtils';
 import { REPLY_MARKER_START, REPLY_MARKER_END } from './constants/replyMarkers';
-import { loadMessagesFromStorage, saveMessagesToStorage } from './utils/storage';
+import { loadMessagesFromStorage, saveMessagesToStorage, deleteChatMessagesFromStorage } from './utils/storage';
 import { getFileType, getMimeType, getOfficeColor, readTextFileContent, getBlobUrlFromDataUrl, isNativeApp } from './utils/fileHelpers';
 import { formatDate, formatTime, formatLastSeen, formatDuration, isMessageExpired, getTimeUntilExpiry } from './utils/timeFormat';
 import { extractAndCleanReplyMarkers, formatReplyContent } from './utils/replyMarkers';
@@ -297,7 +299,23 @@ const ChatPage = () => {
     return [];
   });
   const [isTyping, setIsTyping] = useState(false);
-  const [otherTyping, setOtherTyping] = useState(false);
+  const [typingByUser, setTypingByUser] = useState({});
+  const botRequestCountRef = useRef(0);
+  const setUserTyping = useCallback((chatId, typingState) => {
+    if (!chatId) return;
+    const key = String(chatId);
+    setTypingByUser((prev) => {
+      if (Boolean(prev[key]) === Boolean(typingState)) return prev;
+      const next = { ...prev };
+      if (typingState) {
+        next[key] = true;
+      } else {
+        delete next[key];
+      }
+      return next;
+    });
+  }, []);
+  const otherTyping = Boolean(selectedUser?._id && typingByUser[String(selectedUser._id)]);
   const [onlineUserIds, setOnlineUserIds] = useState([]);
   const [lastSeenTimes, setLastSeenTimes] = useState({});
   const [orderedChatIds, setOrderedChatIds] = useState(() => {
@@ -313,9 +331,58 @@ const ChatPage = () => {
     return [];
   });
 
+  const [hiddenChatIds, setHiddenChatIds] = useState(() => {
+    try {
+      const storedUserId = localStorage.getItem('userId');
+      if (storedUserId) {
+        const saved = localStorage.getItem(`juicy_hidden_chats_${storedUserId}`);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) return parsed.map(String);
+        }
+      }
+    } catch (e) { }
+    return [];
+  });
+
+  const hideChatIds = useCallback((ids) => {
+    if (!Array.isArray(ids) || ids.length === 0) return;
+    const toAdd = ids.map(String).filter(Boolean);
+    if (toAdd.length === 0) return;
+    setHiddenChatIds(prev => {
+      const nextSet = new Set((Array.isArray(prev) ? prev : []).map(String));
+      toAdd.forEach(id => nextSet.add(id));
+      const next = Array.from(nextSet);
+      const currentUserId = localStorage.getItem('userId') || (user && user._id);
+      if (currentUserId) {
+        try {
+          localStorage.setItem(`juicy_hidden_chats_${currentUserId}`, JSON.stringify(next));
+        } catch (e) { }
+      }
+      return next;
+    });
+  }, [user]);
+
+  const unhideChatId = useCallback((chatId) => {
+    if (!chatId) return;
+    const idStr = String(chatId);
+    setHiddenChatIds(prev => {
+      if (!Array.isArray(prev) || !prev.includes(idStr)) return prev;
+      const next = prev.filter(id => String(id) !== idStr);
+      const currentUserId = localStorage.getItem('userId') || (user && user._id);
+      if (currentUserId) {
+        try {
+          localStorage.setItem(`juicy_hidden_chats_${currentUserId}`, JSON.stringify(next));
+        } catch (e) { }
+      }
+      return next;
+    });
+  }, [user]);
+
   const moveChatToTop = useCallback((chatId) => {
     if (!chatId) return;
     const idStr = String(chatId);
+    unhideChatId(idStr);
     setOrderedChatIds(prev => {
       const filtered = prev.filter(id => String(id) !== idStr);
       const nextOrder = [idStr, ...filtered];
@@ -327,12 +394,87 @@ const ChatPage = () => {
       }
       return nextOrder;
     });
-  }, [user]);
+  }, [user, unhideChatId]);
 
-  const [blockedUsers, setBlockedUsers] = useState([]);
+  const normalizeBlockedIds = useCallback((list) => {
+    if (!Array.isArray(list)) return [];
+    return list
+      .map(u => (typeof u === 'string' ? u : (u?.userId || u?._id || u?.id || '')))
+      .filter(Boolean)
+      .map(String);
+  }, []);
+
+  const [blockedUsers, setBlockedUsers] = useState(() => {
+    try {
+      const storedUserId = localStorage.getItem('userId');
+      if (storedUserId) {
+        const cached = localStorage.getItem(`juicy_cached_blocked_${storedUserId}`);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed)) {
+            return parsed
+              .map(u => (typeof u === 'string' ? u : (u?.userId || u?._id || u?.id || '')))
+              .filter(Boolean)
+              .map(String);
+          }
+        }
+      }
+    } catch (e) { }
+    return [];
+  });
   const [blockedBy, setBlockedBy] = useState([]);
+  const [deletedUserIds, setDeletedUserIds] = useState([]);
+  const verifiedActiveUsersRef = useRef(new Set());
+  const checkingUsersRef = useRef(new Set());
   const [unblockConfirmOpen, setUnblockConfirmOpen] = useState(false);
   const [userToUnblock, setUserToUnblock] = useState(null);
+
+  const purgeDeletedUserChat = useCallback((targetId) => {
+    if (!targetId) return;
+    const idStr = String(targetId);
+
+    setDeletedUserIds(prev => (prev.includes(idStr) ? prev : [...prev, idStr]));
+    setDbFriends(prev => {
+      if (!Array.isArray(prev)) return prev;
+      const next = prev.filter(f => String(f?._id) !== idStr);
+      if (next.length === prev.length) return prev;
+      const currentUserId = localStorage.getItem('userId') || (user && user._id);
+      if (currentUserId) {
+        try {
+          localStorage.setItem(`juicy_cached_friends_${currentUserId}`, JSON.stringify(next));
+        } catch (e) { }
+        saveFriendsLocally(currentUserId, next);
+      }
+      return next;
+    });
+    setMessages(prev => {
+      if (!prev || !Object.prototype.hasOwnProperty.call(prev, idStr)) return prev;
+      const updated = { ...prev };
+      delete updated[idStr];
+      return updated;
+    });
+    deleteChatMessagesFromStorage([idStr]);
+    setUnread(prev => {
+      if (!prev || !Object.prototype.hasOwnProperty.call(prev, idStr)) return prev;
+      const updated = { ...prev };
+      delete updated[idStr];
+      return updated;
+    });
+    setOrderedChatIds(prev => {
+      const next = (Array.isArray(prev) ? prev : []).filter(id => String(id) !== idStr);
+      if (next.length === (prev || []).length) return prev;
+      const currentUserId = localStorage.getItem('userId') || (user && user._id);
+      if (currentUserId) {
+        try {
+          localStorage.setItem(`juicy_chat_order_${currentUserId}`, JSON.stringify(next));
+        } catch (e) { }
+      }
+      return next;
+    });
+    if (selectedUserRef.current && String(selectedUserRef.current._id) === idStr) {
+      setSelectedUser(null);
+    }
+  }, [user]);
 
   const fetchBlockedStatus = useCallback(() => {
     const loggedInUserId = localStorage.getItem('userId') || (user && user._id);
@@ -340,18 +482,62 @@ const ChatPage = () => {
 
     fetch(`${API_BASE_URL}/api/user/${loggedInUserId}/blocked`)
       .then(res => res.json())
-      .then(data => setBlockedUsers(data.map(u => u.userId || u._id)))
+      .then(data => {
+        if (Array.isArray(data)) {
+          setBlockedUsers(normalizeBlockedIds(data));
+          try {
+            localStorage.setItem(`juicy_cached_blocked_${loggedInUserId}`, JSON.stringify(data));
+          } catch (e) { }
+          saveBlockedUsersLocally(loggedInUserId, data);
+        }
+      })
       .catch(err => console.error('Error fetching blocked users:', err));
 
     fetch(`${API_BASE_URL}/api/user/${loggedInUserId}/blocked-by`)
       .then(res => res.json())
-      .then(data => setBlockedBy(data.map(u => u.userId || u._id)))
+      .then(data => {
+        if (Array.isArray(data)) {
+          setBlockedBy(normalizeBlockedIds(data));
+        }
+      })
       .catch(err => console.error('Error fetching blocked by:', err));
-  }, [user]);
+  }, [user, normalizeBlockedIds]);
 
   useEffect(() => {
+    const loggedInUserId = localStorage.getItem('userId') || (user && user._id);
+    if (loggedInUserId) {
+      getBlockedUsersLocally(loggedInUserId)
+        .then(localBlocked => {
+          if (Array.isArray(localBlocked) && localBlocked.length > 0) {
+            setBlockedUsers(prev => (prev.length > 0 ? prev : normalizeBlockedIds(localBlocked)));
+          }
+        })
+        .catch(() => { });
+    }
     fetchBlockedStatus();
-  }, [fetchBlockedStatus, bottomNav]);
+  }, [fetchBlockedStatus, bottomNav, user, normalizeBlockedIds]);
+
+  useEffect(() => {
+    const handleBlockedSync = () => fetchBlockedStatus();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        verifiedActiveUsersRef.current.clear();
+        fetchBlockedStatus();
+      }
+    };
+    const handleFocus = () => {
+      verifiedActiveUsersRef.current.clear();
+      fetchBlockedStatus();
+    };
+    window.addEventListener('juicy_blocked_updated', handleBlockedSync);
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('juicy_blocked_updated', handleBlockedSync);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [fetchBlockedStatus]);
 
   const handleInitiateCall = (targetId, type) => {
     // ⚡ Start pre-warming media immediately on button press (before block checks)
@@ -650,9 +836,18 @@ const ChatPage = () => {
     let isSubscribed = true;
     setQuickProfileLoadingAbout(true);
     fetch(`${API_BASE_URL}/api/user/${quickProfileUser._id}`)
-      .then(res => res.json())
+      .then(res => {
+        if (res.status === 404) {
+          if (isSubscribed) {
+            setQuickProfileUser(null);
+            purgeDeletedUserChat(quickProfileUser._id);
+          }
+          return null;
+        }
+        return res.ok ? res.json() : null;
+      })
       .then(data => {
-        if (isSubscribed && data) {
+        if (isSubscribed && data && data._id) {
           setQuickProfileUser(prev => {
             if (!prev || String(prev._id) !== String(data._id)) return prev;
             return {
@@ -859,6 +1054,13 @@ const ChatPage = () => {
     }
   }, []);
 
+  const handleFriendsSynced = useCallback((removedIds) => {
+    if (!Array.isArray(removedIds) || removedIds.length === 0) return;
+    removedIds.forEach(id => {
+      verifiedActiveUsersRef.current.delete(String(id));
+    });
+  }, []);
+
   const {
     handleDeleteChats,
     handleSelectFromContacts,
@@ -871,6 +1073,8 @@ const ChatPage = () => {
     setDbFriends,
     setMessages,
     setUnread,
+    setOrderedChatIds,
+    hideChatIds,
     selectedUser,
     setSelectedUser,
     setContactSyncDialogOpen,
@@ -882,7 +1086,9 @@ const ChatPage = () => {
     friendRequestsList,
     setFriendRequestsList,
     dbFriendsRef,
-    blockedUsers
+    blockedUsers,
+    bottomNav,
+    onFriendsSynced: handleFriendsSynced
   });
 
   // Keep messagesRef always in sync with the latest messages state
@@ -978,12 +1184,14 @@ const ChatPage = () => {
     }
 
     setTimeout(() => {
-      if (messagesContainerRef.current) {
+      if (selectedUserRef.current?._id === 'lovebot' && messagesContainerRef.current) {
         messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
       }
     }, 50);
 
-    setOtherTyping(true);
+    botRequestCountRef.current += 1;
+    const currentBotRequest = botRequestCountRef.current;
+    setUserTyping('lovebot', true);
 
     try {
       const currentHistory = messages['lovebot'] || [];
@@ -995,7 +1203,7 @@ const ChatPage = () => {
         sender: 'jerry Bot',
         senderId: 'lovebot',
         receiverId: user._id,
-        text: botResponseText,
+        text: botResponseText || "⚠️ I couldn't generate a reply right now. Please try again.",
         timestamp: formatTime(new Date()),
         date: formatDate(new Date()),
         createdAt: new Date().toISOString(),
@@ -1011,14 +1219,16 @@ const ChatPage = () => {
       });
 
       setTimeout(() => {
-        if (messagesContainerRef.current) {
+        if (selectedUserRef.current?._id === 'lovebot' && messagesContainerRef.current) {
           messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
         }
       }, 50);
     } catch (err) {
       console.error('Error fetching bot response:', err);
     } finally {
-      setOtherTyping(false);
+      if (botRequestCountRef.current === currentBotRequest) {
+        setUserTyping('lovebot', false);
+      }
     }
   };
 
@@ -1195,7 +1405,7 @@ const ChatPage = () => {
     const val = e.target.value;
     setMessage(val);
 
-    if (!socket || !selectedUser || !user) return;
+    if (!socket || !selectedUser || selectedUser.isBot || !user) return;
 
     const roomId = [user._id, selectedUser._id].sort().join('-');
 
@@ -1266,7 +1476,7 @@ const ChatPage = () => {
     selectedUserRef,
     handleReceiveMessage,
     setConnectionStatus,
-    setOtherTyping,
+    setUserTyping,
     setMessages,
     setOnlineUserIds,
     setLastSeenTimes,
@@ -1405,11 +1615,23 @@ const ChatPage = () => {
   }
   const lockedSet = new Set(gestureLockedUserIds);
 
+  const blockedSet = React.useMemo(() => {
+    return new Set(normalizeBlockedIds(blockedUsers));
+  }, [blockedUsers, normalizeBlockedIds]);
+
+  const deletedSet = React.useMemo(() => {
+    return new Set((deletedUserIds || []).map(String));
+  }, [deletedUserIds]);
+
+  const hiddenChatSet = React.useMemo(() => {
+    return new Set((hiddenChatIds || []).map(String));
+  }, [hiddenChatIds]);
+
   // Derive 'ghost' entries for any incoming conversation from an unknown sender
   // (i.e. messages[senderId] exists but senderId is not in dbFriends)
   // This lets User2 see and open chats from User1 even if User2 hasn't added User1.
   const unknownSenderEntries = Object.keys(messages)
-    .filter(otherId => otherId !== 'lovebot' && !friendIdSet.has(otherId))
+    .filter(otherId => otherId !== 'lovebot' && !friendIdSet.has(otherId) && !blockedSet.has(otherId) && !deletedSet.has(otherId) && !hiddenChatSet.has(otherId))
     .filter(otherId => {
       const conv = messages[otherId] || [];
       // Only show if there is at least one message received FROM that sender
@@ -1429,6 +1651,56 @@ const ChatPage = () => {
       };
     });
 
+  // Verify unknownSenderEntries exist in backend so deleted user accounts don't reappear as ghost entries
+  useEffect(() => {
+    const candidateIds = unknownSenderEntries
+      .map(u => String(u._id))
+      .filter(id =>
+        id &&
+        id !== 'lovebot' &&
+        /^[0-9a-fA-F]{24}$/.test(id) &&
+        !blockedSet.has(id) &&
+        !deletedSet.has(id) &&
+        !verifiedActiveUsersRef.current.has(id) &&
+        !checkingUsersRef.current.has(id)
+      );
+
+    if (candidateIds.length === 0) return;
+
+    let cancelled = false;
+    candidateIds.forEach(targetId => {
+      checkingUsersRef.current.add(targetId);
+      fetch(`${API_BASE_URL}/api/user/${targetId}`)
+        .then(async res => {
+          if (cancelled) return;
+          if (res.status === 404) {
+            purgeDeletedUserChat(targetId);
+          } else if (res.ok) {
+            try {
+              const data = await res.json();
+              if (!data || data.deleted || data.isDeleted) {
+                purgeDeletedUserChat(targetId);
+              } else {
+                verifiedActiveUsersRef.current.add(targetId);
+              }
+            } catch (e) {
+              verifiedActiveUsersRef.current.add(targetId);
+            }
+          }
+        })
+        .catch(() => {
+          // Offline / network error — do not treat as deleted
+        })
+        .finally(() => {
+          checkingUsersRef.current.delete(targetId);
+        });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [unknownSenderEntries, blockedSet, deletedSet, purgeDeletedUserChat]);
+
   // Sync dbFriends and unknownSenderEntries into orderedChatIds without altering existing relative order
   useEffect(() => {
     if (!Array.isArray(dbFriends) && unknownSenderEntries.length === 0) return;
@@ -1441,7 +1713,7 @@ const ChatPage = () => {
         dbFriends.forEach(f => {
           if (f && f._id) {
             const idStr = String(f._id);
-            if (!currentSet.has(idStr)) {
+            if (!currentSet.has(idStr) && !deletedSet.has(idStr) && !hiddenChatSet.has(idStr)) {
               currentSet.add(idStr);
               newIds.push(idStr);
             }
@@ -1452,7 +1724,7 @@ const ChatPage = () => {
       unknownSenderEntries.forEach(u => {
         if (u && u._id) {
           const idStr = String(u._id);
-          if (!currentSet.has(idStr)) {
+          if (!currentSet.has(idStr) && !deletedSet.has(idStr) && !hiddenChatSet.has(idStr)) {
             currentSet.add(idStr);
             newIds.push(idStr);
           }
@@ -1469,7 +1741,7 @@ const ChatPage = () => {
       }
       return next;
     });
-  }, [dbFriends, unknownSenderEntries, user]);
+  }, [dbFriends, unknownSenderEntries, user, deletedSet, hiddenChatSet]);
 
   // Stable WhatsApp-style chat list: derived strictly from orderedChatIds
   const sortedMembers = React.useMemo(() => {
@@ -1479,6 +1751,7 @@ const ChatPage = () => {
       dbFriends.forEach(f => {
         if (f && f._id) {
           const idStr = String(f._id);
+          if (blockedSet.has(idStr) || deletedSet.has(idStr) || hiddenChatSet.has(idStr) || f.isDeleted || f.deleted) return;
           const resolvedPic = getProfileImageSrc(f.profilePic || f.image || f.profileImage) || undefined;
           membersMap.set(idStr, {
             ...f,
@@ -1492,6 +1765,7 @@ const ChatPage = () => {
     unknownSenderEntries.forEach(u => {
       if (u && u._id) {
         const idStr = String(u._id);
+        if (blockedSet.has(idStr) || deletedSet.has(idStr) || hiddenChatSet.has(idStr)) return;
         if (!membersMap.has(idStr)) {
           const resolvedPic = getProfileImageSrc(u.profilePic || u.image || u.profileImage) || undefined;
           membersMap.set(idStr, {
@@ -1509,7 +1783,7 @@ const ChatPage = () => {
     // 1. Add members following the exact sequence in orderedChatIds
     orderedChatIds.forEach(id => {
       const idStr = String(id);
-      if (membersMap.has(idStr) && !lockedSet.has(idStr) && !addedSet.has(idStr)) {
+      if (membersMap.has(idStr) && !lockedSet.has(idStr) && !blockedSet.has(idStr) && !deletedSet.has(idStr) && !hiddenChatSet.has(idStr) && !addedSet.has(idStr)) {
         result.push(membersMap.get(idStr));
         addedSet.add(idStr);
       }
@@ -1517,14 +1791,14 @@ const ChatPage = () => {
 
     // 2. Fallback: append any remaining members in membersMap not yet in orderedChatIds
     membersMap.forEach((member, idStr) => {
-      if (!lockedSet.has(idStr) && !addedSet.has(idStr)) {
+      if (!lockedSet.has(idStr) && !blockedSet.has(idStr) && !deletedSet.has(idStr) && !hiddenChatSet.has(idStr) && !addedSet.has(idStr)) {
         result.push(member);
         addedSet.add(idStr);
       }
     });
 
     return result;
-  }, [orderedChatIds, dbFriends, unknownSenderEntries, onlineUserIds, lockedSet]);
+  }, [orderedChatIds, dbFriends, unknownSenderEntries, onlineUserIds, lockedSet, blockedSet, deletedSet, hiddenChatSet]);
 
   // filteredMembers: derived from sortedMembers so search also finds unknown senders
   const filteredMembers = React.useMemo(() => {
@@ -1847,6 +2121,10 @@ const ChatPage = () => {
   };
 
   const openChatNormally = (targetUser) => {
+    if (targetUser?._id && hiddenChatSet.has(String(targetUser._id))) {
+      unhideChatId(targetUser._id);
+      moveChatToTop(targetUser._id);
+    }
     setSelectedUser(targetUser);
     setIsInChat(true);
     setBottomNav(0);
@@ -2207,7 +2485,7 @@ const ChatPage = () => {
 
       <Box
         sx={{
-          height: '100dvh',
+          height: '100%',
           bgcolor: 'var(--background-color, #fff)',
           position: 'relative',
           fontFamily: `'Poppins', sans-serif`,
@@ -2278,6 +2556,9 @@ const ChatPage = () => {
             user={user}
             dbFriends={dbFriends}
             lockedSet={lockedSet}
+            blockedUsers={blockedUsers}
+            deletedUserIds={deletedUserIds}
+            hiddenChatIds={hiddenChatIds}
             onlineUserIds={onlineUserIds}
             socket={socket}
             handleSelectUser={handleSelectUser}
@@ -2369,6 +2650,7 @@ const ChatPage = () => {
                   : 'radial-gradient(circle at 50% 8%, rgba(255, 92, 141, 0.12) 0%, rgba(255, 245, 248, 0.6) 60%), #fff7f9'),
                 backgroundSize: isChristmasTheme ? '340px 240px, 340px 240px, 340px 240px, 340px 240px, 340px 240px, 100% 100% !important' : 'auto',
                 paddingBottom: isMobile ? `${keyboardHeight}px` : 0,
+                transition: isMobile ? 'padding-bottom 0.15s ease-out' : 'none',
                 '&::before': {
                   content: '""',
                   position: 'absolute',
@@ -2481,6 +2763,7 @@ const ChatPage = () => {
               <MessageInputBar
                 inputRef={inputRef}
                 isMobile={isMobile}
+                isKeyboardOpen={isKeyboardOpen || keyboardHeight > 0}
                 isDarkTheme={isDarkTheme}
                 isChristmasTheme={isChristmasTheme}
                 blockedUsers={blockedUsers}
@@ -2496,6 +2779,7 @@ const ChatPage = () => {
                 recordingPreviewUrl={recordingPreviewUrl}
                 setRecordingPreviewUrl={setRecordingPreviewUrl}
                 setGameSelectorOpen={setGameSelectorOpen}
+                hideGameBall={gameSelectorOpen || gameArenaOpen}
                 juicyGameImg={juicyGameImg}
                 showAttachMenu={showAttachMenu}
                 setShowAttachMenu={setShowAttachMenu}
@@ -2573,6 +2857,7 @@ const ChatPage = () => {
         quickProfileToggleAbout={quickProfileToggleAbout}
         setQuickProfileToggleAbout={setQuickProfileToggleAbout}
         isDarkTheme={isDarkTheme}
+        isChristmasTheme={isChristmasTheme}
         getProfileSrc={getProfileSrc}
         setFullScreenImage={setFullScreenImage}
         quickProfileLoadingAbout={quickProfileLoadingAbout}

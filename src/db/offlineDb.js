@@ -330,6 +330,9 @@ export const saveFriendsLocally = async (currentUserId, friendsList) => {
     const currId = String(currentUserId);
     const updatedAt = new Date().toISOString();
 
+    // Replace existing cached friends for this user so deleted/removed friends don't persist
+    await db.run('DELETE FROM friends WHERE currentUserId = ?;', [currId]);
+
     for (const friend of friendsList) {
       if (!friend || (!friend._id && !friend.id)) continue;
       const id = String(friend._id || friend.id);
@@ -545,6 +548,35 @@ export const getAllMessagesLocally = async (currentUserId) => {
   } catch (error) {
     console.warn('⚠️ [SQLITE] getAllMessagesLocally failed:', error?.message || error);
     return {};
+  }
+};
+
+/**
+ * Delete all local messages for a specific chatId from SQLite
+ */
+export const deleteChatMessagesLocally = async (currentUserId, chatId) => {
+  if (!chatId) return false;
+  try {
+    const db = await initOfflineDb();
+    if (!db) return false;
+
+    const currId = String(currentUserId || localStorage.getItem('userId') || '');
+    const cId = String(chatId);
+
+    if (currId) {
+      await db.run(
+        'DELETE FROM chat_messages WHERE chatId = ? AND (currentUserId = ? OR currentUserId = "");',
+        [cId, currId]
+      );
+    } else {
+      await db.run('DELETE FROM chat_messages WHERE chatId = ?;', [cId]);
+    }
+
+    await saveWebStore();
+    return true;
+  } catch (error) {
+    console.warn('⚠️ [SQLITE] deleteChatMessagesLocally failed:', error?.message || error);
+    return false;
   }
 };
 

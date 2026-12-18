@@ -1,4 +1,4 @@
-import { saveMessagesLocally } from '../../../db/offlineDb';
+import { saveMessagesLocally, deleteChatMessagesLocally } from '../../../db/offlineDb';
 
 // Utility functions for localStorage persistence
 export const loadMessagesFromStorage = () => {
@@ -34,5 +34,43 @@ export const saveMessagesToStorage = (messagesObj) => {
     }
   } catch (e) {
     console.warn('Failed to save messages to local SQLite:', e);
+  }
+};
+
+export const deleteChatMessagesFromStorage = (chatIds) => {
+  if (!Array.isArray(chatIds) || chatIds.length === 0) return;
+  const idSet = new Set(chatIds.map(id => String(id)));
+  const currentUserId = localStorage.getItem('userId');
+
+  try {
+    if (currentUserId) {
+      const userKey = `chatMessages_${currentUserId}`;
+      const rawUser = localStorage.getItem(userKey);
+      if (rawUser) {
+        const parsed = JSON.parse(rawUser);
+        if (parsed && typeof parsed === 'object') {
+          idSet.forEach(id => { delete parsed[id]; });
+          localStorage.setItem(userKey, JSON.stringify(parsed));
+        }
+      }
+    }
+    const rawGlobal = localStorage.getItem('chatMessages');
+    if (rawGlobal) {
+      const parsed = JSON.parse(rawGlobal);
+      if (parsed && typeof parsed === 'object') {
+        idSet.forEach(id => { delete parsed[id]; });
+        localStorage.setItem('chatMessages', JSON.stringify(parsed));
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to delete chat messages from localStorage:', e);
+  }
+
+  try {
+    idSet.forEach(id => {
+      deleteChatMessagesLocally(currentUserId, id);
+    });
+  } catch (e) {
+    console.warn('Failed to delete chat messages from SQLite:', e);
   }
 };

@@ -249,9 +249,12 @@ const isChristmasSeason = () => {
 
 const XMAS = {
   red: '#d32f2f',
-  green: '#2e7d32',
-  gold: '#f9a825',
-  blue: '#1e88e5',
+  deepRed: '#8e0000',
+  white: '#ffffff',
+  cream: '#fff6e0',
+  gold: '#f9b52a',
+  goldLight: '#ffe08a',
+  goldDeep: '#b8860b',
 };
 
 // Falling snow
@@ -273,6 +276,52 @@ const chipSway = keyframes`
   50%      { transform: rotate(1.5deg); }
 `;
 
+// Gold shimmer running through the "Welcome" title
+const goldShimmer = keyframes`
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+`;
+
+// Shine sweeping across the Sign In button
+const buttonShine = keyframes`
+  0%        { transform: translateX(-130%) skewX(-20deg); }
+  55%, 100% { transform: translateX(330%) skewX(-20deg); }
+`;
+
+// Hanging baubles swinging from the top
+const baubleSwing = keyframes`
+  0%   { transform: rotate(-7deg); }
+  100% { transform: rotate(7deg); }
+`;
+
+// Gold sparkles around the logo
+const sparkleTwinkle = keyframes`
+  0%, 100% { opacity: 0; transform: scale(0.4) rotate(0deg); }
+  50%      { opacity: 1; transform: scale(1) rotate(45deg); }
+`;
+
+// Soft gold glow pulsing around the login card
+const cardGlowGold = keyframes`
+  0%, 100% { box-shadow: 0 16px 36px -8px rgba(0,0,0,0.10), 0 0 0 0 rgba(249,181,42,0); }
+  50%      { box-shadow: 0 16px 36px -8px rgba(0,0,0,0.10), 0 0 24px 3px rgba(249,181,42,0.38); }
+`;
+
+// Hanging baubles config (red / gold / white)
+const BAUBLES = [
+  { left: '6%',  len: 46, size: 20, color: XMAS.red,   shade: '#8e0000', delay: 0 },
+  { left: '16%', len: 28, size: 16, color: XMAS.gold,  shade: '#b8860b', delay: -1.2 },
+  { left: '84%', len: 32, size: 16, color: XMAS.cream, shade: '#e6cf9a', delay: -0.6 },
+  { left: '94%', len: 50, size: 22, color: XMAS.red,   shade: '#8e0000', delay: -1.8 },
+];
+
+// Gold sparkles placed around the logo
+const SPARKLES = [
+  { top: '4%',  left: '6%',  size: 16, delay: 0 },
+  { top: '16%', right: '5%', size: 20, delay: 0.8 },
+  { bottom: '14%', left: '18%', size: 13, delay: 1.5 },
+  { top: '0%',  left: '52%', size: 12, delay: 2.1 },
+];
+
 // Static (deterministic) snowflake config
 const SNOWFLAKES = Array.from({ length: 34 }, (_, i) => ({
   left: `${(i * 37) % 100}%`,
@@ -290,7 +339,7 @@ const LIGHT_BULBS = Array.from({ length: BULB_COUNT }, (_, i) => {
   return {
     left: `${(t * 100).toFixed(2)}%`,
     top: `${(y * 2).toFixed(1)}px`,
-    color: [XMAS.red, XMAS.gold, XMAS.green, XMAS.blue][i % 4],
+    color: [XMAS.red, XMAS.gold, XMAS.cream, XMAS.gold][i % 4],
     delay: (i % 4) * 0.3,
   };
 });
@@ -376,11 +425,16 @@ function SignInPage() {
   const LIGHT_GRAY = isChristmas && !(activeTheme.id?.includes('dark') || activeTheme.colors.background?.startsWith('#1'))
     ? '#fff4f3'
     : activeTheme.colors.background;
-  const orbGreen = isChristmas ? XMAS.green : solidPrimary;
-  const orbGold = isChristmas ? XMAS.gold : solidPrimary;
+  const orbGreen = isChristmas ? XMAS.gold : solidPrimary;
+  const orbGold = isChristmas ? '#ef5350' : solidPrimary;
   const INPUT_TEXT_COLOR = activeTheme.colors.text || '#000000';
   const TEXT_GRAY = `rgba(${rgbText}, 0.65)`;
   const BORDER_GRAY = `rgba(${rgbText}, 0.12)`;
+  // Sticky logo bar background (keyboard mode) + Christmas Sign In button gradient
+  const kbBarBg = isChristmas
+    ? (isDark ? 'rgba(20,5,7,0.96)' : 'rgba(255,248,245,0.96)')
+    : (activeTheme.colors.background || '#ffffff');
+  const signInBg = isChristmas ? `linear-gradient(135deg, #e53935, ${XMAS.deepRed})` : null;
 
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -804,6 +858,63 @@ function SignInPage() {
     setLogoLoaded(true);
   };
 
+  // 📱 Keyboard-open detection — drives layout ONLY (no logic touched)
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const vv = window.visualViewport;
+    let maxH = Math.max(window.innerHeight, vv ? vv.height : 0);
+    let timer = null;
+
+    const isTouchDevice = () =>
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+      !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+
+    const evaluate = () => {
+      const h = vv ? vv.height : window.innerHeight;
+      const scale = vv && vv.scale ? vv.scale : 1;
+      if (h > maxH) maxH = h;
+      const el = document.activeElement;
+      const editing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+      setKeyboardOpen(isTouchDevice() && editing && scale < 1.1 && maxH - h > 120);
+    };
+
+    const onFocusChange = () => {
+      clearTimeout(timer);
+      timer = setTimeout(evaluate, 320);
+    };
+    const onOrientation = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        maxH = vv ? vv.height : window.innerHeight;
+        evaluate();
+      }, 450);
+    };
+
+    if (vv) vv.addEventListener('resize', evaluate);
+    window.addEventListener('resize', evaluate);
+    window.addEventListener('orientationchange', onOrientation);
+    document.addEventListener('focusin', onFocusChange);
+    document.addEventListener('focusout', onFocusChange);
+    return () => {
+      clearTimeout(timer);
+      if (vv) vv.removeEventListener('resize', evaluate);
+      window.removeEventListener('resize', evaluate);
+      window.removeEventListener('orientationchange', onOrientation);
+      document.removeEventListener('focusin', onFocusChange);
+      document.removeEventListener('focusout', onFocusChange);
+    };
+  }, []);
+
+  // Keep focused fields from hiding under the sticky logo bar
+  useEffect(() => {
+    const root = document.documentElement;
+    const prev = root.style.scrollPaddingTop;
+    if (keyboardOpen) root.style.scrollPaddingTop = 'calc(env(safe-area-inset-top, 0px) + 76px)';
+    return () => { root.style.scrollPaddingTop = prev; };
+  }, [keyboardOpen]);
+
   const handleClickShowPassword = () => {
     setShowPassword((prev) => {
       const next = !prev;
@@ -1216,19 +1327,26 @@ function SignInPage() {
         sx={{
           minHeight: "100dvh",
           width: "100%",
-          backgroundColor: isChristmas ? (isDark ? '#0c1a12' : '#fff4f2') : activeTheme.colors.background,
+          backgroundColor: isChristmas ? (isDark ? '#1a0709' : '#fff7f4') : activeTheme.colors.background,
           backgroundImage: isChristmas
             ? (isDark
-                ? 'linear-gradient(180deg, #1a0d0f 0%, #0c1a12 100%)'
-                : 'linear-gradient(180deg, #fff0ee 0%, #f4fbf5 100%)')
+                ? 'linear-gradient(180deg, #2a0a0f 0%, #140507 100%)'
+                : 'linear-gradient(180deg, #fff1ee 0%, #ffffff 52%, #fff3d6 100%)')
             : 'none',
           display: "flex",
           justifyContent: "center",
-          alignItems: "center",
+          // flex-start + margin:auto on the Container = "safe" centering (top never gets clipped)
+          alignItems: "flex-start",
           position: "relative",
-          overflowX: "hidden",
-          overflowY: "auto",
-          py: { xs: 3, sm: 5 },
+          // keyboard mode: let the document scroll so the logo bar can stay sticky
+          overflowX: keyboardOpen ? "clip" : "hidden",
+          overflowY: keyboardOpen ? "visible" : "auto",
+          pt: keyboardOpen
+            ? 'calc(env(safe-area-inset-top, 0px) + 4px)'
+            : { xs: 'calc(env(safe-area-inset-top, 0px) + 24px)', sm: '40px' },
+          pb: keyboardOpen
+            ? '16px'
+            : { xs: 'calc(env(safe-area-inset-bottom, 0px) + 24px)', sm: '40px' },
           px: { xs: 2, sm: 3 },
           WebkitFontSmoothing: "antialiased",
           MozOsxFontSmoothing: "grayscale",
@@ -1288,7 +1406,7 @@ function SignInPage() {
                   <path
                     d="M0,2 Q50,22 100,2"
                     fill="none"
-                    stroke="rgba(36,86,52,0.75)"
+                    stroke="rgba(184,134,11,0.85)"
                     strokeWidth="2"
                     vectorEffect="non-scaling-stroke"
                   />
@@ -1305,13 +1423,48 @@ function SignInPage() {
                       ml: '-4.5px',
                       borderRadius: '50% 50% 50% 50% / 40% 40% 60% 60%',
                       backgroundColor: b.color,
-                      boxShadow: `0 0 10px 2px ${b.color}`,
+                      border: '1px solid rgba(184,134,11,0.35)',
+                      boxShadow: `0 0 10px 2px ${b.color === XMAS.cream ? XMAS.goldLight : b.color}`,
                       animation: isLoaded ? `${bulbTwinkle} 1.6s ease-in-out ${b.delay}s infinite` : 'none',
                       '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
                     }}
                   />
                 ))}
               </Box>
+
+              {/* Hanging baubles (red / gold / white) */}
+              {BAUBLES.map((b, idx) => (
+                <Box
+                  key={`bauble-${idx}`}
+                  aria-hidden="true"
+                  sx={{
+                    position: 'absolute',
+                    top: 0,
+                    left: b.left,
+                    width: b.size,
+                    ml: `-${b.size / 2}px`,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    transformOrigin: '50% 0',
+                    animation: isLoaded ? `${baubleSwing} 3.4s ease-in-out ${b.delay}s infinite alternate` : 'none',
+                    '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+                  }}
+                >
+                  <Box sx={{ width: '1.5px', height: b.len, backgroundColor: XMAS.goldDeep, opacity: 0.8 }} />
+                  <Box sx={{ width: 7, height: 4, borderRadius: '2px', backgroundColor: XMAS.gold }} />
+                  <Box
+                    sx={{
+                      width: b.size,
+                      height: b.size,
+                      borderRadius: '50%',
+                      background: `radial-gradient(circle at 32% 28%, rgba(255,255,255,0.95) 0 10%, ${b.color} 30%, ${b.shade} 100%)`,
+                      border: '1px solid rgba(184,134,11,0.55)',
+                      boxShadow: `0 4px 10px -2px ${b.shade}88`,
+                    }}
+                  />
+                </Box>
+              ))}
 
               {/* Snow drifts at the bottom */}
               <Box
@@ -1422,6 +1575,7 @@ function SignInPage() {
             flexDirection: 'column',
             alignItems: 'center',
             p: 0,
+            my: 'auto',
           }}
         >
           {/* ---------------------------------------------------
@@ -1430,20 +1584,36 @@ function SignInPage() {
           <Box
             sx={{
               position: 'relative',
-              width: { xs: 240, sm: 280, md: 300 },
-              height: { xs: 95, sm: 105, md: 115 },
+              width: keyboardOpen ? '100%' : { xs: 240, sm: 280, md: 300 },
+              height: keyboardOpen ? { xs: 54, sm: 64 } : { xs: 95, sm: 105, md: 115 },
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              mb: 1.5,
+              mb: keyboardOpen ? 0.5 : 1.5,
               perspective: '1200px',
               transformStyle: 'preserve-3d',
+              transition: 'height 0.35s ease, margin 0.35s ease',
+              ...(keyboardOpen
+                ? {
+                    position: 'sticky',
+                    top: 'env(safe-area-inset-top, 0px)',
+                    zIndex: 5,
+                    py: 0.5,
+                    backgroundColor: kbBarBg,
+                    borderRadius: '0 0 20px 20px',
+                    borderBottom: isChristmas ? '1px solid rgba(249,181,42,0.55)' : `1px solid ${BORDER_GRAY}`,
+                    boxShadow: isChristmas
+                      ? '0 8px 14px -10px rgba(249,181,42,0.7)'
+                      : '0 6px 12px -10px rgba(0,0,0,0.25)',
+                  }
+                : {}),
             }}
           >
             {/* Ground Shadow Disc underneath Logo */}
             <Box
               sx={{
                 position: 'absolute',
+                display: keyboardOpen ? 'none' : 'block',
                 bottom: 4,
                 left: '50%',
                 width: { xs: 150, sm: 190 },
@@ -1454,6 +1624,32 @@ function SignInPage() {
                 animation: isLoaded ? `${shadowPulse} 4.2s ease-in-out infinite` : 'none',
               }}
             />
+
+            {/* 🎄 Gold sparkles around the logo */}
+            {isChristmas && !keyboardOpen && SPARKLES.map((sp, idx) => (
+              <Box
+                key={`sparkle-${idx}`}
+                aria-hidden="true"
+                sx={{
+                  position: 'absolute',
+                  top: sp.top,
+                  bottom: sp.bottom,
+                  left: sp.left,
+                  right: sp.right,
+                  zIndex: 4,
+                  pointerEvents: 'none',
+                  fontSize: sp.size,
+                  lineHeight: 1,
+                  color: XMAS.gold,
+                  textShadow: `0 0 8px ${XMAS.goldLight}`,
+                  opacity: 0,
+                  animation: isLoaded ? `${sparkleTwinkle} 2.6s ease-in-out ${sp.delay}s infinite` : 'none',
+                  '@media (prefers-reduced-motion: reduce)': { animation: 'none', opacity: 0.7 },
+                }}
+              >
+                ✦
+              </Box>
+            ))}
 
             {/* 3D Animated Logo Stage */}
             <Box
@@ -1510,7 +1706,7 @@ function SignInPage() {
           </Box>
 
           {/* 🎄 CHRISTMAS GREETING CHIP */}
-          {isChristmas && (
+          {isChristmas && !keyboardOpen && (
             <Box
               sx={{
                 mt: 0.5,
@@ -1520,9 +1716,10 @@ function SignInPage() {
                 fontFamily: '"Pacifico", cursive',
                 fontSize: { xs: '0.85rem', sm: '0.95rem' },
                 color: '#ffffff',
-                background: `linear-gradient(135deg, ${XMAS.red}, #b71c1c 55%, ${XMAS.green})`,
+                background: `linear-gradient(135deg, ${XMAS.red}, ${XMAS.deepRed} 55%, ${XMAS.red})`,
                 border: `1.5px solid ${XMAS.gold}`,
-                boxShadow: `0 6px 16px -4px ${XMAS.red}66`,
+                boxShadow: `0 6px 16px -4px ${XMAS.red}66, 0 0 12px ${XMAS.gold}55`,
+                textShadow: `0 1px 4px rgba(0,0,0,0.35)`,
                 opacity: isLoaded ? 1 : 0,
                 transition: 'opacity 0.6s ease-out 0.1s',
                 animation: isLoaded ? `${chipSway} 4s ease-in-out infinite` : 'none',
@@ -1548,8 +1745,26 @@ function SignInPage() {
               textShadow: `0 2px 12px ${solidPrimary}30`,
               fontSize: { xs: '2.1rem', sm: '2.5rem' },
               textAlign: 'center',
+              display: keyboardOpen ? 'none' : 'block',
               animation: isLoaded ? `${subtleFadeIn} 0.7s ease-out 0.2s forwards` : 'none',
               opacity: isLoaded ? 1 : 0,
+              ...(isChristmas
+                ? {
+                    background: `linear-gradient(90deg, ${XMAS.red} 0%, ${XMAS.gold} 28%, ${XMAS.red} 52%, ${XMAS.goldDeep} 76%, ${XMAS.red} 100%)`,
+                    backgroundSize: '200% auto',
+                    WebkitBackgroundClip: 'text',
+                    backgroundClip: 'text',
+                    WebkitTextFillColor: 'transparent',
+                    color: 'transparent',
+                    textShadow: 'none',
+                    animation: isLoaded
+                      ? `${subtleFadeIn} 0.7s ease-out 0.2s forwards, ${goldShimmer} 5s linear 0.9s infinite`
+                      : 'none',
+                    '@media (prefers-reduced-motion: reduce)': {
+                      animation: isLoaded ? `${subtleFadeIn} 0.7s ease-out 0.2s forwards` : 'none',
+                    },
+                  }
+                : {}),
             }}
           >
             Welcome
@@ -1559,6 +1774,7 @@ function SignInPage() {
             sx={{
               mt: 0.5,
               mb: 2.5,
+              display: keyboardOpen ? 'none' : 'block',
               color: TEXT_GRAY,
               fontSize: { xs: '0.88rem', sm: '0.94rem' },
               fontWeight: 500,
@@ -1578,20 +1794,28 @@ function SignInPage() {
             elevation={0}
             sx={{
               width: '100%',
+              mt: keyboardOpen ? 1.5 : 0,
               borderRadius: '24px',
-              padding: { xs: 2.75, sm: 3.5 },
+              padding: keyboardOpen ? { xs: 2.25, sm: 3.5 } : { xs: 2.75, sm: 3.5 },
               bgcolor: isDark ? '#1e1e1e' : (activeTheme.colors.surface || '#ffffff'),
               color: INPUT_TEXT_COLOR,
-              border: `1px solid ${isChristmas ? (isDark ? 'rgba(239,83,80,0.35)' : 'rgba(211,47,47,0.2)') : (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)')}`,
+              border: `1px solid ${isChristmas ? (isDark ? 'rgba(249,181,42,0.38)' : 'rgba(249,181,42,0.5)') : (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)')}`,
               boxShadow: isDark
                 ? `0 20px 40px -10px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.06), 0 8px 20px -6px ${solidPrimary}20`
                 : `0 16px 36px -8px rgba(0,0,0,0.06), 0 0 0 1px rgba(255,255,255,0.9) inset, 0 8px 24px -4px ${solidPrimary}12`,
-              animation: isLoaded ? `${cardEntrance} 0.55s ease-out 0.1s forwards` : 'none',
+              animation: isLoaded
+                ? (isChristmas
+                    ? `${cardEntrance} 0.55s ease-out 0.1s forwards, ${cardGlowGold} 3.8s ease-in-out 0.8s infinite`
+                    : `${cardEntrance} 0.55s ease-out 0.1s forwards`)
+                : 'none',
               opacity: isLoaded ? 1 : 0,
               transform: 'none',
               ...(isChristmas
                 ? {
                     position: 'relative',
+                    '@media (prefers-reduced-motion: reduce)': {
+                      animation: isLoaded ? `${cardEntrance} 0.55s ease-out 0.1s forwards` : 'none',
+                    },
                     '&::before': {
                       content: '""',
                       position: 'absolute',
@@ -1601,6 +1825,7 @@ function SignInPage() {
                       height: 5,
                       borderRadius: '0 0 6px 6px',
                       background: `repeating-linear-gradient(135deg, ${XMAS.red} 0 8px, #ffffff 8px 16px)`,
+                      boxShadow: `0 1px 0 ${XMAS.gold}`,
                       pointerEvents: 'none',
                     },
                   }
@@ -1856,7 +2081,7 @@ function SignInPage() {
                   sx={{
                     mt: 1.5,
                     mb: 2,
-                    background: isGradient ? activeTheme.colors.primary : `linear-gradient(135deg, ${solidPrimary}, ${solidPrimary}e6)`,
+                    background: isGradient ? activeTheme.colors.primary : (signInBg || `linear-gradient(135deg, ${solidPrimary}, ${solidPrimary}e6)`),
                     color: '#fff',
                     borderRadius: '28px',
                     textTransform: "none",
@@ -1867,7 +2092,7 @@ function SignInPage() {
                     boxShadow: `0 6px 20px -3px ${solidPrimary}50`,
                     transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
                     '&:hover': {
-                      background: isGradient ? activeTheme.colors.primary : `linear-gradient(135deg, ${solidPrimary}, ${solidPrimary})`,
+                      background: isGradient ? activeTheme.colors.primary : (isChristmas ? `linear-gradient(135deg, ${XMAS.red}, #e53935)` : `linear-gradient(135deg, ${solidPrimary}, ${solidPrimary})`),
                       transform: 'translateY(-2px)',
                       boxShadow: `0 10px 25px -3px ${solidPrimary}70`,
                       cursor: 'pointer',
@@ -1877,10 +2102,30 @@ function SignInPage() {
                       boxShadow: `0 4px 12px -2px ${solidPrimary}40`,
                     },
                     '&.Mui-disabled': {
-                      background: isGradient ? activeTheme.colors.primary : `linear-gradient(135deg, ${solidPrimary}, ${solidPrimary}e6)`,
+                      background: isGradient ? activeTheme.colors.primary : (signInBg || `linear-gradient(135deg, ${solidPrimary}, ${solidPrimary}e6)`),
                       color: '#fff',
                       opacity: 0.8,
                     },
+                    ...(isChristmas
+                      ? {
+                          position: 'relative',
+                          overflow: 'hidden',
+                          border: `1.5px solid ${XMAS.gold}`,
+                          '&::after': {
+                            content: '""',
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            width: '35%',
+                            height: '100%',
+                            background: 'linear-gradient(100deg, transparent, rgba(255,255,255,0.45), transparent)',
+                            transform: 'translateX(-130%) skewX(-20deg)',
+                            animation: `${buttonShine} 3.6s ease-in-out 1.4s infinite`,
+                            pointerEvents: 'none',
+                            '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+                          },
+                        }
+                      : {}),
                   }}
                 >
                   {isSubmitting ? (

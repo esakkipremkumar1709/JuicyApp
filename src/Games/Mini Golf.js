@@ -34,7 +34,7 @@ import VolumeOffIcon from '@mui/icons-material/VolumeOff';
 // ============================================================================
 
 const TOTAL_ROUNDS = 3;
-const ROUND_TIME_SECONDS = 10;
+const ROUND_TIME_SECONDS = 15;
 const CANVAS_W = 320;
 const CANVAS_H = 480;
 
@@ -1044,7 +1044,7 @@ const GolfScoreSetDialog = ({
           <Table size="small">
             <TableHead sx={{ bgcolor: 'action.selected' }}>
               <TableRow>
-                <TableCell sx={{ fontWeight: 800, fontSize: 11 }}>Round (10s)</TableCell>
+                <TableCell sx={{ fontWeight: 800, fontSize: 11 }}>Round (15s)</TableCell>
                 <TableCell align="center" sx={{ fontWeight: 800, fontSize: 11, color: '#22c55e' }}>
                   {player1?.username || 'P1'}
                 </TableCell>

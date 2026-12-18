@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, IconButton, Badge, Avatar } from '@mui/material';
-import { SidebarChatIcon, SidebarPhoneIcon, SidebarMoodIcon, SidebarSettingsIcon } from '../icons/SidebarIcons';
+import { SidebarChatIcon, SidebarPhoneIcon, SidebarMoodIcon, SidebarSearchIcon, SidebarSettingsIcon } from '../icons/SidebarIcons';
 
 const DesktopSidebarNav = ({
   isMobile,
@@ -123,6 +123,27 @@ const DesktopSidebarNav = ({
                 }}
               >
                 <SidebarSettingsIcon />
+              </IconButton>
+
+              <IconButton
+                key="nav-search"
+                aria-label="Search"
+                onClick={() => { setBottomNav(2); setSelectedUser(null); }}
+                sx={{
+                  color: bottomNav === 2 ? '#ffffff' : (isDarkTheme ? '#94a3b8' : '#64748b'),
+                  background: bottomNav === 2 ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))' : 'transparent',
+                  boxShadow: bottomNav === 2 ? '0 4px 14px rgba(0, 0, 0, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.4)' : 'none',
+                  borderRadius: '16px',
+                  p: 1.25,
+                  transition: 'all 0.2s ease',
+                  '&:hover': {
+                    background: bottomNav === 2 ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))' : (isDarkTheme ? 'rgba(255, 255, 255, 0.08)' : 'rgba(125, 125, 125, 0.08)'),
+                    color: bottomNav === 2 ? '#ffffff' : 'var(--primary-color, #ff4081)',
+                    transform: 'translateY(-1px)'
+                  }
+                }}
+              >
+                <SidebarSearchIcon />
               </IconButton>
 
               {/* Spacer */}

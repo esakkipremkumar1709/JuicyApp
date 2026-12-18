@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useCallback, useRef } from 'react';
 import API_BASE_URL from '../../../config/apiConfig';
 import toast from 'react-hot-toast';
+import { deleteChatMessagesFromStorage } from '../utils/storage';
 
 export default function useFriendsSync({
   user,
@@ -8,6 +9,8 @@ export default function useFriendsSync({
   setDbFriends,
   setMessages,
   setUnread,
+  setOrderedChatIds,
+  hideChatIds,
   selectedUser,
   setSelectedUser,
   setContactSyncDialogOpen,
@@ -19,34 +22,34 @@ export default function useFriendsSync({
   friendRequestsList,
   setFriendRequestsList,
   dbFriendsRef,
-  blockedUsers
+  blockedUsers,
+  bottomNav,
+  onFriendsSynced
 }) {
+  const lastFriendsFetchRef = useRef(0);
+
   const handleDeleteChats = async (selectedIds) => {
     try {
       const loggedInUserId = user?._id || localStorage.getItem('userId');
       if (!loggedInUserId) return;
 
       for (const friendId of selectedIds) {
-        // Delete messages in database between current user and friend
+        // Delete messages in database between current user and friend (keep friendship intact)
         await fetch(`${API_BASE_URL}/api/messages/${loggedInUserId}/${friendId}`, {
           method: 'DELETE'
-        });
-
-        // Remove friend relation from database
-        await fetch(`${API_BASE_URL}/api/user/${loggedInUserId}/remove-friend`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ friendId })
         });
       }
 
       // Convert selected IDs to string list for reliable filtering
       const stringSelectedIds = selectedIds.map(id => String(id));
+      const selectedIdSet = new Set(stringSelectedIds);
 
-      // Update local state: remove from dbFriends
-      setDbFriends((prev) => prev.filter(f => !stringSelectedIds.includes(String(f._id))));
+      // Hide deleted chats only from the ChatList section without unfriending
+      if (hideChatIds) {
+        hideChatIds(stringSelectedIds);
+      }
 
-      // Update local state: delete messages from state and storage
+      // Update local state: delete messages from state and storage (localStorage + SQLite)
       setMessages((prev) => {
         const updated = { ...prev };
         stringSelectedIds.forEach(id => {
@@ -54,6 +57,18 @@ export default function useFriendsSync({
         });
         return updated;
       });
+      deleteChatMessagesFromStorage(stringSelectedIds);
+
+      // Remove from orderedChatIds so deleted chats don't linger in chat order
+      if (setOrderedChatIds) {
+        setOrderedChatIds((prev) => {
+          const next = (Array.isArray(prev) ? prev : []).filter(id => !selectedIdSet.has(String(id)));
+          try {
+            localStorage.setItem(`juicy_chat_order_${loggedInUserId}`, JSON.stringify(next));
+          } catch (e) { }
+          return next;
+        });
+      }
 
       // Clear unread counts for these deleted chats
       setUnread((prev) => {
@@ -156,31 +171,64 @@ export default function useFriendsSync({
     }
   };
 
-  useEffect(() => {
+  const fetchFriendsList = useCallback((force = false) => {
     const currentUserId = localStorage.getItem('userId');
-    if (currentUserId) {
-      fetch(`${API_BASE_URL}/api/user/${currentUserId}/friends`)
-        .then(res => {
-          if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-          return res.json();
-        })
-        .then(data => {
-          if (Array.isArray(data)) {
-            setDbFriends(data);
-            setHasLoadedFriends(true);
-            try {
-              localStorage.setItem(`juicy_cached_friends_${currentUserId}`, JSON.stringify(data));
-            } catch (e) { }
-          } else {
-            console.warn('Friends data is not an array:', data);
+    if (!currentUserId) return;
+
+    const now = Date.now();
+    if (!force && now - lastFriendsFetchRef.current < 3000) return;
+    lastFriendsFetchRef.current = now;
+
+    fetch(`${API_BASE_URL}/api/user/${currentUserId}/friends`)
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+        return res.json();
+      })
+      .then(data => {
+        if (Array.isArray(data)) {
+          const prevIds = (Array.isArray(dbFriendsRef.current) ? dbFriendsRef.current : [])
+            .map(f => f && f._id ? String(f._id) : null)
+            .filter(Boolean);
+          const nextIdSet = new Set(data.map(f => f && f._id ? String(f._id) : null).filter(Boolean));
+          const removedIds = prevIds.filter(id => !nextIdSet.has(id));
+
+          setDbFriends(data);
+          setHasLoadedFriends(true);
+          try {
+            localStorage.setItem(`juicy_cached_friends_${currentUserId}`, JSON.stringify(data));
+          } catch (e) { }
+
+          if (removedIds.length > 0 && typeof onFriendsSynced === 'function') {
+            onFriendsSynced(removedIds);
           }
-        })
-        .catch(err => {
-          console.warn('Failed to fetch friends (offline):', err);
-          // Preserve cached friends when offline instead of wiping with setDbFriends([])
-        });
-    }
-  }, [friendRequestsList, selectedUser]);
+        } else {
+          console.warn('Friends data is not an array:', data);
+        }
+      })
+      .catch(err => {
+        console.warn('Failed to fetch friends (offline):', err);
+        // Preserve cached friends when offline instead of wiping with setDbFriends([])
+      });
+  }, [dbFriendsRef, onFriendsSynced, setDbFriends, setHasLoadedFriends]);
+
+  useEffect(() => {
+    fetchFriendsList(true);
+  }, [friendRequestsList, selectedUser, bottomNav, fetchFriendsList]);
+
+  useEffect(() => {
+    const handleFocus = () => fetchFriendsList(false);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchFriendsList(false);
+      }
+    };
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [fetchFriendsList]);
 
   useEffect(() => {
     dbFriendsRef.current = dbFriends;

@@ -1,6 +1,7 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
 import Peer from 'simple-peer';
 import { Network } from '@capacitor/network';
+import { requestUserMedia } from './utils/mediaHelper';
 
 /**
  * Custom hook for WebRTC video call management
@@ -992,7 +993,7 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers, rtcConf
       }
       console.log('⚡ [CALLER-PREWARM] Pre-warming caller media for type:', type);
       const constraints = getMediaConstraints(type, 'user');
-      const promise = navigator.mediaDevices.getUserMedia(constraints);
+      const promise = requestUserMedia(constraints);
       callerPrewarmedPromiseRef.current = promise;
       const wStream = await promise;
       callerPrewarmedStreamRef.current = wStream;
@@ -1029,7 +1030,7 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers, rtcConf
       }
       console.log('⚡ [RECEIVER-PREWARM] Pre-warming receiver media for type:', type);
       const constraints = getMediaConstraints(type, 'user');
-      const promise = navigator.mediaDevices.getUserMedia(constraints);
+      const promise = requestUserMedia(constraints);
       prewarmedPromiseRef.current = promise;
       const wStream = await promise;
       if (!isIncomingCallActiveRef.current) {
@@ -1117,7 +1118,7 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers, rtcConf
               // ✅ ENHANCED: Android-optimized fast media constraints
               const constraints = getMediaConstraints(type, cameraFacing);
               console.log('🎤 Requesting media for', type, 'call with constraints:', constraints);
-              currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+              currentStream = await requestUserMedia(constraints);
               console.log('✅ Got media stream successfully');
               console.log('   Audio tracks:', currentStream.getAudioTracks().length);
               console.log('   Video tracks:', currentStream.getVideoTracks().length);
@@ -1132,7 +1133,7 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers, rtcConf
               if (err.name === 'OverconstrainedError') {
                 console.warn('⚠️ OverconstrainedError detected in initiateCall, falling back to basic media constraints');
                 try {
-                  currentStream = await navigator.mediaDevices.getUserMedia({
+                  currentStream = await requestUserMedia({
                     audio: true,
                     video: type === 'video' ? true : false,
                   });
@@ -1516,7 +1517,7 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers, rtcConf
           alert('Camera does not support requested resolution. Trying with basic settings...');
           // Fallback to basic constraints without specific resolution
           try {
-            const basicStream = await navigator.mediaDevices.getUserMedia({
+            const basicStream = await requestUserMedia({
               audio: true,
               video: type === 'video' ? true : false,
             });
@@ -1630,14 +1631,14 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers, rtcConf
             // ✅ ENHANCED: Fast Android-optimized media constraints for answer
             const constraints = getMediaConstraints(wantVideo ? 'video' : 'audio', cameraFacing);
             console.log('📹 Requesting media with constraints:', constraints);
-            currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+            currentStream = await requestUserMedia(constraints);
             console.log('✅ Got media stream successfully');
             break;
           } catch (err) {
             if (err.name === 'OverconstrainedError') {
               console.warn('⚠️ OverconstrainedError detected in answerCall, falling back to basic media constraints');
               try {
-                currentStream = await navigator.mediaDevices.getUserMedia({
+                currentStream = await requestUserMedia({
                   audio: true,
                   video: wantVideo ? true : false,
                 });
@@ -2332,7 +2333,7 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers, rtcConf
           }
         };
         console.log('🔄 [SwitchCamera] Attempting main constraints:', constraints);
-        newStream = await navigator.mediaDevices.getUserMedia(constraints);
+        newStream = await requestUserMedia(constraints);
       } catch (err) {
         console.warn('⚠️ [SwitchCamera] Main constraints failed, attempting fallback constraints:', err);
         try {
@@ -2342,12 +2343,12 @@ const useVideoCall = (socket, user, selectedUser, dbFriends, iceServers, rtcConf
             }
           };
           console.log('🔄 [SwitchCamera] Attempting fallback constraints (environment fallback):', fallbackConstraints);
-          newStream = await navigator.mediaDevices.getUserMedia(fallbackConstraints);
+          newStream = await requestUserMedia(fallbackConstraints);
         } catch (fallbackErr) {
           console.warn('⚠️ [SwitchCamera] Fallback constraints failed, attempting final fallback (any video):', fallbackErr);
           try {
             const finalConstraints = { video: true };
-            newStream = await navigator.mediaDevices.getUserMedia(finalConstraints);
+            newStream = await requestUserMedia(finalConstraints);
           } catch (finalErr) {
             console.error('❌ [SwitchCamera] All camera switch attempts failed:', finalErr);
             throw finalErr;

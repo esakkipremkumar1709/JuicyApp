@@ -13,6 +13,9 @@ const ChatListColumn = ({
   user,
   dbFriends,
   lockedSet,
+  blockedUsers = [],
+  deletedUserIds = [],
+  hiddenChatIds = [],
   onlineUserIds,
   socket,
   handleSelectUser,
@@ -60,6 +63,9 @@ const ChatListColumn = ({
                   user={user}
                   dbFriends={dbFriends}
                   lockedSet={lockedSet}
+                  blockedUsers={blockedUsers}
+                  deletedUserIds={deletedUserIds}
+                  hiddenChatIds={hiddenChatIds}
                   onlineUserIds={onlineUserIds}
                   socket={socket}
                   handleSelectUser={handleSelectUser}
@@ -93,6 +99,9 @@ const ChatListColumn = ({
                   user={user}
                   dbFriends={dbFriends}
                   lockedSet={lockedSet}
+                  blockedUsers={blockedUsers}
+                  deletedUserIds={deletedUserIds}
+                  hiddenChatIds={hiddenChatIds}
                   onlineUserIds={onlineUserIds}
                   socket={socket}
                   handleSelectUser={handleSelectUser}

@@ -20,7 +20,9 @@ import VolumeUpIcon from '@mui/icons-material/VolumeUp';
 import VolumeOffIcon from '@mui/icons-material/VolumeOff';
 
 // ============================================================================
-//  HIGH STRIKER - 2-PLAYER CARNIVAL RING-THE-BELL GAME
+//  HIGH STRIKER - 2-PLAYER RING-THE-BELL GAME (NEON ARCADE GAMING UI)
+//  UI skin: dark neon arcade theme with glowing tower, HUD power meter & neon panels.
+//  Game logic, scoring, turns and messages are unchanged.
 //  Faithful recreation matching reference image:
 //  - Deep purple carnival tower with glowing side circus bulbs
 //  - 8-color gradient power ladder (Teal -> Mint -> Cream -> Yellow -> Orange -> Crimson)
@@ -463,36 +465,77 @@ const HighStrikerEngine = ({
         ctx.translate(sx, sy);
       }
 
-      // Background Soft Carnival Tint
+      // Background: dark neon arcade night
       const bgGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
-      bgGrad.addColorStop(0, '#f8fafc');
-      bgGrad.addColorStop(0.65, '#f1f5f9');
-      bgGrad.addColorStop(1, '#e2e8f0');
+      bgGrad.addColorStop(0, '#070b1f');
+      bgGrad.addColorStop(0.55, '#1a0f3d');
+      bgGrad.addColorStop(1, '#2e1065');
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-      // Floating Cartoon Stars from Reference Image
-      drawCartoonStar(98, 130, 16, 5, '#facc15');   // Big gold 5-point star on left
-      drawCartoonStar(102, 230, 8, 4, '#f43f5e');  // Small coral diamond star on left
-      drawCartoonStar(220, 135, 9, 4, '#facc15');  // Small gold diamond star on right
+      // Twinkling background stars
+      for (let i = 0; i < 28; i++) {
+        const tx = (i * 53.7) % CANVAS_W;
+        const ty = (i * 97.3) % (baseY - 20);
+        const tw = 0.35 + 0.65 * Math.abs(Math.sin(now / 700 + i));
+        ctx.fillStyle = `rgba(255, 255, 255, ${(tw * 0.8).toFixed(2)})`;
+        const tSize = i % 3 === 0 ? 2 : 1.2;
+        ctx.fillRect(tx, ty, tSize, tSize);
+      }
 
-      // Soft purple ground shadow below red base
-      ctx.fillStyle = 'rgba(147, 51, 234, 0.12)';
+      // Neon perspective grid floor
+      ctx.save();
+      ctx.strokeStyle = 'rgba(217, 70, 239, 0.35)';
+      ctx.lineWidth = 1;
+      const horizonY = baseY + 24;
+      for (let i = 0; i <= 8; i++) {
+        const gxTop = 160 + (i - 4) * 14;
+        const gxBottom = 160 + (i - 4) * 62;
+        ctx.beginPath();
+        ctx.moveTo(gxTop, horizonY);
+        ctx.lineTo(gxBottom, CANVAS_H);
+        ctx.stroke();
+      }
+      for (let i = 1; i <= 5; i++) {
+        const gy = horizonY + Math.pow(i / 5, 2) * (CANVAS_H - horizonY);
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(CANVAS_W, gy);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Glowing neon stars
+      ctx.save();
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 12;
+      drawCartoonStar(98, 130, 16, 5, '#22d3ee');
+      ctx.shadowColor = '#f0abfc';
+      drawCartoonStar(102, 230, 8, 4, '#f0abfc');
+      ctx.shadowColor = '#facc15';
+      drawCartoonStar(220, 135, 9, 4, '#facc15');
+      ctx.restore();
+
+      // Neon ground glow below base
+      ctx.fillStyle = 'rgba(217, 70, 239, 0.28)';
       ctx.beginPath();
       ctx.ellipse(160, baseY + 36, 88, 10, 0, 0, Math.PI * 2);
       ctx.fill();
 
       // --- TOWER MAIN FRAME (Purple casing with rounded top) ---
       ctx.save();
-      ctx.fillStyle = '#6b21a8'; // Deep Purple matching reference image
+      ctx.shadowColor = '#a855f7';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#140a33'; // Dark neon tower casing
       ctx.beginPath();
       ctx.roundRect(towerX, towerY, towerW, towerH, [8, 8, 0, 0]);
       ctx.fill();
 
       // Dark purple inner outline
-      ctx.strokeStyle = '#4c1d95';
+      ctx.strokeStyle = '#c084fc';
       ctx.lineWidth = 2.2;
       ctx.stroke();
+      ctx.shadowBlur = 0;
 
       // --- 8-COLOR LADDER SEGMENTS ---
       const segmentCount = 8;
@@ -507,11 +550,14 @@ const HighStrikerEngine = ({
         const isLit = i <= activeSegCount;
 
         ctx.fillStyle = color;
-        ctx.globalAlpha = isLit ? 1.0 : 0.42;
+        ctx.globalAlpha = isLit ? 1.0 : 0.22;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = isLit ? 12 : 0;
 
         ctx.beginPath();
         ctx.roundRect(towerX + 5, segY, towerW - 10, segH, 2.5);
         ctx.fill();
+        ctx.shadowBlur = 0;
 
         // Highlight stripe
         if (isLit) {
@@ -528,7 +574,7 @@ const HighStrikerEngine = ({
         const bulbLit = i <= Math.floor((s.puckY / 100) * bulbCount);
 
         // Left Bulb
-        ctx.fillStyle = bulbLit ? '#fde047' : '#ca8a04';
+        ctx.fillStyle = bulbLit ? (i % 2 === 0 ? '#67e8f9' : '#f5d0fe') : '#3b2a6b';
         ctx.beginPath();
         ctx.arc(towerX + 2, by, 3.5, 0, Math.PI * 2);
         ctx.fill();
@@ -540,7 +586,7 @@ const HighStrikerEngine = ({
 
         if (bulbLit) {
           // Soft golden halo
-          ctx.fillStyle = 'rgba(254, 240, 138, 0.45)';
+          ctx.fillStyle = 'rgba(103, 232, 249, 0.35)';
           ctx.beginPath();
           ctx.arc(towerX + 2, by, 6.5, 0, Math.PI * 2);
           ctx.arc(towerX + towerW - 2, by, 6.5, 0, Math.PI * 2);
@@ -550,9 +596,9 @@ const HighStrikerEngine = ({
 
       // --- CENTRAL CHROME GUIDE RAIL ---
       const railX = towerX + towerW / 2;
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = '#22d3ee';
       ctx.fillRect(railX - 2.5, towerY + 8, 5, towerH - 12);
-      ctx.fillStyle = '#cbd5e1';
+      ctx.fillStyle = '#a5f3fc';
       ctx.fillRect(railX - 1, towerY + 8, 2, towerH - 12);
 
       // --- TARGET LINE (When Player 2 is chasing Player 1's score) ---
@@ -560,14 +606,16 @@ const HighStrikerEngine = ({
         const targetPxY = baseY - 12 - (targetScore / 100) * (towerH - 24);
         ctx.save();
         ctx.setLineDash([4, 3]);
-        ctx.strokeStyle = '#ef4444';
+        ctx.strokeStyle = '#fb7185';
+        ctx.shadowColor = '#fb7185';
+        ctx.shadowBlur = 8;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(towerX - 14, targetPxY);
         ctx.lineTo(towerX + towerW + 14, targetPxY);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = '#ef4444';
+        ctx.fillStyle = '#fda4af';
         ctx.font = '800 10px sans-serif';
         ctx.textAlign = 'right';
         ctx.fillText(`TARGET: ${targetScore}%`, towerX - 18, targetPxY + 3.5);
@@ -578,13 +626,16 @@ const HighStrikerEngine = ({
       const puckTravelH = towerH - 30;
       const currentPuckPxY = baseY - 14 - (s.puckY / 100) * puckTravelH;
 
-      ctx.fillStyle = '#dc2626'; // Red striker puck
+      ctx.shadowColor = '#fb7185';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#f43f5e'; // Neon striker puck
       ctx.beginPath();
       ctx.roundRect(railX - 9, currentPuckPxY - 5, 18, 10, 4);
       ctx.fill();
-      ctx.strokeStyle = '#991b1b';
+      ctx.strokeStyle = '#fecdd3';
       ctx.lineWidth = 1.4;
       ctx.stroke();
+      ctx.shadowBlur = 0;
 
       // Puck white specular highlight
       ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
@@ -626,6 +677,8 @@ const HighStrikerEngine = ({
       bellGrad.addColorStop(0.35, '#facc15');
       bellGrad.addColorStop(0.85, '#eab308');
       bellGrad.addColorStop(1, '#ca8a04');
+      ctx.shadowColor = 'rgba(250, 204, 21, 0.65)';
+      ctx.shadowBlur = 14;
       ctx.fillStyle = bellGrad;
 
       // Bell dome
@@ -661,17 +714,21 @@ const HighStrikerEngine = ({
       const basePlatformW = towerW + 44;
       const basePlatformH = 24;
 
-      // Red Base
-      ctx.fillStyle = '#dc2626';
+      // Neon Base
+      ctx.save();
+      ctx.shadowColor = '#d946ef';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#1e1b4b';
       ctx.beginPath();
       ctx.roundRect(basePlatformX, baseY, basePlatformW, basePlatformH, [5, 5, 4, 4]);
       ctx.fill();
-      ctx.strokeStyle = '#991b1b';
+      ctx.strokeStyle = '#f0abfc';
       ctx.lineWidth = 2;
       ctx.stroke();
+      ctx.restore();
 
-      // Darker bottom rim of base
-      ctx.fillStyle = '#b91c1c';
+      // Glowing bottom rim of base
+      ctx.fillStyle = '#d946ef';
       ctx.fillRect(basePlatformX + 2, baseY + basePlatformH - 5, basePlatformW - 4, 3);
 
       // Golden Circular Striking Anvil Pad
@@ -745,19 +802,44 @@ const HighStrikerEngine = ({
         ctx.restore();
       });
 
-      // --- LIVE POWER BADGE / TARGET FEEDBACK ---
-      if (s.state === 'aiming') {
+      // --- NEON POWER HUD (right panel) ---
+      {
+        const hudX = 212;
+        const hudY = 58;
+        const hudW = 96;
+        const hudH = 46;
+        const shownPower = s.state === 'aiming' ? s.power : s.finalScore;
+        const hudColor = shownPower >= 95 ? '#facc15' : shownPower >= 60 ? '#fb923c' : '#22d3ee';
         ctx.save();
-        ctx.font = '900 18px "Impact", "Arial Black", sans-serif';
+        ctx.fillStyle = 'rgba(8, 6, 28, 0.78)';
+        ctx.strokeStyle = hudColor;
+        ctx.shadowColor = hudColor;
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(hudX, hudY, hudW, hudH, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
         ctx.textAlign = 'center';
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 3.5;
-        ctx.strokeText(`${Math.round(s.power)}%`, 160, baseY + 60);
-        ctx.fillStyle = '#facc15';
-        ctx.fillText(`${Math.round(s.power)}%`, 160, baseY + 60);
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.75)';
+        ctx.font = '800 9px sans-serif';
+        ctx.fillText('POWER', hudX + hudW / 2, hudY + 13);
+        ctx.font = '900 22px "Impact", "Arial Black", sans-serif';
+        ctx.shadowColor = hudColor;
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = hudColor;
+        ctx.fillText(`${Math.round(shownPower)}%`, hudX + hudW / 2, hudY + 33);
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.fillRect(hudX + 10, hudY + 38, hudW - 20, 4);
+        ctx.fillStyle = hudColor;
+        ctx.fillRect(hudX + 10, hudY + 38, (hudW - 20) * Math.max(0, Math.min(1, shownPower / 100)), 4);
         ctx.restore();
-      } else if (s.state === 'result') {
-        ctx.save();
+      }
+
+      // --- RESULT CALLOUT ---
+      if (s.state === 'result') {        ctx.save();
         ctx.font = '900 20px "Impact", "Arial Black", sans-serif';
         ctx.textAlign = 'center';
         const isBellHit = s.finalScore >= 95;
@@ -788,7 +870,7 @@ const HighStrikerEngine = ({
         aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
         borderRadius: 4,
         overflow: 'hidden',
-        boxShadow: '0 16px 44px rgba(0,0,0,0.45)',
+        boxShadow: '0 0 0 2px rgba(168, 85, 247, 0.6), 0 0 32px rgba(168, 85, 247, 0.45), 0 16px 44px rgba(0,0,0,0.6)',
         cursor: isMyTurn ? 'pointer' : 'default',
         touchAction: 'manipulation',
         mx: 'auto',
@@ -823,9 +905,10 @@ const HighStrikerEngine = ({
           sx={{
             fontWeight: 800,
             fontSize: 11,
-            bgcolor: 'rgba(15, 23, 42, 0.8)',
-            color: '#facc15',
-            border: '1px solid rgba(250, 204, 21, 0.45)',
+            bgcolor: 'rgba(8, 6, 28, 0.85)',
+            color: '#67e8f9',
+            border: '1px solid rgba(103, 232, 249, 0.6)',
+            boxShadow: '0 0 10px rgba(34, 211, 238, 0.35)',
             backdropFilter: 'blur(6px)'
           }}
         />
@@ -835,10 +918,10 @@ const HighStrikerEngine = ({
             size="small"
             onClick={toggleSound}
             sx={{
-              bgcolor: 'rgba(15, 23, 42, 0.8)',
-              color: soundOn ? '#22c55e' : '#94a3b8',
+              bgcolor: 'rgba(8, 6, 28, 0.85)',
+              color: soundOn ? '#4ade80' : '#94a3b8',
               backdropFilter: 'blur(6px)',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
+              border: soundOn ? '1px solid rgba(74, 222, 128, 0.55)' : '1px solid rgba(255, 255, 255, 0.15)',
               '&:hover': { bgcolor: 'rgba(15, 23, 42, 0.95)' }
             }}
           >
@@ -857,9 +940,10 @@ const HighStrikerEngine = ({
               minWidth: 'auto',
               px: 1.2,
               py: 0.3,
-              bgcolor: 'rgba(15, 23, 42, 0.8)',
-              color: '#38bdf8',
-              border: '1px solid rgba(56, 189, 248, 0.4)',
+              bgcolor: 'rgba(8, 6, 28, 0.85)',
+              color: '#67e8f9',
+              border: '1px solid rgba(103, 232, 249, 0.55)',
+              boxShadow: '0 0 10px rgba(34, 211, 238, 0.3)',
               backdropFilter: 'blur(6px)',
               textTransform: 'none',
               '&:hover': { bgcolor: 'rgba(15, 23, 42, 0.95)' }
@@ -893,14 +977,16 @@ const HighStrikerEngine = ({
               px: 3.5,
               py: 0.8,
               borderRadius: 3,
-              background: 'linear-gradient(135deg, #f97316 0%, #ef4444 100%)',
+              background: 'linear-gradient(135deg, #f97316 0%, #ec4899 100%)',
               color: '#ffffff',
-              boxShadow: '0 8px 24px rgba(239, 68, 68, 0.65)',
-              textTransform: 'none',
-              letterSpacing: 0.5,
-              animation: 'pulse 1.2s infinite ease-in-out',
+              border: '2px solid rgba(255, 255, 255, 0.55)',
+              boxShadow: '0 0 22px rgba(236, 72, 153, 0.75), 0 6px 0 rgba(112, 26, 117, 0.9)',
+              textTransform: 'uppercase',
+              letterSpacing: 1.2,
+              textShadow: '0 2px 0 rgba(0,0,0,0.35)',
+              animation: 'hsStrikePulse 1.1s infinite ease-in-out',
               '&:hover': {
-                background: 'linear-gradient(135deg, #ea580c 0%, #dc2626 100%)'
+                background: 'linear-gradient(135deg, #ea580c 0%, #db2777 100%)'
               }
             }}
           >
@@ -939,13 +1025,23 @@ const ScoreSetModal = ({
       : (p1SNum > p2SNum ? player1?.username : (p2SNum > p1SNum ? player2?.username : null));
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 3.5, p: 1 } }}>
-      <DialogTitle sx={{ textAlign: 'center', fontWeight: 900, pb: 1, fontSize: 19 }}>
+    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth PaperProps={{
+        sx: {
+          borderRadius: 3.5,
+          p: 1,
+          bgcolor: '#0d0828',
+          backgroundImage: 'linear-gradient(180deg, #120a35 0%, #0d0828 100%)',
+          color: '#e2e8f0',
+          border: '1.5px solid rgba(168, 85, 247, 0.6)',
+          boxShadow: '0 0 36px rgba(168, 85, 247, 0.45)'
+        }
+      }}>
+      <DialogTitle sx={{ textAlign: 'center', fontWeight: 900, pb: 1, fontSize: 19, color: '#67e8f9', letterSpacing: 1, textShadow: '0 0 12px rgba(34, 211, 238, 0.7)' }}>
         🔔 High Striker - Score Set
       </DialogTitle>
       <DialogContent sx={{ px: 2, pb: 2 }}>
         {/* Total Score Comparison */}
-        <Box sx={{ display: 'flex', justifyContent: 'space-around', mb: 2, p: 1.8, bgcolor: 'action.hover', borderRadius: 2.5 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-around', mb: 2, p: 1.8, bgcolor: 'rgba(168, 85, 247, 0.12)', border: '1px solid rgba(168, 85, 247, 0.4)', borderRadius: 2.5 }}>
           <Box sx={{ textAlign: 'center' }}>
             <Typography variant="caption" sx={{ color: '#ef4444', fontWeight: 800, display: 'block' }}>
               {player1?.username || 'Player 1'}
@@ -953,10 +1049,10 @@ const ScoreSetModal = ({
             <Typography variant="h5" sx={{ fontWeight: 900, color: '#ef4444' }}>
               {p1SNum}%
             </Typography>
-            <Typography variant="caption" sx={{ color: 'text.secondary' }}>Peak Power</Typography>
+            <Typography variant="caption" sx={{ color: '#94a3b8' }}>Peak Power</Typography>
           </Box>
           <Box sx={{ display: 'flex', alignItems: 'center' }}>
-            <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.disabled' }}>VS</Typography>
+            <Typography variant="h6" sx={{ fontWeight: 800, color: '#64748b' }}>VS</Typography>
           </Box>
           <Box sx={{ textAlign: 'center' }}>
             <Typography variant="caption" sx={{ color: '#06b6d4', fontWeight: 800, display: 'block' }}>
@@ -965,23 +1061,23 @@ const ScoreSetModal = ({
             <Typography variant="h5" sx={{ fontWeight: 900, color: '#06b6d4' }}>
               {p2SNum}%
             </Typography>
-            <Typography variant="caption" sx={{ color: 'text.secondary' }}>Peak Power</Typography>
+            <Typography variant="caption" sx={{ color: '#94a3b8' }}>Peak Power</Typography>
           </Box>
         </Box>
 
         {/* Round by Round Table */}
-        <TableContainer component={Paper} elevation={0} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2.5, mb: 2 }}>
+        <TableContainer component={Paper} elevation={0} sx={{ bgcolor: 'transparent', border: '1px solid rgba(168, 85, 247, 0.45)', borderRadius: 2.5, mb: 2, '& .MuiTableCell-root': { borderColor: 'rgba(168, 85, 247, 0.25)' }, '& .MuiTableBody-root .MuiTableCell-root': { color: '#e2e8f0' } }}>
           <Table size="small">
-            <TableHead sx={{ bgcolor: 'action.selected' }}>
+            <TableHead sx={{ bgcolor: 'rgba(168, 85, 247, 0.2)' }}>
               <TableRow>
-                <TableCell sx={{ fontWeight: 800, fontSize: 11 }}>Round</TableCell>
+                <TableCell sx={{ fontWeight: 800, fontSize: 11, color: '#e2e8f0' }}>Round</TableCell>
                 <TableCell align="center" sx={{ fontWeight: 800, fontSize: 11, color: '#ef4444' }}>
                   {player1?.username || 'P1'}
                 </TableCell>
                 <TableCell align="center" sx={{ fontWeight: 800, fontSize: 11, color: '#06b6d4' }}>
                   {player2?.username || 'P2'}
                 </TableCell>
-                <TableCell align="right" sx={{ fontWeight: 800, fontSize: 11 }}>Status</TableCell>
+                <TableCell align="right" sx={{ fontWeight: 800, fontSize: 11, color: '#e2e8f0' }}>Status</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -1007,7 +1103,7 @@ const ScoreSetModal = ({
                       {roundWinner ? (
                         <Chip label={roundWinner} size="small" color={roundWinner === 'Tie' ? 'default' : 'primary'} sx={{ height: 20, fontSize: 10, fontWeight: 700 }} />
                       ) : (
-                        <Typography variant="caption" sx={{ color: 'text.disabled' }}>Pending</Typography>
+                        <Typography variant="caption" sx={{ color: '#64748b' }}>Pending</Typography>
                       )}
                     </TableCell>
                   </TableRow>
@@ -1019,7 +1115,7 @@ const ScoreSetModal = ({
 
         {/* Winner Banner if Finished */}
         {isFinished && (
-          <Box sx={{ textAlign: 'center', p: 1.8, bgcolor: 'success.light', color: 'success.contrastText', borderRadius: 2.5, mb: 1.5 }}>
+          <Box sx={{ textAlign: 'center', p: 1.8, background: 'linear-gradient(135deg, #059669, #10b981)', color: '#ffffff', border: '1px solid rgba(110, 231, 183, 0.7)', boxShadow: '0 0 18px rgba(16, 185, 129, 0.5)', borderRadius: 2.5, mb: 1.5 }}>
             <Typography variant="h6" sx={{ fontWeight: 900 }}>
               {(p1SNum === p2SNum && (winnerId === 'draw' || !winnerName)) ? '🤝 It is a Tie Game!' : `👑 ${winnerName} Wins the Game!`}
             </Typography>
@@ -1051,7 +1147,7 @@ const ScoreSetModal = ({
           </Button>
         )}
 
-        <Button fullWidth variant="outlined" onClick={onClose} sx={{ mt: 1, fontWeight: 700, borderRadius: 2.5, textTransform: 'none' }}>
+        <Button fullWidth variant="outlined" onClick={onClose} sx={{ mt: 1, fontWeight: 700, borderRadius: 2.5, textTransform: 'none', color: '#67e8f9', borderColor: 'rgba(103, 232, 249, 0.55)', '&:hover': { borderColor: '#67e8f9', bgcolor: 'rgba(34, 211, 238, 0.1)' } }}>
           Back to Game
         </Button>
       </DialogContent>
@@ -1201,12 +1297,24 @@ export const HighStrikerGame = ({ gameData, userId, onSendGameMessage, isDarkThe
         width: '100%',
         maxWidth: 350,
         mx: 'auto',
-        p: 1,
+        p: 1.2,
         boxSizing: 'border-box',
-        userSelect: 'none'
+        userSelect: 'none',
+        borderRadius: 4,
+        background: 'linear-gradient(180deg, #0b1020 0%, #1a0f3d 100%)',
+        border: '1.5px solid rgba(168, 85, 247, 0.55)',
+        boxShadow: '0 0 28px rgba(168, 85, 247, 0.35), inset 0 0 24px rgba(34, 211, 238, 0.06)',
+        color: '#e2e8f0'
       }}
     >
-      {/* Top Header Card */}
+      {/* Gaming UI animations */}
+      <style>{`
+        @keyframes hsStrikePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+        @keyframes hsBounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        @keyframes hsGlow { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
+      `}</style>
+
+      {/* Top Header Card - Gaming HUD */}
       <Box
         sx={{
           display: 'flex',
@@ -1217,18 +1325,19 @@ export const HighStrikerGame = ({ gameData, userId, onSendGameMessage, isDarkThe
           py: 0.9,
           mb: 1,
           borderRadius: 3,
-          bgcolor: isDarkTheme ? 'rgba(15, 23, 42, 0.8)' : 'rgba(241, 245, 249, 0.9)',
+          bgcolor: 'rgba(8, 6, 28, 0.85)',
           backdropFilter: 'blur(10px)',
-          border: '1px solid',
-          borderColor: isDarkTheme ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'
+          border: '1.5px solid',
+          borderColor: isDarkTheme ? 'rgba(34, 211, 238, 0.55)' : 'rgba(34, 211, 238, 0.4)',
+          boxShadow: '0 0 14px rgba(34, 211, 238, 0.25), inset 0 0 12px rgba(168, 85, 247, 0.12)'
         }}
       >
         <Box sx={{ textAlign: 'left' }}>
-          <Typography variant="caption" sx={{ color: '#ef4444', fontWeight: 800, display: 'block', fontSize: 11 }}>
+          <Typography variant="caption" sx={{ color: '#fb7185', fontWeight: 800, display: 'block', fontSize: 11, textShadow: '0 0 8px rgba(251, 113, 133, 0.7)' }}>
             {player1?.username || 'Player 1'}
           </Typography>
-          <Typography variant="body2" sx={{ fontWeight: 900, color: '#ef4444' }}>
-            {p1SDisplay}% <span style={{ fontSize: 10, fontWeight: 600 }}>power</span>
+          <Typography variant="body2" sx={{ fontWeight: 900, color: '#fb7185', textShadow: '0 0 8px rgba(251, 113, 133, 0.6)' }}>
+            {p1SDisplay}% <span style={{ fontSize: 10, fontWeight: 600, color: '#94a3b8' }}>power</span>
           </Typography>
         </Box>
 
@@ -1236,7 +1345,15 @@ export const HighStrikerGame = ({ gameData, userId, onSendGameMessage, isDarkThe
           <Chip
             label={`Round ${Math.min(currentRound + 1, TOTAL_ROUNDS)}/${TOTAL_ROUNDS}`}
             size="small"
-            sx={{ fontWeight: 800, fontSize: 11, bgcolor: 'action.selected', height: 22 }}
+            sx={{
+              fontWeight: 800,
+              fontSize: 11,
+              height: 22,
+              bgcolor: 'rgba(168, 85, 247, 0.25)',
+              color: '#e9d5ff',
+              border: '1px solid rgba(192, 132, 252, 0.7)',
+              boxShadow: '0 0 10px rgba(168, 85, 247, 0.4)'
+            }}
           />
           <Typography
             variant="caption"
@@ -1245,7 +1362,7 @@ export const HighStrikerGame = ({ gameData, userId, onSendGameMessage, isDarkThe
               display: 'block',
               fontSize: 10,
               fontWeight: 700,
-              color: 'primary.main',
+              color: '#67e8f9',
               cursor: 'pointer',
               textDecoration: 'underline',
               mt: 0.3
@@ -1256,11 +1373,11 @@ export const HighStrikerGame = ({ gameData, userId, onSendGameMessage, isDarkThe
         </Box>
 
         <Box sx={{ textAlign: 'right' }}>
-          <Typography variant="caption" sx={{ color: '#06b6d4', fontWeight: 800, display: 'block', fontSize: 11 }}>
+          <Typography variant="caption" sx={{ color: '#22d3ee', fontWeight: 800, display: 'block', fontSize: 11, textShadow: '0 0 8px rgba(34, 211, 238, 0.7)' }}>
             {player2?.username || 'Player 2'}
           </Typography>
-          <Typography variant="body2" sx={{ fontWeight: 900, color: '#06b6d4' }}>
-            {p2SDisplay}% <span style={{ fontSize: 10, fontWeight: 600 }}>power</span>
+          <Typography variant="body2" sx={{ fontWeight: 900, color: '#22d3ee', textShadow: '0 0 8px rgba(34, 211, 238, 0.6)' }}>
+            {p2SDisplay}% <span style={{ fontSize: 10, fontWeight: 600, color: '#94a3b8' }}>power</span>
           </Typography>
         </Box>
       </Box>
@@ -1273,8 +1390,16 @@ export const HighStrikerGame = ({ gameData, userId, onSendGameMessage, isDarkThe
           fontWeight: 800,
           textAlign: 'center',
           mb: 1,
-          px: 1,
-          display: 'block'
+          px: 1.4,
+          py: 0.4,
+          display: 'block',
+          width: '100%',
+          boxSizing: 'border-box',
+          borderRadius: 2,
+          bgcolor: 'rgba(8, 6, 28, 0.6)',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
+          textShadow: '0 0 8px currentColor',
+          letterSpacing: 0.3
         }}
       >
         {banner.text}
@@ -1306,31 +1431,39 @@ export const HighStrikerGame = ({ gameData, userId, onSendGameMessage, isDarkThe
             justifyContent: 'center',
             p: 3,
             textAlign: 'center',
-            bgcolor: isDarkTheme ? 'rgba(15, 23, 42, 0.65)' : 'rgba(241, 245, 249, 0.8)',
-            border: '2px dashed',
-            borderColor: isDarkTheme ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.15)'
+            bgcolor: 'rgba(8, 6, 28, 0.75)',
+            border: '2px dashed rgba(168, 85, 247, 0.55)',
+            boxShadow: 'inset 0 0 28px rgba(168, 85, 247, 0.18)'
           }}
         >
           <Box
             sx={{
               fontSize: 48,
               mb: 1.5,
-              animation: 'bounce 1.5s infinite ease-in-out'
+              filter: 'drop-shadow(0 0 12px rgba(250, 204, 21, 0.7))',
+              animation: 'hsBounce 1.5s infinite ease-in-out'
             }}
           >
             🔨
           </Box>
-          <Typography variant="body2" sx={{ fontWeight: 900, mb: 0.5 }}>
+          <Typography variant="body2" sx={{ fontWeight: 900, mb: 0.5, color: '#f5d0fe', textShadow: '0 0 10px rgba(217, 70, 239, 0.6)' }}>
             {phase === 'p1' ? player1?.username : player2?.username} is Striking the Anvil!
           </Typography>
-          <Typography variant="caption" sx={{ color: 'text.secondary', mb: 2 }}>
+          <Typography variant="caption" sx={{ color: '#94a3b8', mb: 2 }}>
             Waiting for their power strike... You will strike next to beat them!
           </Typography>
           <Button
             size="small"
             variant="outlined"
             onClick={() => setScoreSetOpen(true)}
-            sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2.5 }}
+            sx={{
+              textTransform: 'none',
+              fontWeight: 700,
+              borderRadius: 2.5,
+              color: '#67e8f9',
+              borderColor: 'rgba(103, 232, 249, 0.55)',
+              '&:hover': { borderColor: '#67e8f9', bgcolor: 'rgba(34, 211, 238, 0.1)' }
+            }}
           >
             📊 View Score Set
           </Button>
@@ -1345,32 +1478,31 @@ export const HighStrikerGame = ({ gameData, userId, onSendGameMessage, isDarkThe
             maxWidth: CANVAS_W,
             p: 2.8,
             borderRadius: 4,
-            bgcolor: isDarkTheme ? 'rgba(15, 23, 42, 0.85)' : 'rgba(241, 245, 249, 0.95)',
-            border: '1px solid',
-            borderColor: 'divider',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.18)',
+            bgcolor: 'rgba(8, 6, 28, 0.88)',
+            border: '1.5px solid rgba(168, 85, 247, 0.6)',
+            boxShadow: '0 0 24px rgba(168, 85, 247, 0.4)',
             textAlign: 'center'
           }}
         >
-          <Typography variant="h6" sx={{ fontWeight: 900, mb: 1 }}>
+          <Typography variant="h6" sx={{ fontWeight: 900, mb: 1, color: '#67e8f9', textShadow: '0 0 12px rgba(34, 211, 238, 0.7)' }}>
             🎉 Round {currentRound} Complete!
           </Typography>
 
           <Box sx={{ display: 'flex', justifyContent: 'space-around', my: 2 }}>
             <Box>
-              <Typography variant="caption" sx={{ color: '#ef4444', fontWeight: 800 }}>
+              <Typography variant="caption" sx={{ color: '#fb7185', fontWeight: 800 }}>
                 {player1?.username}
               </Typography>
-              <Typography variant="h6" sx={{ fontWeight: 900, color: '#ef4444' }}>
+              <Typography variant="h6" sx={{ fontWeight: 900, color: '#fb7185', textShadow: '0 0 8px rgba(251, 113, 133, 0.6)' }}>
                 {p1SDisplay}%
               </Typography>
             </Box>
-            <Typography variant="h6" sx={{ color: 'text.disabled', alignSelf: 'center' }}>vs</Typography>
+            <Typography variant="h6" sx={{ color: '#64748b', alignSelf: 'center' }}>vs</Typography>
             <Box>
-              <Typography variant="caption" sx={{ color: '#06b6d4', fontWeight: 800 }}>
+              <Typography variant="caption" sx={{ color: '#22d3ee', fontWeight: 800 }}>
                 {player2?.username}
               </Typography>
-              <Typography variant="h6" sx={{ fontWeight: 900, color: '#06b6d4' }}>
+              <Typography variant="h6" sx={{ fontWeight: 900, color: '#22d3ee', textShadow: '0 0 8px rgba(34, 211, 238, 0.6)' }}>
                 {p2SDisplay}%
               </Typography>
             </Box>
@@ -1384,7 +1516,8 @@ export const HighStrikerGame = ({ gameData, userId, onSendGameMessage, isDarkThe
               fontWeight: 800,
               textTransform: 'none',
               borderRadius: 2.5,
-              background: 'linear-gradient(135deg, #0284c7, #0369a1)'
+              background: 'linear-gradient(135deg, #0891b2, #6d28d9)',
+              boxShadow: '0 0 14px rgba(34, 211, 238, 0.45)'
             }}
           >
             📊 Score Set
@@ -1398,7 +1531,8 @@ export const HighStrikerGame = ({ gameData, userId, onSendGameMessage, isDarkThe
                 fontWeight: 800,
                 textTransform: 'none',
                 borderRadius: 2.5,
-                background: 'linear-gradient(135deg, #22c55e, #16a34a)'
+                background: 'linear-gradient(135deg, #22c55e, #16a34a)',
+                boxShadow: '0 0 14px rgba(34, 197, 94, 0.5)'
               }}
             >
               Next Round ▶
@@ -1413,7 +1547,8 @@ export const HighStrikerGame = ({ gameData, userId, onSendGameMessage, isDarkThe
                 fontWeight: 800,
                 textTransform: 'none',
                 borderRadius: 2.5,
-                background: 'linear-gradient(135deg, #f59e0b, #d97706)'
+                background: 'linear-gradient(135deg, #f59e0b, #ec4899)',
+                boxShadow: '0 0 14px rgba(236, 72, 153, 0.5)'
               }}
             >
               Play Again 🔄

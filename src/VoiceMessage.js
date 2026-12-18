@@ -8,6 +8,7 @@ import {
   Close as CloseIcon,
   MoreVert as MoreVertIcon
 } from '@mui/icons-material';
+import { requestUserMedia } from './utils/mediaHelper';
 
 // --- VOICE MESSAGE RECORDER COMPONENT ---
 export const VoiceMessageRecorder = ({
@@ -34,37 +35,54 @@ export const VoiceMessageRecorder = ({
   };
 
   const startRecording = async () => {
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        mediaRecorderRef.current = new window.MediaRecorder(stream);
-        audioChunksRef.current = [];
-        mediaRecorderRef.current.ondataavailable = (e) => {
-          if (e.data.size > 0) {
-            audioChunksRef.current.push(e.data);
-          }
-        };
-        mediaRecorderRef.current.onstop = () => {
-          const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-          setAudioBlob(blob);
-          const url = URL.createObjectURL(blob);
-          setRecordingPreviewUrl(url);
-          setIsRecording(false);
-          stream.getTracks().forEach(track => track.stop());
-        };
-        mediaRecorderRef.current.start();
-        setIsRecording(true);
-
-        setRecordingDuration(0);
-        recordingTimerRef.current = setInterval(() => {
-          setRecordingDuration(prev => prev + 1);
-        }, 1000);
-      } catch (err) {
-        alert('Microphone permission denied. Please allow access in your browser settings.');
+    try {
+      const stream = await requestUserMedia({ audio: true });
+      if (typeof window === 'undefined' || typeof window.MediaRecorder === 'undefined') {
+        stream.getTracks().forEach(track => track.stop());
+        alert('Voice recording is not supported on this device/browser.');
         setIsRecording(false);
+        return;
       }
-    } else {
-      alert('Microphone recording is not supported in this browser.');
+
+      // iOS Safari / WKWebView supports audio/mp4 (AAC) rather than audio/webm
+      const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'];
+      const supportedMimeType =
+        typeof window.MediaRecorder.isTypeSupported === 'function'
+          ? preferredTypes.find(type => window.MediaRecorder.isTypeSupported(type))
+          : '';
+
+      mediaRecorderRef.current = supportedMimeType
+        ? new window.MediaRecorder(stream, { mimeType: supportedMimeType })
+        : new window.MediaRecorder(stream);
+
+      audioChunksRef.current = [];
+      mediaRecorderRef.current.ondataavailable = (e) => {
+        if (e.data.size > 0) {
+          audioChunksRef.current.push(e.data);
+        }
+      };
+      mediaRecorderRef.current.onstop = () => {
+        const mimeType = mediaRecorderRef.current?.mimeType || supportedMimeType || 'audio/mp4';
+        const blob = new Blob(audioChunksRef.current, { type: mimeType });
+        setAudioBlob(blob);
+        const url = URL.createObjectURL(blob);
+        setRecordingPreviewUrl(url);
+        setIsRecording(false);
+        stream.getTracks().forEach(track => track.stop());
+      };
+      mediaRecorderRef.current.start();
+      setIsRecording(true);
+
+      setRecordingDuration(0);
+      recordingTimerRef.current = setInterval(() => {
+        setRecordingDuration(prev => prev + 1);
+      }, 1000);
+    } catch (err) {
+      if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
+        alert('Microphone permission denied. Please allow microphone access in Settings and try again.');
+      } else {
+        alert(err?.message || 'Microphone recording is not supported in this browser.');
+      }
       setIsRecording(false);
     }
   };

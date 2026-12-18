@@ -9,6 +9,7 @@ import {
   Button
 } from '@mui/material';
 import CheckIcon from '@mui/icons-material/Check';
+import { removeBlockedUserLocally } from '../../../db/offlineDb';
 
 const UnblockDialog = ({
   unblockConfirmOpen,
@@ -81,7 +82,11 @@ const UnblockDialog = ({
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ unblockUserId: userToUnblock._id }),
                 });
-                setBlockedUsers(prev => prev.filter(id => id !== userToUnblock._id));
+                setBlockedUsers(prev => prev.filter(id => String(id) !== String(userToUnblock._id)));
+                removeBlockedUserLocally(user._id, userToUnblock._id).catch(() => {});
+                try {
+                  window.dispatchEvent(new CustomEvent('juicy_blocked_updated'));
+                } catch (err) { }
                 setUnblockConfirmOpen(false);
                 toast.success("User unblocked successfully");
               } catch (e) {

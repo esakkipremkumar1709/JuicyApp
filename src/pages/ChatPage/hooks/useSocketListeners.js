@@ -8,7 +8,7 @@ export default function useSocketListeners({
   selectedUserRef,
   handleReceiveMessage,
   setConnectionStatus,
-  setOtherTyping,
+  setUserTyping,
   setMessages,
   setOnlineUserIds,
   setLastSeenTimes,
@@ -21,14 +21,14 @@ export default function useSocketListeners({
     if (!socket || !user) return;
 
     const handleTypingEvent = ({ senderId }) => {
-      if (senderId !== user._id) {
-        setOtherTyping(true);
+      if (senderId && String(senderId) !== String(user._id)) {
+        setUserTyping(senderId, true);
       }
     };
 
     const handleStopTyping = ({ senderId }) => {
-      if (senderId !== user._id) {
-        setOtherTyping(false);
+      if (senderId && String(senderId) !== String(user._id)) {
+        setUserTyping(senderId, false);
       }
     };
 
@@ -39,7 +39,7 @@ export default function useSocketListeners({
       socket.off('typing', handleTypingEvent);
       socket.off('stop_typing', handleStopTyping);
     };
-  }, [socket, user]);
+  }, [socket, user, setUserTyping]);
 
   useEffect(() => {
     // Use socket from context - don't create a new one!

@@ -2,8 +2,12 @@ const getEffectiveApiKey = () => {
   return (process.env.REACT_APP_GEMINI_API_KEY || '').trim();
 };
 
-const GEMINI_MODEL = 'gemini-3.6-flash';
-const GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.6-flash',
+  'gemini-flash-lite-latest'
+];
+const REQUEST_TIMEOUT_MS = 8000;
 
 /**
  * Cleans and formats AI response strings into clean plain text with proper line breaks,
@@ -72,7 +76,24 @@ export const getLoveBotResponse = async (userMessage, history = []) => {
     return "⚠️ Gemini API key is not configured. Please ensure REACT_APP_GEMINI_API_KEY is set in your .env file.";
   }
 
-  const systemPrompt = `You are jerry Bot ✨, an intelligent, versatile, and friendly AI personal assistant (built into the Juicy app). You function like ChatGPT and Meta AI. Provide clear, smart, concise answers to any question. IMPORTANT: Always format output as clean plain text with standard line breaks (\n) and bullet points. Never use Markdown tables (no '|' pipes) or HTML tags like <br>.`;
+  const now = new Date();
+  const currentDate = now.toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
+  });
+  const currentTime = now.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true
+  });
+  let timeZone = '';
+  try {
+    timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  } catch (e) { }
+
+  const systemPrompt = `You are jerry Bot ✨, an intelligent, versatile, and friendly AI personal assistant (built into the Juicy app). You function like ChatGPT and Meta AI. Provide clear, smart, concise answers to any question. Current local date and time: ${currentDate}, ${currentTime}${timeZone ? ` (${timeZone})` : ''}. Always use this exact real-time date, day of the week, year, and time when answering any question about today, the current date/day, or time (treat it as authoritative over any earlier messages or prior knowledge). IMPORTANT: Always format output as clean plain text with standard line breaks (\n) and bullet points. Never use Markdown tables (no '|' pipes) or HTML tags like <br>.`;
 
   // Build conversation history in Gemini format
   const recentHistory = (history || [])
@@ -89,40 +110,46 @@ export const getLoveBotResponse = async (userMessage, history = []) => {
   ];
 
   const callGemini = async (modelName) => {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: contents,
-          generationConfig: { temperature: 0.7, maxOutputTokens: 1000 }
-        })
-      }
-    );
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
-    if (response.ok) {
-      const data = await response.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) {
-        return cleanAndFormatAiResponse(text.trim());
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: contents,
+            generationConfig: { temperature: 0.7, maxOutputTokens: 800 }
+          })
+        }
+      );
+
+      if (response.ok) {
+        const data = await response.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text && text.trim()) {
+          return cleanAndFormatAiResponse(text.trim());
+        }
+        throw new Error(`Gemini API returned empty text (${modelName})`);
+      } else {
+        const errData = await response.json().catch(() => ({}));
+        console.warn(`Gemini API error (${modelName}):`, errData);
+        throw new Error(`Gemini API failed with status ${response.status}`);
       }
-    } else {
-      const errData = await response.json().catch(() => ({}));
-      console.warn(`Gemini API error (${modelName}):`, errData);
-      throw new Error(`Gemini API failed with status ${response.status}`);
+    } finally {
+      clearTimeout(timeoutId);
     }
   };
 
-  try {
-    return await callGemini(GEMINI_MODEL);
-  } catch (primaryError) {
-    console.warn('Attempting fallback model due to:', primaryError.message);
+  for (const modelName of GEMINI_MODELS) {
     try {
-      return await callGemini(GEMINI_FALLBACK_MODEL);
-    } catch (fallbackError) {
-      console.warn('Fallback model also failed:', fallbackError.message);
+      return await callGemini(modelName);
+    } catch (err) {
+      console.warn(`Model ${modelName} failed:`, err?.name === 'AbortError' ? 'Request timed out' : err.message);
     }
   }
 

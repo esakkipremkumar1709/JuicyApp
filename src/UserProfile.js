@@ -664,12 +664,18 @@ const UserProfile = ({
 
   useEffect(() => {
     const userId = localStorage.getItem('userId');
+    if (!userId) return;
     fetch(`${API_BASE_URL}/api/user/${userId}/blocked`)
       .then(res => res.json())
-      .then(data => setBlockedUsers(data.map(u => u.userId)));
+      .then(data => {
+        if (Array.isArray(data)) {
+          setBlockedUsers(data.map(u => String(u.userId || u._id || u)));
+        }
+      })
+      .catch(() => { });
   }, []);
 
-  const visibleFriends = friends.filter(f => !blockedUsers.includes(f._id));
+  const visibleFriends = friends.filter(f => !blockedUsers.includes(String(f._id)));
 
   // Profile image resolution supporting Google URLs and Base64 format
   // (Delegated to shared getProfileImageSrc utility)
@@ -2628,21 +2634,33 @@ const UserProfile = ({
                 const userId = user && user._id;
                 const friendId = confirmDialog.friend._id;
                 if (userId && friendId) {
+                  const newlyBlockedObj = {
+                    userId: friendId,
+                    username: confirmDialog.friend.username,
+                    name: confirmDialog.friend.name,
+                    profilePic: confirmDialog.friend.profilePic || confirmDialog.friend.profileImage || ''
+                  };
                   // 1. Instantly remove from friends list (optimistic)
-                  setFriends(prev => prev.filter(f => f._id !== friendId));
-                  // 2. Instantly add to blocked list (optimistic)
-                  setBlockedUsers(prev => [...prev, friendId]);
+                  setFriends(prev => prev.filter(f => String(f._id) !== String(friendId)));
+                  // 2. Instantly add to blocked list (optimistic) & update local cache
+                  setBlockedUsers(prev => [...prev, String(friendId)]);
+                  try {
+                    const cacheKey = `juicy_cached_blocked_${userId}`;
+                    const existingRaw = localStorage.getItem(cacheKey);
+                    const existing = existingRaw ? JSON.parse(existingRaw) : [];
+                    const list = Array.isArray(existing) ? existing : [];
+                    if (!list.some(u => String(u.userId || u._id || u.id || u) === String(friendId))) {
+                      localStorage.setItem(cacheKey, JSON.stringify([newlyBlockedObj, ...list]));
+                    }
+                    window.dispatchEvent(new CustomEvent('juicy_blocked_updated', { detail: { userId, blockedId: friendId } }));
+                  } catch (e) { }
+                  if (onBlockChange) onBlockChange();
                   // 3. Close dialog immediately
                   setConfirmDialog({ open: false, action: null, friend: null });
                   // 4. Navigate to Blocked Users page instantly with the new user data
                   navigate('/blocked-users', {
                     state: {
-                      newlyBlocked: {
-                        userId: friendId,
-                        username: confirmDialog.friend.username,
-                        name: confirmDialog.friend.name,
-                        profilePic: confirmDialog.friend.profilePic || confirmDialog.friend.profileImage || ''
-                      }
+                      newlyBlocked: newlyBlockedObj
                     }
                   });
                   // 5. Sync to backend in background

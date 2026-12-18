@@ -168,6 +168,15 @@ export const SpaceBattleGame = ({ gameData, userId, onSendGameMessage, isDarkThe
   }, [liveScore, onScoreUpdate]);
   const [coins, setCoins] = useState(0);
   const [gems, setGems] = useState(0);
+
+  // Live mirrors of score / coins / gems for the game loop. The loop's closure is created
+  // only once, so reading the plain state there always gave the first value (0).
+  const liveScoreRef = useRef(0);
+  const coinsRef = useRef(0);
+  const gemsRef = useRef(0);
+  useEffect(() => { liveScoreRef.current = liveScore; }, [liveScore]);
+  useEffect(() => { coinsRef.current = coins; }, [coins]);
+  useEffect(() => { gemsRef.current = gems; }, [gems]);
   const [bossHp, setBossHp] = useState(BOSS_MAX_HP);
 
   // References for requestAnimationFrame game loop
@@ -587,15 +596,16 @@ export const SpaceBattleGame = ({ gameData, userId, onSendGameMessage, isDarkThe
       else audioRef.current.playExplosion();
     }
     if (soloMode && onSendGameMessage) {
-      const finalScore = liveScore;
       setTimeout(() => {
+        // read the latest values when the timer fires (state has committed by then)
+        const finalScore = liveScoreRef.current;
         onSendGameMessage({
           ...gameData,
           status: 'finished',
           p1Score: finalScore,
           score: finalScore,
-          p1Coins: coins,
-          p1Gems: gems
+          p1Coins: coinsRef.current,
+          p1Gems: gemsRef.current
         });
       }, 600);
     }

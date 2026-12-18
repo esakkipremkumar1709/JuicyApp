@@ -79,6 +79,10 @@
     flex-shrink: 0 !important;
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px) !important;
   }
+
+  .chat-input-bar-container.keyboard-open {
+    padding-bottom: 8px !important;
+  }
 }
 
 /* Custom Scrolling Last Seen Marquee Styles */
@@ -150,11 +154,11 @@
 /* Christmas theme background matching ChatList (Image 2) */
 .christmas-chat-pane {
   background:
-    radial-gradient(2px 2px at 30px 40px, rgba(255,255,255,0.65), transparent),
-    radial-gradient(2px 2px at 110px 120px, rgba(255,215,0,0.55), transparent),
-    radial-gradient(1.5px 1.5px at 190px 60px, rgba(255,255,255,0.65), transparent),
-    radial-gradient(2px 2px at 260px 180px, rgba(255,255,255,0.5), transparent),
-    radial-gradient(1.5px 1.5px at 320px 90px, rgba(255,215,0,0.55), transparent),
+    radial-gradient(2px 2px at 30px 40px, rgba(255, 255, 255, 0.65), transparent),
+    radial-gradient(2px 2px at 110px 120px, rgba(255, 215, 0, 0.55), transparent),
+    radial-gradient(1.5px 1.5px at 190px 60px, rgba(255, 255, 255, 0.65), transparent),
+    radial-gradient(2px 2px at 260px 180px, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(1.5px 1.5px at 320px 90px, rgba(255, 215, 0, 0.55), transparent),
     linear-gradient(180deg, #A81818 0%, #8C1010 100%) !important;
   background-size: 340px 240px, 340px 240px, 340px 240px, 340px 240px, 340px 240px, 100% 100% !important;
   background-color: #8C1010 !important;
@@ -493,4 +497,4 @@
   -ms-user-select: none !important;
   user-select: none !important;
   -webkit-touch-callout: none !important;
-}
+}
