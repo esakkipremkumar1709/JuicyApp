@@ -1238,7 +1238,6 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
               </Typography>
               {isClosedEarly ? (
                 <Typography sx={{ mt: 0.8, fontSize: '0.72rem', fontWeight: 700, color: '#fca5a5' }}>
-                  Closed early · Score not saved in database
                 </Typography>
               ) : isNewRecord && (
                 <Chip

@@ -36,7 +36,11 @@ import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import CancelRoundedIcon from '@mui/icons-material/CancelRounded';
 import Slide from '@mui/material/Slide';
 import { keyframes } from '@emotion/react';
-import '@fontsource/pacifico';
+import '@fontsource/poppins/400.css';
+import '@fontsource/poppins/500.css';
+import '@fontsource/poppins/600.css';
+import '@fontsource/poppins/700.css';
+import '@fontsource/poppins/800.css';
 import { GoogleAuth } from '@codetrix-studio/capacitor-google-auth';
 import useSwipeBack from './hooks/useSwipeBack';
 import juiceeLogo from './logo/juicee2.png';
@@ -180,6 +184,18 @@ const subtleFadeIn = keyframes`
 // ============================================================
 // STATIC DATA
 // ============================================================
+
+// ============================================================
+// TYPOGRAPHY (visual-only) - one font stack applied to MUI text parts
+// ============================================================
+const FONT_STACK = "'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+const FONT_SX = {
+  fontFamily: FONT_STACK,
+  '& .MuiTypography-root, & .MuiInputBase-root, & .MuiInputBase-input, & .MuiInputLabel-root, & .MuiFormHelperText-root, & .MuiButton-root, & .MuiDialogTitle-root, & .MuiDialogContentText-root, & .MuiFormControlLabel-label, & .MuiStepLabel-label': {
+    fontFamily: FONT_STACK,
+  },
+  '& .MuiInputBase-input::placeholder': { fontFamily: FONT_STACK, fontWeight: 400, opacity: 0.55 },
+};
 
 const Transition = React.forwardRef(function Transition(props, ref) {
   return <Slide direction="up" ref={ref} {...props} />;
@@ -638,6 +654,104 @@ export default function SignUpPage() {
   useSwipeBack();
   const navigate = useNavigate();
   const isDesktop = useMediaQuery('(min-width: 960px)');
+
+  // 📱 Mobile field-focus / keyboard-open detection — drives layout ONLY (no logic touched)
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [mobileFieldFocused, setMobileFieldFocused] = useState(false);
+  const blurTimerRef = useRef(null);
+  const cardRef = useRef(null);
+
+  const handleMobileFieldFocus = (e) => {
+    if (isDesktop) return;
+    const tag = e && e.target && e.target.tagName;
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA') return;
+    if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
+    setMobileFieldFocused(true);
+    setTimeout(() => {
+      try {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (err) {
+        // ignore
+      }
+    }, 40);
+  };
+
+  const handleMobileFieldBlur = () => {
+    if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
+    blurTimerRef.current = setTimeout(() => {
+      const active = document.activeElement;
+      const insideForm =
+        active &&
+        cardRef.current &&
+        cardRef.current.contains(active) &&
+        (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA');
+      if (!insideForm) setMobileFieldFocused(false);
+    }, 160);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
+    };
+  }, []);
+
+  const isCompactTopMode = !isDesktop && (keyboardOpen || mobileFieldFocused);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const vv = window.visualViewport;
+    let maxH = Math.max(window.innerHeight, vv ? vv.height : 0);
+    let timer = null;
+
+    const isTouchDevice = () =>
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+      !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+
+    const evaluate = () => {
+      const h = vv ? vv.height : window.innerHeight;
+      const scale = vv && vv.scale ? vv.scale : 1;
+      if (h > maxH) maxH = h;
+      const el = document.activeElement;
+      const editing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+      setKeyboardOpen(isTouchDevice() && editing && scale < 1.1 && maxH - h > 120);
+    };
+
+    const onFocusChange = () => {
+      clearTimeout(timer);
+      timer = setTimeout(evaluate, 320);
+    };
+    const onOrientation = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        maxH = vv ? vv.height : window.innerHeight;
+        evaluate();
+      }, 450);
+    };
+
+    if (vv) vv.addEventListener('resize', evaluate);
+    window.addEventListener('resize', evaluate);
+    window.addEventListener('orientationchange', onOrientation);
+    document.addEventListener('focusin', onFocusChange);
+    document.addEventListener('focusout', onFocusChange);
+    return () => {
+      clearTimeout(timer);
+      if (vv) vv.removeEventListener('resize', evaluate);
+      window.removeEventListener('resize', evaluate);
+      window.removeEventListener('orientationchange', onOrientation);
+      document.removeEventListener('focusin', onFocusChange);
+      document.removeEventListener('focusout', onFocusChange);
+    };
+  }, []);
+
+  // Keep focused fields from hiding under the sticky logo bar
+  useEffect(() => {
+    const root = document.documentElement;
+    const prev = root.style.scrollPaddingTop;
+    if (isCompactTopMode) root.style.scrollPaddingTop = 'calc(env(safe-area-inset-top, 0px) + 76px)';
+    return () => {
+      root.style.scrollPaddingTop = prev;
+    };
+  }, [isCompactTopMode]);
 
   // Christmas theme is fixed on this page; mirror it to storage like the splash does.
   const activeTheme = CHRISTMAS_THEME;
@@ -2019,13 +2133,16 @@ export default function SignUpPage() {
           alignItems: 'center',
           justifyContent: 'flex-start',
           position: 'relative',
-          overflowX: 'hidden',
-          overflowY: 'auto',
-          py: { xs: 2.5, sm: 3.5, md: 4.5 },
+          overflowX: isCompactTopMode ? 'clip' : 'hidden',
+          overflowY: isCompactTopMode ? 'visible' : 'auto',
+          ...(isCompactTopMode
+            ? { pt: 0, pb: 2 }
+            : { py: { xs: 2.5, sm: 3.5, md: 4.5 } }),
           px: { xs: 2, sm: 3, md: 4 },
           WebkitFontSmoothing: 'antialiased',
           MozOsxFontSmoothing: 'grayscale',
           textRendering: 'optimizeLegibility',
+          ...FONT_SX,
         }}
       >
         <StringLights />
@@ -2083,6 +2200,57 @@ export default function SignUpPage() {
             transition: 'max-width 0.3s ease',
           }}
         >
+          {/* Compact sticky logo bar (mobile, while typing) */}
+          <Box
+            sx={{
+              position: 'sticky',
+              top: 'env(safe-area-inset-top, 0px)',
+              zIndex: 10,
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden',
+              maxHeight: isCompactTopMode ? 64 : 0,
+              opacity: isCompactTopMode ? 1 : 0,
+              py: isCompactTopMode ? 1 : 0,
+              backgroundColor: 'rgba(255, 244, 248, 0.96)',
+              backdropFilter: 'blur(12px)',
+              borderBottom: isCompactTopMode ? '1px solid rgba(216, 15, 93, 0.14)' : 'none',
+              borderRadius: '0 0 18px 18px',
+              pointerEvents: 'none',
+              transition: 'max-height 0.3s ease, opacity 0.25s ease, padding 0.3s ease',
+            }}
+          >
+            <Box
+              component="img"
+              src={juiceeLogo}
+              alt="Juicy"
+              sx={{
+                height: 40,
+                maxWidth: 140,
+                objectFit: 'contain',
+                userSelect: 'none',
+                WebkitUserDrag: 'none',
+              }}
+            />
+          </Box>
+
+          {/* Hero block (collapses smoothly on mobile when a field is focused) */}
+          <Box
+            sx={{
+              width: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              overflow: isCompactTopMode ? 'hidden' : 'visible',
+              maxHeight: isCompactTopMode ? 0 : 700,
+              opacity: isCompactTopMode ? 0 : 1,
+              transform: isCompactTopMode ? 'translateY(-16px) scale(0.96)' : 'none',
+              pointerEvents: isCompactTopMode ? 'none' : 'auto',
+              transition: 'max-height 0.35s ease, opacity 0.25s ease, transform 0.3s ease',
+            }}
+          >
           {/* Holiday badge */}
           <Box
             sx={{
@@ -2190,12 +2358,12 @@ export default function SignUpPage() {
             variant="h4"
             sx={{
               mt: 0.5,
-              fontFamily: '"Pacifico", cursive',
-              fontWeight: 'bold',
-              letterSpacing: 1.5,
+              fontFamily: FONT_STACK,
+              fontWeight: 800,
+              letterSpacing: '-0.02em',
               color: C.red,
               textShadow: `0 2px 12px ${C.gold}90`,
-              fontSize: { xs: '2.1rem', sm: '2.5rem' },
+              fontSize: { xs: '1.9rem', sm: '2.25rem' },
               textAlign: 'center',
               animation: isLoaded ? `${subtleFadeIn} 0.7s ease-out 0.2s forwards` : 'none',
               opacity: isLoaded ? 1 : 0,
@@ -2220,6 +2388,7 @@ export default function SignUpPage() {
           </Typography>
 
           <CountdownPill days={daysToXmas} />
+          </Box>
 
           {/* FORMS */}
           {isDesktop ? (
@@ -2268,7 +2437,13 @@ export default function SignUpPage() {
               </Box>
             </form>
           ) : (
-            <Paper elevation={0} sx={{ ...cardSx('0.1s'), width: '100%', mt: 2 }}>
+            <Paper
+              ref={cardRef}
+              onFocus={handleMobileFieldFocus}
+              onBlur={handleMobileFieldBlur}
+              elevation={0}
+              sx={{ ...cardSx('0.1s'), width: '100%', mt: isCompactTopMode ? 1.5 : 2 }}
+            >
               {/* Step indicator */}
               <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mb: 2.5 }}>
                 <Typography
@@ -2348,6 +2523,7 @@ export default function SignUpPage() {
         fullWidth
         PaperProps={{
           sx: {
+            ...FONT_SX,
             borderRadius: '24px',
             bgcolor: WHITE,
             color: INPUT_TEXT_COLOR,
@@ -2358,7 +2534,7 @@ export default function SignUpPage() {
         }}
       >
         <DialogTitle
-          sx={{ color: C.red, fontFamily: 'Pacifico, cursive', fontWeight: 700, textAlign: 'center', fontSize: '1.4rem' }}
+          sx={{ color: C.red, fontFamily: FONT_STACK, fontWeight: 700, textAlign: 'center', fontSize: '1.4rem' }}
         >
           🎄 Select Country 🎄
         </DialogTitle>
@@ -2412,6 +2588,7 @@ export default function SignUpPage() {
         fullWidth
         PaperProps={{
           sx: {
+            ...FONT_SX,
             borderRadius: '24px',
             bgcolor: WHITE,
             color: INPUT_TEXT_COLOR,
@@ -2422,7 +2599,7 @@ export default function SignUpPage() {
         }}
       >
         <DialogTitle
-          sx={{ color: C.red, fontFamily: 'Pacifico, cursive', fontWeight: 700, textAlign: 'center', fontSize: '1.4rem' }}
+          sx={{ color: C.red, fontFamily: FONT_STACK, fontWeight: 700, textAlign: 'center', fontSize: '1.4rem' }}
         >
           🎅 Add Profile Photo
         </DialogTitle>
@@ -2461,6 +2638,7 @@ export default function SignUpPage() {
         keepMounted
         PaperProps={{
           sx: {
+            ...FONT_SX,
             position: 'fixed',
             bottom: 32,
             left: '50%',
@@ -2490,10 +2668,10 @@ export default function SignUpPage() {
             variant="subtitle1"
             sx={{
               color: popup.success ? C.red : C.brightRed,
-              fontWeight: 'bold',
-              fontFamily: 'Pacifico, cursive',
-              letterSpacing: 0.8,
-              fontSize: '1.05rem',
+              fontWeight: 600,
+              fontFamily: FONT_STACK,
+              letterSpacing: '0.01em',
+              fontSize: '1rem',
             }}
           >
             {popup.message}
@@ -2515,6 +2693,7 @@ export default function SignUpPage() {
         }}
         PaperProps={{
           sx: {
+            ...FONT_SX,
             borderRadius: '28px',
             bgcolor: WHITE,
             color: INPUT_TEXT_COLOR,
@@ -2564,9 +2743,9 @@ export default function SignUpPage() {
             sx={{
               color: C.red,
               fontWeight: 700,
-              fontFamily: 'Pacifico, cursive',
+              fontFamily: FONT_STACK,
               fontSize: { xs: '1.15rem', sm: '1.3rem' },
-              letterSpacing: 0.6,
+              letterSpacing: '0.01em',
               lineHeight: 1.4,
               textAlign: 'center',
             }}
@@ -2589,6 +2768,7 @@ export default function SignUpPage() {
         maxWidth="sm"
         PaperProps={{
           sx: {
+            ...FONT_SX,
             borderRadius: '24px',
             bgcolor: WHITE,
             color: INPUT_TEXT_COLOR,
@@ -2604,7 +2784,7 @@ export default function SignUpPage() {
           sx={{
             fontWeight: 'bold',
             fontSize: '1.3rem',
-            fontFamily: 'Pacifico, cursive',
+            fontFamily: FONT_STACK,
             background: `linear-gradient(135deg, ${C.red}, ${C.deepRed})`,
             color: '#fff',
             borderRadius: '24px 24px 0 0',
@@ -2679,6 +2859,7 @@ export default function SignUpPage() {
         fullWidth
         PaperProps={{
           sx: {
+            ...FONT_SX,
             borderRadius: '24px',
             p: 1,
             bgcolor: WHITE,
@@ -2689,7 +2870,7 @@ export default function SignUpPage() {
         }}
       >
         <DialogTitle
-          sx={{ color: C.red, fontFamily: 'Pacifico, cursive', fontWeight: 700, textAlign: 'center', fontSize: '1.3rem' }}
+          sx={{ color: C.red, fontFamily: FONT_STACK, fontWeight: 700, textAlign: 'center', fontSize: '1.3rem' }}
         >
           Google Sign-In Configuration
         </DialogTitle>
@@ -2738,6 +2919,7 @@ export default function SignUpPage() {
         }
         PaperProps={{
           sx: {
+            ...FONT_SX,
             borderRadius: '24px',
             minWidth: 340,
             px: 3,
@@ -2751,7 +2933,7 @@ export default function SignUpPage() {
       >
         <DialogTitle
           sx={{
-            fontFamily: 'Pacifico, cursive',
+            fontFamily: FONT_STACK,
             fontWeight: 'bold',
             textAlign: 'center',
             color: C.red,
@@ -2856,6 +3038,7 @@ export default function SignUpPage() {
         onClose={() => setPhoneCountryPickerOpen(false)}
         PaperProps={{
           sx: {
+            ...FONT_SX,
             borderRadius: '24px',
             minWidth: 300,
             maxHeight: '70vh',
@@ -2870,7 +3053,7 @@ export default function SignUpPage() {
           sx={{
             fontWeight: 700,
             color: C.red,
-            fontFamily: 'Pacifico, cursive',
+            fontFamily: FONT_STACK,
             pb: 1,
             fontSize: '1.2rem',
             textAlign: 'center',

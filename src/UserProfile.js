@@ -622,10 +622,14 @@ const UserProfile = ({
     // 5. Instantly clear localcache (all localStorage & sessionStorage)
     try {
       const savedTheme = localStorage.getItem('appTheme');
+      const xmasMigrated = localStorage.getItem('juicy_xmas_2026_default_applied');
       localStorage.clear();
       // Restore theme setting if present so visual styling remains clean
       if (savedTheme) {
         localStorage.setItem('appTheme', savedTheme);
+      }
+      if (xmasMigrated) {
+        localStorage.setItem('juicy_xmas_2026_default_applied', xmasMigrated);
       }
     } catch (e) {
       console.warn('LocalStorage clear error:', e);

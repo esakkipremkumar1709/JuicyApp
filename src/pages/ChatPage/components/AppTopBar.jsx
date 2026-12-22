@@ -13,7 +13,8 @@ import {
 } from '@mui/icons-material';
 import newJuicyLogo from '../../../logo/juicee2.png';
 import { SidebarChatIcon, SidebarPhoneIcon, SidebarMoodIcon, SidebarSettingsIcon } from '../icons/SidebarIcons';
-import { SantaHat, FestiveHollySprig, FestiveChatStarIcon } from '../festive/ChristmasDecor';
+import { FestiveHollySprig, FestiveChatStarIcon } from '../festive/ChristmasDecor';
+import NewYear2027Logo from '../festive/NewYear2027Logo';
 
 const AppTopBar = ({
   isMobile,
@@ -114,38 +115,7 @@ const AppTopBar = ({
               }}
             >
               {isChristmasTheme ? (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, position: 'relative' }}>
-                  <Box sx={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
-                    <Box
-                      component="img"
-                      src={newJuicyLogo}
-                      alt="Juicy"
-                      sx={{
-                        height: { xs: 44, sm: 50 },
-                        width: 'auto',
-                        objectFit: 'contain',
-                        display: 'block'
-                      }}
-                    />
-                    <Box
-                      component="span"
-                      sx={{
-                        position: 'absolute',
-                        top: -9,
-                        left: 9,
-                        width: 22,
-                        height: 20,
-                        pointerEvents: 'none'
-                      }}
-                    >
-                      <svg viewBox="0 0 64 56" width="100%" height="100%">
-                        <path d="M10 46 C12 22 28 8 50 10 C46 18 48 30 54 46 Z" fill="#e53935" />
-                        <rect x="4" y="41" width="56" height="13" rx="6.5" fill="#ffffff" />
-                        <circle cx="52" cy="10" r="7" fill="#ffffff" />
-                      </svg>
-                    </Box>
-                  </Box>
-                </Box>
+                <NewYear2027Logo logoSrc={newJuicyLogo} />
               ) : (
                 <Box
                   sx={{

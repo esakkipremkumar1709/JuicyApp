@@ -14,11 +14,11 @@ const useThemeAndPattern = ({
       let savedTheme = localStorage.getItem('appTheme');
       if (!savedTheme) {
         const DEFAULT_THEME = {
-          id: 'light',
-          name: 'Light',
-          description: 'Bright and clear with soft pastels',
-          colors: { primary: '#f06292', background: '#fff6f8', surface: '#ffffff', text: '#000000' },
-          icon: '☀️'
+          id: 'christmas-gold',
+          name: '🎄 Christmas Magic',
+          description: 'Festive Christmas blend of gold, red & forest green for the holiday season',
+          colors: { primary: 'linear-gradient(135deg, #FFD700 0%, #C8102E 50%, #165B33 100%)', background: '#fdf8f0', surface: '#ffffff', text: '#1a3d20' },
+          icon: '🎄'
         };
         localStorage.setItem('appTheme', JSON.stringify(DEFAULT_THEME));
         savedTheme = JSON.stringify(DEFAULT_THEME);

@@ -1,0 +1,37 @@
+<!-- Merge these keys into ios/App/App/Info.plist inside the root <dict> in Xcode -->
+
+<key>NSCameraUsageDescription</key>
+<string>Juicy needs camera access for video calls and taking photos.</string>
+
+<key>NSMicrophoneUsageDescription</key>
+<string>Juicy needs microphone access for voice/video calls and voice messages.</string>
+
+<key>NSPhotoLibraryUsageDescription</key>
+<string>Juicy needs photo library access to send images and videos.</string>
+
+<key>NSPhotoLibraryAddUsageDescription</key>
+<string>Juicy needs permission to save downloaded photos to your gallery.</string>
+
+<key>NSContactsUsageDescription</key>
+<string>Juicy uses contacts to help you find and connect with friends.</string>
+
+<key>UIBackgroundModes</key>
+<array>
+    <string>audio</string>
+    <string>voip</string>
+    <string>remote-notification</string>
+</array>
+
+<!-- Required for @codetrix-studio/capacitor-google-auth on iOS:
+     Replace with your iOS Google OAuth reversed client ID from GoogleService-Info.plist -->
+<!--
+<key>CFBundleURLTypes</key>
+<array>
+    <dict>
+        <key>CFBundleURLSchemes</key>
+        <array>
+            <string>com.googleusercontent.apps.YOUR_IOS_CLIENT_ID</string>
+        </array>
+    </dict>
+</array>
+-->

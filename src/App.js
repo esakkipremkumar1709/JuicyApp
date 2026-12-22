@@ -15,6 +15,35 @@ import Help from './Help';
 import HelpQuery from './Help&Query';
 import { AppBar, Toolbar, Box } from '@mui/material';
 
+const XMAS_DEFAULT_MIGRATION_KEY = 'juicy_xmas_2026_default_applied';
+const DEFAULT_CHRISTMAS_THEME = {
+  id: 'christmas-gold',
+  name: '🎄 Christmas Magic',
+  description: 'Festive Christmas blend of gold, red & forest green for the holiday season',
+  colors: {
+    primary: 'linear-gradient(135deg, #FFD700 0%, #C8102E 50%, #165B33 100%)',
+    background: '#fdf8f0',
+    surface: '#ffffff',
+    text: '#1a3d20'
+  },
+  icon: '🎄'
+};
+
+// Apply Christmas theme once by default (covers Play Store updates where StartPage is skipped)
+const ensureChristmasDefaultTheme = () => {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const alreadyMigrated = localStorage.getItem(XMAS_DEFAULT_MIGRATION_KEY);
+      const existingTheme = localStorage.getItem('appTheme');
+      if (!alreadyMigrated || !existingTheme) {
+        localStorage.setItem('appTheme', JSON.stringify(DEFAULT_CHRISTMAS_THEME));
+        localStorage.setItem(XMAS_DEFAULT_MIGRATION_KEY, '1');
+      }
+    }
+  } catch (e) {}
+};
+ensureChristmasDefaultTheme();
+
 const AppContent = () => {
   const navigate = useNavigate();
   const location = useLocation();

@@ -246,6 +246,164 @@ function segmentIntersectsCircle(p1, p2, c, r) {
 }
 
 // ============================================================================
+//  PERFORMANCE: fruit sprites are painted ONCE into offscreen canvases
+//  (same drawing code as before) and then stamped with drawImage each frame.
+// ============================================================================
+const FRUIT_SPRITE_SCALE = 2;
+const fruitSpriteCache = {};
+
+function paintFruitShape(ctx, f) {
+      if (f.type === 'watermelon') {
+        // Green striped watermelon
+        const grad = ctx.createRadialGradient(-6, -6, 4, 0, 0, f.radius);
+        grad.addColorStop(0, '#22c55e');
+        grad.addColorStop(0.7, '#15803d');
+        grad.addColorStop(1, '#14532d');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Dark green jagged stripes
+        ctx.strokeStyle = '#052e16';
+        ctx.lineWidth = 3.5;
+        for (let a = -Math.PI / 2; a < Math.PI / 2; a += Math.PI / 4) {
+          ctx.beginPath();
+          ctx.arc(0, 0, f.radius - 2, a - 0.2, a + 0.2);
+          ctx.stroke();
+        }
+      } else if (f.type === 'pineapple') {
+        // Golden textured pineapple with green spiky crown
+        const grad = ctx.createRadialGradient(-4, -4, 4, 0, 0, f.radius);
+        grad.addColorStop(0, '#facc15');
+        grad.addColorStop(0.7, '#ca8a04');
+        grad.addColorStop(1, '#78350f');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, f.radius * 0.85, f.radius, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pineapple crown leaves
+        ctx.fillStyle = '#15803d';
+        ctx.beginPath();
+        ctx.moveTo(-12, -f.radius + 4);
+        ctx.lineTo(-18, -f.radius - 16);
+        ctx.lineTo(-4, -f.radius - 6);
+        ctx.lineTo(0, -f.radius - 20);
+        ctx.lineTo(6, -f.radius - 6);
+        ctx.lineTo(18, -f.radius - 16);
+        ctx.lineTo(12, -f.radius + 4);
+        ctx.closePath();
+        ctx.fill();
+      } else if (f.type === 'coconut') {
+        // Hairy brown coconut
+        const grad = ctx.createRadialGradient(-5, -5, 4, 0, 0, f.radius);
+        grad.addColorStop(0, '#a16207');
+        grad.addColorStop(0.75, '#78350f');
+        grad.addColorStop(1, '#451a03');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
+        ctx.fill();
+        // Coconut 3 eye dots
+        ctx.fillStyle = '#1e0c03';
+        ctx.beginPath();
+        ctx.arc(-5, -4, 2.5, 0, Math.PI * 2);
+        ctx.arc(4, -5, 2.5, 0, Math.PI * 2);
+        ctx.arc(0, 3, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (f.type === 'banana') {
+        // Vibrant curved yellow banana
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, f.radius * 1.3, f.radius * 0.45, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ca8a04';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // Green stem & brown tip
+        ctx.fillStyle = '#65a30d';
+        ctx.fillRect(-f.radius * 1.3 - 3, -4, 6, 6);
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(f.radius * 1.3 - 2, -2, 5, 4);
+      } else if (f.type === 'apple') {
+        // Glossy red apple with highlight
+        const grad = ctx.createRadialGradient(-6, -6, 3, 0, 0, f.radius);
+        grad.addColorStop(0, '#f87171');
+        grad.addColorStop(0.65, '#dc2626');
+        grad.addColorStop(1, '#7f1d1d');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
+        ctx.fill();
+        // Stem
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(-2, -f.radius - 6, 4, 8);
+      } else if (f.type === 'lime') {
+        // Bright citrus lime/orange
+        const grad = ctx.createRadialGradient(-4, -4, 3, 0, 0, f.radius);
+        grad.addColorStop(0, '#bef264');
+        grad.addColorStop(0.7, '#65a30d');
+        grad.addColorStop(1, '#365314');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (f.type === 'bomb') {
+        // Cast-iron black bomb with burning fuse
+        const grad = ctx.createRadialGradient(-6, -6, 3, 0, 0, f.radius);
+        grad.addColorStop(0, '#64748b');
+        grad.addColorStop(0.5, '#1e293b');
+        grad.addColorStop(1, '#020617');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
+        ctx.fill();
+        // Brass cap
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(-4, -f.radius - 5, 8, 5);
+        // Burning fuse line
+        ctx.strokeStyle = '#ca8a04';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -f.radius - 5);
+        ctx.quadraticCurveTo(8, -f.radius - 12, 12, -f.radius - 18);
+        ctx.stroke();
+        // Fiery fuse spark
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(12, -f.radius - 18, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(12, -f.radius - 18, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+}
+
+function getFruitSprite(f) {
+  const cached = fruitSpriteCache[f.type];
+  if (cached) return cached;
+  if (typeof document === 'undefined') return null;
+  try {
+    const half = Math.ceil(f.radius * 1.3 + 30);
+    const size = half * 2 * FRUIT_SPRITE_SCALE;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const cctx = c.getContext('2d');
+    cctx.scale(FRUIT_SPRITE_SCALE, FRUIT_SPRITE_SCALE);
+    cctx.translate(half, half);
+    paintFruitShape(cctx, f);
+    const sprite = { canvas: c, half };
+    fruitSpriteCache[f.type] = sprite;
+    return sprite;
+  } catch (e) {
+    return null;
+  }
+}
+
+// ============================================================================
 //  CANVAS FRUIT CUTTER ENGINE
 // ============================================================================
 const FruitCutterEngine = ({
@@ -315,6 +473,7 @@ const FruitCutterEngine = ({
     const x = ((clientX - rect.left) / rect.width) * CANVAS_W;
     const y = ((clientY - rect.top) / rect.height) * CANVAS_H;
 
+    s.rect = rect; // cached for the whole swipe (avoids layout reads on every move)
     s.isSwiping = true;
     s.currentSwipeSlices = 0;
     s.bladePoints = [{ x, y, time: performance.now() }];
@@ -324,7 +483,7 @@ const FruitCutterEngine = ({
   const handlePointerMove = (e) => {
     const s = stateRef.current;
     if (!s.isSwiping || s.isGameOver) return;
-    const rect = canvasRef.current?.getBoundingClientRect();
+    const rect = s.rect || canvasRef.current?.getBoundingClientRect();
     if (!rect) return;
     const clientX = e.clientX ?? e.touches?.[0]?.clientX;
     const clientY = e.clientY ?? e.touches?.[0]?.clientY;
@@ -487,8 +646,19 @@ const FruitCutterEngine = ({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
     let animationId;
+
+    // Offscreen layers (static wood background + cached HUD)
+    const bgCanvas = document.createElement('canvas');
+    bgCanvas.width = CANVAS_W;
+    bgCanvas.height = CANVAS_H;
+    const bgCtx = bgCanvas.getContext('2d');
+    const hudCanvas = document.createElement('canvas');
+    hudCanvas.width = CANVAS_W;
+    hudCanvas.height = 90;
+    const hudCtx = hudCanvas.getContext('2d');
+    let hudKey = '';
 
     stateRef.current = {
       score: 0,
@@ -513,7 +683,7 @@ const FruitCutterEngine = ({
     setIsGameOver(false);
 
     // DRAW WOODEN BACKGROUND & KNIFE SCRATCH MARKS (Matching Image 2)
-    const drawWoodBackground = () => {
+    const paintStaticWood = (ctx) => {
       // 1. Wood Planks
       const plankW = CANVAS_W / 4;
       for (let i = 0; i < 4; i++) {
@@ -569,153 +739,42 @@ const FruitCutterEngine = ({
         ctx.stroke();
       });
       ctx.restore();
+    };
+    paintStaticWood(bgCtx);
 
-      // 4. Draw Persistent Fruit Juice Splatters on Wood
-      stateRef.current.splatters.forEach((sp) => {
-        ctx.save();
+    const drawWoodBackground = () => {
+      ctx.drawImage(bgCanvas, 0, 0);
+
+      // Persistent Fruit Juice Splatters on Wood
+      const sps = stateRef.current.splatters;
+      for (let i = 0; i < sps.length; i++) {
+        const sp = sps[i];
         ctx.fillStyle = sp.color;
         ctx.globalAlpha = sp.alpha;
         ctx.beginPath();
         ctx.arc(sp.x, sp.y, sp.radius, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
-      });
+      }
+      ctx.globalAlpha = 1;
     };
 
     // DRAW WHOLE FRUITS WITH RICH DETAIL
     const drawWholeFruit = (f) => {
-      ctx.save();
-      ctx.translate(f.x, f.y);
-      ctx.rotate(f.rotation);
-
-      if (f.type === 'watermelon') {
-        // Green striped watermelon
-        const grad = ctx.createRadialGradient(-6, -6, 4, 0, 0, f.radius);
-        grad.addColorStop(0, '#22c55e');
-        grad.addColorStop(0.7, '#15803d');
-        grad.addColorStop(1, '#14532d');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Dark green jagged stripes
-        ctx.strokeStyle = '#052e16';
-        ctx.lineWidth = 3.5;
-        for (let a = -Math.PI / 2; a < Math.PI / 2; a += Math.PI / 4) {
-          ctx.beginPath();
-          ctx.arc(0, 0, f.radius - 2, a - 0.2, a + 0.2);
-          ctx.stroke();
-        }
-      } else if (f.type === 'pineapple') {
-        // Golden textured pineapple with green spiky crown
-        const grad = ctx.createRadialGradient(-4, -4, 4, 0, 0, f.radius);
-        grad.addColorStop(0, '#facc15');
-        grad.addColorStop(0.7, '#ca8a04');
-        grad.addColorStop(1, '#78350f');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.ellipse(0, 4, f.radius * 0.85, f.radius, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Pineapple crown leaves
-        ctx.fillStyle = '#15803d';
-        ctx.beginPath();
-        ctx.moveTo(-12, -f.radius + 4);
-        ctx.lineTo(-18, -f.radius - 16);
-        ctx.lineTo(-4, -f.radius - 6);
-        ctx.lineTo(0, -f.radius - 20);
-        ctx.lineTo(6, -f.radius - 6);
-        ctx.lineTo(18, -f.radius - 16);
-        ctx.lineTo(12, -f.radius + 4);
-        ctx.closePath();
-        ctx.fill();
-      } else if (f.type === 'coconut') {
-        // Hairy brown coconut
-        const grad = ctx.createRadialGradient(-5, -5, 4, 0, 0, f.radius);
-        grad.addColorStop(0, '#a16207');
-        grad.addColorStop(0.75, '#78350f');
-        grad.addColorStop(1, '#451a03');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
-        ctx.fill();
-        // Coconut 3 eye dots
-        ctx.fillStyle = '#1e0c03';
-        ctx.beginPath();
-        ctx.arc(-5, -4, 2.5, 0, Math.PI * 2);
-        ctx.arc(4, -5, 2.5, 0, Math.PI * 2);
-        ctx.arc(0, 3, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (f.type === 'banana') {
-        // Vibrant curved yellow banana
-        ctx.fillStyle = '#facc15';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, f.radius * 1.3, f.radius * 0.45, -0.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#ca8a04';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        // Green stem & brown tip
-        ctx.fillStyle = '#65a30d';
-        ctx.fillRect(-f.radius * 1.3 - 3, -4, 6, 6);
-        ctx.fillStyle = '#451a03';
-        ctx.fillRect(f.radius * 1.3 - 2, -2, 5, 4);
-      } else if (f.type === 'apple') {
-        // Glossy red apple with highlight
-        const grad = ctx.createRadialGradient(-6, -6, 3, 0, 0, f.radius);
-        grad.addColorStop(0, '#f87171');
-        grad.addColorStop(0.65, '#dc2626');
-        grad.addColorStop(1, '#7f1d1d');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
-        ctx.fill();
-        // Stem
-        ctx.fillStyle = '#451a03';
-        ctx.fillRect(-2, -f.radius - 6, 4, 8);
-      } else if (f.type === 'lime') {
-        // Bright citrus lime/orange
-        const grad = ctx.createRadialGradient(-4, -4, 3, 0, 0, f.radius);
-        grad.addColorStop(0, '#bef264');
-        grad.addColorStop(0.7, '#65a30d');
-        grad.addColorStop(1, '#365314');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (f.type === 'bomb') {
-        // Cast-iron black bomb with burning fuse
-        const grad = ctx.createRadialGradient(-6, -6, 3, 0, 0, f.radius);
-        grad.addColorStop(0, '#64748b');
-        grad.addColorStop(0.5, '#1e293b');
-        grad.addColorStop(1, '#020617');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
-        ctx.fill();
-        // Brass cap
-        ctx.fillStyle = '#d97706';
-        ctx.fillRect(-4, -f.radius - 5, 8, 5);
-        // Burning fuse line
-        ctx.strokeStyle = '#ca8a04';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(0, -f.radius - 5);
-        ctx.quadraticCurveTo(8, -f.radius - 12, 12, -f.radius - 18);
-        ctx.stroke();
-        // Fiery fuse spark
-        ctx.fillStyle = '#f59e0b';
-        ctx.beginPath();
-        ctx.arc(12, -f.radius - 18, 5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(12, -f.radius - 18, 2, 0, Math.PI * 2);
-        ctx.fill();
+      const sp = getFruitSprite(f);
+      if (sp) {
+        // Pre-rendered sprite: one drawImage instead of gradients/paths every frame
+        const cos = Math.cos(f.rotation);
+        const sin = Math.sin(f.rotation);
+        ctx.setTransform(cos, sin, -sin, cos, f.x, f.y);
+        ctx.drawImage(sp.canvas, -sp.half, -sp.half, sp.half * 2, sp.half * 2);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+      } else {
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.rotate(f.rotation);
+        paintFruitShape(ctx, f);
+        ctx.restore();
       }
-
-      ctx.restore();
     };
 
     // DRAW SLICED HALF FRUITS
@@ -759,17 +818,22 @@ const FruitCutterEngine = ({
       if (validPoints.length < 2) return;
 
       ctx.save();
-      // 1. Fiery Outer Glow Aura
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.shadowBlur = 18;
-      ctx.shadowColor = '#f97316';
 
+      // 1. Fiery outer glow (layered strokes instead of costly shadowBlur)
       for (let i = 1; i < validPoints.length; i++) {
         const p1 = validPoints[i - 1];
         const p2 = validPoints[i];
         const progress = i / validPoints.length; // 0 (tail) -> 1 (head)
         const width = progress * 14;
+
+        ctx.strokeStyle = 'rgba(249, 115, 22, 0.22)';
+        ctx.lineWidth = width + 8;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
 
         ctx.strokeStyle = 'rgba(255, 120, 0, 0.75)';
         ctx.lineWidth = width;
@@ -779,40 +843,31 @@ const FruitCutterEngine = ({
         ctx.stroke();
       }
 
-      // 2. Pure White-Yellow Blazing Core
-      ctx.shadowBlur = 8;
-      ctx.shadowColor = '#fef08a';
+      // 2. Pure white blazing core
+      ctx.strokeStyle = '#ffffff';
       for (let i = 1; i < validPoints.length; i++) {
         const p1 = validPoints[i - 1];
         const p2 = validPoints[i];
-        const progress = i / validPoints.length;
-        const width = progress * 6;
-
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = width;
+        ctx.lineWidth = (i / validPoints.length) * 6;
         ctx.beginPath();
         ctx.moveTo(p1.x, p1.y);
         ctx.lineTo(p2.x, p2.y);
         ctx.stroke();
       }
 
-      // 3. Sparkling Golden 4-Point Stars along the Blade Trail (Matching Image 2)
-      validPoints.forEach((p, idx) => {
-        if (idx % 2 === 0) {
-          const starSize = 5 + (idx / validPoints.length) * 5;
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          ctx.fillStyle = '#fef08a';
-          ctx.beginPath();
-          ctx.moveTo(0, -starSize);
-          ctx.quadraticCurveTo(0, 0, starSize, 0);
-          ctx.quadraticCurveTo(0, 0, 0, starSize);
-          ctx.quadraticCurveTo(0, 0, -starSize, 0);
-          ctx.quadraticCurveTo(0, 0, 0, -starSize);
-          ctx.fill();
-          ctx.restore();
-        }
-      });
+      // 3. Sparkling golden 4-point stars (single path, no per-star save/restore)
+      ctx.fillStyle = '#fef08a';
+      for (let idx = 0; idx < validPoints.length; idx += 2) {
+        const p = validPoints[idx];
+        const sz = 5 + (idx / validPoints.length) * 5;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y - sz);
+        ctx.quadraticCurveTo(p.x, p.y, p.x + sz, p.y);
+        ctx.quadraticCurveTo(p.x, p.y, p.x, p.y + sz);
+        ctx.quadraticCurveTo(p.x, p.y, p.x - sz, p.y);
+        ctx.quadraticCurveTo(p.x, p.y, p.x, p.y - sz);
+        ctx.fill();
+      }
 
       ctx.restore();
     };
@@ -853,7 +908,7 @@ const FruitCutterEngine = ({
     };
 
     // DRAW TOP HUD (Matching Image 2: Sliced Watermelon + Score + BEST + 3 Strikes)
-    const drawHUD = (s) => {
+    const drawHUD = (s, ctx) => {
       ctx.save();
 
       // --- Top Left: Watermelon Slice + Golden 3D Score + BEST ---
@@ -1027,15 +1082,15 @@ const FruitCutterEngine = ({
       s.halfFruits.forEach(drawHalfFruit);
 
       // 4. Juice Droplet Particles
-      s.particles.forEach((p) => {
-        ctx.save();
+      for (let pi = 0; pi < s.particles.length; pi++) {
+        const p = s.particles[pi];
         ctx.fillStyle = p.color;
         ctx.globalAlpha = p.alpha;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
-      });
+      }
+      ctx.globalAlpha = 1;
 
       // 5. Fiery Golden Blade Trail
       drawBladeTrail(s.bladePoints);
@@ -1050,8 +1105,15 @@ const FruitCutterEngine = ({
         s.flashAlpha = Math.max(0, s.flashAlpha - 0.05);
       }
 
-      // 8. Top HUD (Watermelon, Score, Strikes)
-      drawHUD(s);
+      // 8. Top HUD (cached offscreen - redrawn only when score/strikes change)
+      const bestShown = Math.max(bestScore, s.score);
+      const key = `${s.score}|${s.strikes}|${bestShown}`;
+      if (key !== hudKey) {
+        hudKey = key;
+        hudCtx.clearRect(0, 0, CANVAS_W, 90);
+        drawHUD(s, hudCtx);
+      }
+      ctx.drawImage(hudCanvas, 0, 0);
 
       animationId = requestAnimationFrame(render);
     };

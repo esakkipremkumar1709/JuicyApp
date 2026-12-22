@@ -1,57 +1,40 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
     Box,
-    Card,
     Typography,
     TextField,
     Button,
     CircularProgress,
     useMediaQuery,
-    Avatar,
     Dialog,
     DialogContent,
-    Divider,
-    Fade,
-    Chip,
-    Paper,
-    Stack
+    Fade
 } from '@mui/material';
 import {
-    QrCode as QrCodeIcon,
+    QrCodeScanner as QrCodeScannerIcon,
     Refresh as RefreshIcon,
     Smartphone as PhoneIcon,
-    HelpOutline as HelpIcon,
-    Devices as DevicesIcon,
-    Key as KeyIcon,
-    LockOutlined as LockIcon,
-    FlashOn as FlashIcon,
-    Sync as SyncIcon,
-    LaptopMac as LaptopIcon,
-    ArrowForward as ArrowIcon,
+    Lock as LockIcon,
+    Link as LinkIcon,
     ErrorOutline as ErrorIcon,
-    CheckCircleOutline as CheckIcon,
-    ArrowRightAlt as ArrowRightIcon,
-    Security as SecurityIcon,
-    Fingerprint as FingerprintIcon,
-    VerifiedUser as VerifiedIcon,
-    ArrowCircleRight as ArrowCircleRightIcon,
     Menu as MenuIcon,
-    Close as CloseIcon
+    Close as CloseIcon,
+    AcUnit as SnowflakeIcon,
+    Favorite as FavoriteIcon
 } from '@mui/icons-material';
+import '@fontsource/pacifico';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import { useSocket } from './context/socketContext';
 import API_BASE_URL from './config/apiConfig';
-import logo5Digit from './logo/5digit.png';
 import logojuicy2 from './logo/new juicy.png';
-import juicyMascot from './bot/juicy_ai_hand_wave_3sec.gif';
 import xmasSnowFalling from './X-mas/1.gif';
-import xmasTopSnow from './X-mas/2.gif';
-import xmasBottomSnow from './X-mas/3.gif';
-import xmasGarland from './X-mas/4.gif';
-import xmasSanta from './X-mas/5.gif';
-import xmasBell from './X-mas/bell.gif';
 import xmasMusic from './assets/xmass.mp3';
+import {
+    CornerHolidayDecor,
+    Metallic2027Hero,
+    JerryHolidayScene
+} from './components/WebScannerHolidayArt';
 
 const NAV_FEATURES = [
     { id: 'feature-1', icon: '💬', label: 'Message + Reaction', bg: '#fce7f3', color: '#db2777' },
@@ -73,7 +56,7 @@ const createSessionId = () =>
     `juicy-web-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 
 const qrImageUrl = (data) =>
-    `https://api.qrserver.com/v1/create-qr-code/?size=300x300&color=ec4899&bgcolor=ffffff&data=${encodeURIComponent(data)}`;
+    `https://api.qrserver.com/v1/create-qr-code/?size=300x300&ecc=H&color=b9105e&bgcolor=ffffff&data=${encodeURIComponent(data)}`;
 
 const postInitQR = async (sid) => {
     try {
@@ -537,109 +520,74 @@ export default function WebScanner() {
 
     return (
         <Box sx={{
-            height: '100dvh',
+            minHeight: '100dvh',
             width: '100%',
             position: 'relative',
-            fontFamily: "'Poppins', sans-serif",
+            fontFamily: "'Poppins', -apple-system, BlinkMacSystemFont, sans-serif",
             overflowX: 'hidden',
             overflowY: 'auto',
             WebkitOverflowScrolling: 'touch',
-            background: 'linear-gradient(135deg, #ffe8f0 0%, #fdd5e8 20%, #f8c8e0 40%, #f3b8d8 60%, #edd0ed 80%, #e8d5f5 100%)',
-            backgroundSize: '400% 400%',
-            animation: 'premiumGradientBG 18s ease infinite',
+            background: 'radial-gradient(ellipse 65% 58% at 50% 48%, rgba(255, 246, 250, 0.94) 0%, rgba(255, 215, 234, 0.80) 48%, rgba(255, 188, 219, 0.95) 100%), linear-gradient(135deg, #ffd1e6 0%, #ffe6f2 35%, #ffc7e0 72%, #ffb8da 100%)',
             boxSizing: 'border-box',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            '@keyframes premiumGradientBG': {
-                '0%': { backgroundPosition: '0% 50%' },
-                '50%': { backgroundPosition: '100% 50%' },
-                '100%': { backgroundPosition: '0% 50%' }
-            }
+            justifyContent: 'space-between',
+            pb: { xs: 2.5, md: 2 },
         }}>
-            {/* ── JUICY CAPSULE ISLAND & NAVBAR STYLES ── */}
+            {/* ── FIGMA HOLIDAY THEME STYLES ── */}
             <style>{`
-                @keyframes ambientGlow {
-                    0%, 100% {
-                        box-shadow: 0 16px 40px -5px rgba(244, 63, 94, 0.32), 0 0 25px rgba(251, 113, 133, 0.45), inset 0 1px 2px rgba(255, 255, 255, 0.9);
-                    }
-                    50% {
-                        box-shadow: 0 22px 50px -5px rgba(244, 63, 94, 0.45), 0 0 38px rgba(251, 113, 133, 0.65), inset 0 1px 2px rgba(255, 255, 255, 0.9);
-                    }
-                }
-                @keyframes floatPill {
-                    0%, 100% { transform: translateY(0); }
-                    50% { transform: translateY(-3px); }
-                }
-                @keyframes pingDot {
-                    0% { transform: scale(1); opacity: 0.8; }
-                    75%, 100% { transform: scale(2.4); opacity: 0; }
-                }
                 @keyframes mobileNavFadeIn {
                     from { opacity: 0; transform: translateY(-8px); }
                     to { opacity: 1; transform: translateY(0); }
                 }
-                .juicy-capsule-island {
-                    backdrop-filter: blur(25px);
-                    -webkit-backdrop-filter: blur(25px);
-                    background: rgba(255, 255, 255, 0.88);
-                    border: 1.5px solid rgba(251, 207, 232, 0.95);
+                .juicy-figma-navbar {
+                    backdrop-filter: blur(22px);
+                    -webkit-backdrop-filter: blur(22px);
+                    background: rgba(255, 255, 255, 0.94);
+                    border: 1.5px solid rgba(255, 255, 255, 0.98);
                     border-radius: 9999px;
-                    animation: ambientGlow 4s ease-in-out infinite, floatPill 5s ease-in-out infinite;
-                    transition: all 0.3s ease;
-                }
-                .juicy-logo-pill {
-                    background: #ffffff;
-                    border: 2px solid rgba(251, 113, 133, 0.7);
-                    box-shadow: 0 0 25px rgba(244, 63, 94, 0.5), inset 0 1px 2px rgba(255, 255, 255, 1);
-                    border-radius: 9999px;
-                    transform: scale(1.06);
-                    transition: all 0.3s ease;
-                }
-                .juicy-logo-pill:hover {
-                    transform: scale(1.06);
-                    box-shadow: 0 0 25px rgba(244, 63, 94, 0.5);
-                    border-color: rgba(244, 63, 94, 0.7);
-                }
-                .juicy-nav-shell {
-                    padding: 10px 16px;
-                }
-                .juicy-nav-row {
-                    height: 56px;
+                    box-shadow: 0 12px 34px rgba(190, 24, 93, 0.12), 0 3px 10px rgba(0, 0, 0, 0.04);
+                    transition: all 0.25s ease;
                 }
                 .juicy-logo-img {
-                    height: 28px;
+                    height: 30px;
                     width: auto;
                     object-fit: contain;
-                    transform: scale(1.05);
+                    display: block;
                 }
                 @media (min-width: 640px) {
-                    .juicy-nav-shell { padding: 10px 24px; }
-                    .juicy-nav-row { height: 64px; }
-                    .juicy-logo-img { height: 32px; }
+                    .juicy-logo-img { height: 34px; }
                 }
-                .juicy-tab-pill {
-                    background: rgba(255, 255, 255, 0.95);
-                    border: 1px solid rgba(251, 207, 232, 0.85);
-                    color: #475569;
-                    box-shadow: 0 4px 12px rgba(244, 114, 182, 0.08);
-                    border-radius: 9999px;
-                    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-                    text-decoration: none;
+                .juicy-nav-link {
+                    position: relative;
+                    color: #5b1739;
                     font-weight: 700;
-                    font-size: 0.875rem;
-                    line-height: 1.25rem;
-                    padding: 8px 20px;
-                    display: flex;
+                    font-size: 0.88rem;
+                    text-decoration: none;
+                    padding: 6px 4px;
+                    display: inline-flex;
                     align-items: center;
-                    gap: 6px;
+                    gap: 4px;
                     cursor: pointer;
+                    transition: color 0.2s ease;
+                    white-space: nowrap;
                 }
-                .juicy-tab-pill:hover {
-                    color: #e11d48;
-                    background: #ffffff;
-                    transform: translateY(-2px);
-                    box-shadow: 0 6px 18px rgba(244, 114, 182, 0.22);
+                .juicy-nav-link:hover {
+                    color: #d9166c;
+                }
+                .juicy-nav-link-active {
+                    color: #5b1739;
+                }
+                .juicy-nav-link-active::after {
+                    content: '';
+                    position: absolute;
+                    left: 2px;
+                    right: 2px;
+                    bottom: 0;
+                    height: 2.5px;
+                    border-radius: 9999px;
+                    background: linear-gradient(90deg, #e11d74, #f472b6);
                 }
                 .juicy-features-group {
                     position: relative;
@@ -649,13 +597,13 @@ export default function WebScanner() {
                     left: 50%;
                     transform: translateX(-50%) translateY(8px);
                     top: 100%;
-                    padding-top: 10px;
-                    width: 270px;
+                    padding-top: 12px;
+                    width: 265px;
                     opacity: 0;
                     visibility: hidden;
                     pointer-events: none;
                     transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-                    z-index: 100;
+                    z-index: 120;
                 }
                 .juicy-features-group:hover .juicy-features-dropdown,
                 .juicy-features-dropdown:hover {
@@ -664,161 +612,75 @@ export default function WebScanner() {
                     pointer-events: auto;
                     transform: translateX(-50%) translateY(0);
                 }
-                .juicy-features-group:hover .juicy-chevron {
-                    transform: rotate(180deg);
-                    color: #db2777 !important;
-                }
                 .juicy-dropdown-item:hover {
                     background-color: #fdf2f8 !important;
                     color: #db2777 !important;
                     transform: translateX(4px);
                 }
-                .juicy-google-play-btn {
+                .juicy-gplay-pill {
                     display: inline-flex;
                     align-items: center;
-                    gap: 8px;
-                    padding: 8px 16px;
+                    gap: 7px;
+                    padding: 7px 14px;
                     border-radius: 9999px;
-                    background: #0f172a;
-                    color: #ffffff;
-                    font-size: 0.75rem;
-                    line-height: 1rem;
+                    background: linear-gradient(180deg, #fff6fa 0%, #fce7f3 100%);
+                    border: 1px solid rgba(244, 114, 182, 0.35);
+                    color: #4a1530;
+                    font-size: 0.78rem;
                     font-weight: 700;
                     text-decoration: none;
-                    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-                    transition: all 0.25s ease;
+                    white-space: nowrap;
+                    transition: all 0.2s ease;
                 }
-                .juicy-google-play-btn:hover {
-                    background: #000000;
-                    transform: scale(1.05);
-                    box-shadow: 0 6px 16px rgba(0,0,0,0.25);
+                .juicy-gplay-pill:hover {
+                    background: #ffffff;
+                    border-color: rgba(219, 39, 119, 0.45);
+                    transform: translateY(-1px);
+                    box-shadow: 0 4px 12px rgba(219, 39, 119, 0.14);
                 }
-                .juicy-google-play-btn:active {
-                    transform: scale(0.96);
-                }
-                .juicy-tab-active {
-                    background: linear-gradient(135deg, #f43f5e 0%, #fb923c 100%) !important;
-                    color: #ffffff !important;
-                    box-shadow: 0 8px 20px -2px rgba(244, 63, 94, 0.5) !important;
-                    border-radius: 9999px !important;
-                    transform: scale(1.03) !important;
-                    text-decoration: none !important;
-                    font-weight: 800 !important;
-                    font-size: 0.875rem !important;
-                    line-height: 1.25rem !important;
-                    padding: 8px 20px !important;
-                    display: flex !important;
-                    align-items: center !important;
-                    gap: 6px !important;
-                    cursor: pointer !important;
-                    border: none !important;
-                    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
-                }
-                .juicy-sunset-btn {
-                    position: relative;
-                    overflow: hidden;
-                    background: linear-gradient(135deg, #ec4899 0%, #f43f5e 50%, #f97316 100%);
-                    box-shadow: 0 8px 22px -3px rgba(244, 63, 94, 0.55), 0 0 15px rgba(249, 115, 22, 0.4);
+                .juicy-signin-pill {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    padding: 8px 20px;
                     border-radius: 9999px;
-                    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+                    background: linear-gradient(135deg, #be185d 0%, #70103a 100%);
                     color: #ffffff;
-                    cursor: pointer;
+                    font-size: 0.82rem;
+                    font-weight: 700;
                     text-decoration: none;
+                    white-space: nowrap;
+                    cursor: pointer;
+                    box-shadow: 0 6px 16px rgba(131, 24, 67, 0.28);
+                    transition: all 0.2s ease;
                 }
-                .juicy-sunset-btn:hover {
-                    transform: translateY(-2px) scale(1.04);
-                    box-shadow: 0 12px 28px -3px rgba(244, 63, 94, 0.7), 0 0 20px rgba(249, 115, 22, 0.55);
-                }
-                .juicy-sunset-btn-active {
-                    background: linear-gradient(135deg, #be185d 0%, #e11d48 50%, #ea580c 100%) !important;
-                    box-shadow: 0 0 0 2px #fff, 0 10px 25px rgba(225, 29, 72, 0.6) !important;
-                    transform: scale(1.03) !important;
-                    border-radius: 9999px !important;
-                    color: #ffffff !important;
-                    cursor: pointer !important;
-                    text-decoration: none !important;
-                }
-                @keyframes xmasGarlandSway {
-                    0%, 100% { transform: scale(1) rotate(0deg); }
-                    50% { transform: scale(1.01) rotate(0.4deg); }
-                }
-                @keyframes santaWiggle {
-                    0%, 100% { transform: translateY(0) rotate(0deg); }
-                    25% { transform: translateY(-7px) rotate(-1.5deg); }
-                    75% { transform: translateY(-3px) rotate(1.5deg); }
-                }
-                @keyframes xmasBadgePulse {
-                    0% { transform: scale(1); }
-                    100% { transform: scale(1.04); }
+                .juicy-signin-pill:hover {
+                    transform: translateY(-1px);
+                    box-shadow: 0 8px 22px rgba(131, 24, 67, 0.38);
                 }
             `}</style>
-            {/* ── AMBIENT GLOW ORBS ── */}
-            <Box sx={{
-                position: 'fixed', top: -200, right: -160, width: 700, height: 700,
-                borderRadius: '50%',
-                background: 'radial-gradient(circle, rgba(236,72,153,0.22) 0%, rgba(251,113,133,0.10) 45%, transparent 70%)',
-                filter: 'blur(60px)', pointerEvents: 'none', zIndex: 0,
-                animation: 'orbFloat1 20s ease-in-out infinite',
-                '@keyframes orbFloat1': {
-                    '0%,100%': { transform: 'translate(0,0) scale(1)' },
-                    '50%': { transform: 'translate(60px,-70px) scale(1.15)' }
-                }
-            }} />
-            <Box sx={{
-                position: 'fixed', bottom: -180, left: -160, width: 650, height: 650,
-                borderRadius: '50%',
-                background: 'radial-gradient(circle, rgba(168,85,247,0.18) 0%, rgba(236,72,153,0.10) 45%, transparent 70%)',
-                filter: 'blur(60px)', pointerEvents: 'none', zIndex: 0,
-                animation: 'orbFloat2 25s ease-in-out infinite',
-                '@keyframes orbFloat2': {
-                    '0%,100%': { transform: 'translate(0,0) scale(1)' },
-                    '50%': { transform: 'translate(-50px,60px) scale(1.12)' }
-                }
-            }} />
-            <Box sx={{
-                position: 'fixed', top: '40%', left: '30%', width: 400, height: 400,
-                borderRadius: '50%',
-                background: 'radial-gradient(circle, rgba(244,114,182,0.12) 0%, transparent 70%)',
-                filter: 'blur(50px)', pointerEvents: 'none', zIndex: 0,
-                animation: 'orbFloat3 15s ease-in-out infinite',
-                '@keyframes orbFloat3': {
-                    '0%,100%': { transform: 'translate(0,0)' },
-                    '33%': { transform: 'translate(40px,-30px)' },
-                    '66%': { transform: 'translate(-30px,40px)' }
-                }
-            }} />
 
-            {/* ── FLOATING DECORATIVE HEARTS ── */}
-            {[
-                { top: '12%', left: '8%', size: 18, delay: '0s', dur: '6s', opacity: 0.35 },
-                { top: '25%', right: '6%', size: 14, delay: '1.5s', dur: '8s', opacity: 0.28 },
-                { top: '60%', left: '5%', size: 22, delay: '3s', dur: '7s', opacity: 0.22 },
-                { top: '75%', right: '8%', size: 16, delay: '0.8s', dur: '9s', opacity: 0.30 },
-                { top: '40%', right: '3%', size: 12, delay: '2s', dur: '6.5s', opacity: 0.20 },
-                { top: '85%', left: '15%', size: 10, delay: '4s', dur: '7.5s', opacity: 0.18 },
-            ].map((h, i) => (
-                <Box key={i} sx={{
+            {/* ── SOFT CENTER LUMINOUS BACKLIGHT ── */}
+            <Box
+                aria-hidden="true"
+                sx={{
                     position: 'fixed',
-                    top: h.top, left: h.left, right: h.right, bottom: h.bottom,
-                    width: h.size, height: h.size,
-                    opacity: h.opacity,
-                    pointerEvents: 'none', zIndex: 0,
-                    animation: `heartFloat${i} ${h.dur} ${h.delay} ease-in-out infinite`,
-                    [`@keyframes heartFloat${i}`]: {
-                        '0%,100%': { transform: 'translateY(0) rotate(-5deg) scale(1)' },
-                        '50%': { transform: `translateY(-${20 + i * 5}px) rotate(5deg) scale(1.1)` }
-                    }
-                }}>
-                    <svg viewBox="0 0 24 24" fill="rgba(236,72,153,0.8)" width="100%" height="100%">
-                        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-                    </svg>
-                </Box>
-            ))}
+                    top: '48%',
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    width: { xs: 340, sm: 560, lg: 740 },
+                    height: { xs: 340, sm: 520, lg: 640 },
+                    borderRadius: '50%',
+                    background: 'radial-gradient(circle, rgba(255,255,255,0.72) 0%, rgba(255,220,238,0.35) 55%, transparent 75%)',
+                    filter: 'blur(36px)',
+                    pointerEvents: 'none',
+                    zIndex: 0,
+                }}
+            />
 
-            {/* ── X-MAS EVENT ANIMATION & DECORATIONS ── */}
+            {/* ── HOLIDAY CORNER CLUSTERS & SUBTLE SNOWFALL ── */}
             {showXmasDecor && (
                 <>
-                    {/* 1. Full-screen Ambient Snowfall (1.gif) */}
                     <Box
                         aria-hidden="true"
                         sx={{
@@ -829,463 +691,169 @@ export default function WebScanner() {
                             pointerEvents: 'none',
                             zIndex: 1,
                             overflow: 'hidden',
-                            opacity: 0.78,
+                            opacity: 0.24,
+                            mixBlendMode: 'screen',
                         }}
                     >
                         <img
                             src={xmasSnowFalling}
                             alt=""
-                            style={{
-                                width: '100%',
-                                height: '100%',
-                                objectFit: 'cover',
-                                display: 'block',
-                                filter: 'brightness(1.15)',
-                            }}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                         />
                     </Box>
-
-                    {/* 3. Top Hanging Festive Garland (4.gif) */}
-                    <Box
-                        aria-hidden="true"
-                        sx={{
-                            position: 'fixed',
-                            top: 0,
-                            left: 0,
-                            right: 0,
-                            width: '100%',
-                            height: { xs: 45, sm: 65, md: 85 },
-                            pointerEvents: 'none',
-                            zIndex: 38,
-                            overflow: 'hidden',
-                            display: 'flex',
-                            justifyContent: 'center',
-                            animation: 'xmasGarlandSway 6.5s ease-in-out infinite',
-                            transformOrigin: 'top center',
-                        }}
-                    >
-                        <img
-                            src={xmasGarland}
-                            alt=""
-                            style={{
-                                width: '100%',
-                                maxWidth: 1400,
-                                height: 'auto',
-                                objectFit: 'contain',
-                                objectPosition: 'top center',
-                                display: 'block',
-                                filter: 'drop-shadow(0 4px 12px rgba(236,72,153,0.35))',
-                            }}
-                        />
-                    </Box>
-
-                    {/* Hanging Christmas Bells on Garland (Left & Right) */}
-                    <Box
-                        aria-hidden="true"
-                        sx={{
-                            position: 'fixed',
-                            top: { xs: 0, sm: 2, md: 6 },
-                            left: { xs: 8, sm: 22, md: 45 },
-                            zIndex: 60,
-                            pointerEvents: 'none',
-                            width: { xs: 46, sm: 58, md: 74 },
-                            filter: 'drop-shadow(0 6px 14px rgba(236,72,153,0.35))',
-                            animation: 'bellGentleBob 3s ease-in-out infinite alternate',
-                            '@keyframes bellGentleBob': {
-                                '0%': { transform: 'translateY(0)' },
-                                '100%': { transform: 'translateY(5px)' },
-                            }
-                        }}
-                    >
-                        <img
-                            src={xmasBell}
-                            alt="Christmas Bell"
-                            style={{
-                                width: '100%',
-                                height: 'auto',
-                                display: 'block',
-                                objectFit: 'contain',
-                            }}
-                        />
-                    </Box>
-                    <Box
-                        aria-hidden="true"
-                        sx={{
-                            position: 'fixed',
-                            top: { xs: 0, sm: 2, md: 6 },
-                            right: { xs: 8, sm: 22, md: 45 },
-                            zIndex: 60,
-                            pointerEvents: 'none',
-                            width: { xs: 46, sm: 58, md: 74 },
-                            filter: 'drop-shadow(0 6px 14px rgba(236,72,153,0.35))',
-                            animation: 'bellGentleBob 3s 0.6s ease-in-out infinite alternate',
-                        }}
-                    >
-                        <img
-                            src={xmasBell}
-                            alt="Christmas Bell"
-                            style={{
-                                width: '100%',
-                                height: 'auto',
-                                display: 'block',
-                                objectFit: 'contain',
-                            }}
-                        />
-                    </Box>
-
+                    <CornerHolidayDecor />
                 </>
             )}
 
-            {/* ── TOP CAPSULE ISLAND NAVBAR (HOME, FEATURE, HELP ONLY SET) ── */}
-            {/* ── TOP CAPSULE ISLAND NAVBAR (HOME, FEATURE, HELP ONLY SET) ── */}
+            {/* ── TOP FLOATING WHITE CAPSULE NAVBAR ── */}
             <Box
                 component="header"
                 sx={{
                     position: 'sticky',
-                    top: 16,
+                    top: { xs: 10, sm: 16 },
                     zIndex: 50,
                     width: '100%',
-                    maxWidth: 1280,
-                    px: { xs: 1.5, sm: 3, lg: 4 },
+                    maxWidth: 1120,
+                    px: { xs: 1.5, sm: 3 },
+                    mt: { xs: 1.5, sm: 2.2 },
+                    mb: { xs: 1.5, md: 1 },
                     boxSizing: 'border-box',
-                    mb: { xs: 1.5, sm: 2 },
-                    flexShrink: 0
+                    flexShrink: 0,
                 }}
             >
-                <nav className="juicy-capsule-island juicy-nav-shell" style={{ width: '100%', boxSizing: 'border-box' }}>
-                    <div className="juicy-nav-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-
-                        {/* Left: Exact Juicy Logo in Glowing Pill */}
-                        <a
-                            href="#/home"
-                            onClick={(e) => handleNavClick('home', e)}
-                            style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}
-                        >
-                            <div className="juicy-logo-pill" style={{ padding: '8px 20px', display: 'flex', alignItems: 'center' }}>
-                                <img src={logojuicy2} alt="Juicy Logo" className="juicy-logo-img" />
-                            </div>
-                        </a>
-
-                        {/* Middle: ONLY Three Tabs: Home, Feature, Help */}
-                        <Box sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: '10px' }}>
-                            {/* Home Tab */}
+                <nav
+                    className="juicy-figma-navbar"
+                    style={{
+                        width: '100%',
+                        padding: isMobile ? '8px 14px' : '9px 14px 9px 24px',
+                        boxSizing: 'border-box',
+                    }}
+                >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                        {/* Left: Juicy Logo (unchanged) + Nav Links + Holiday Edition Pill */}
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1.5, md: 3 } }}>
                             <a
                                 href="#/home"
-                                id="nav-home"
                                 onClick={(e) => handleNavClick('home', e)}
-                                className={activeTab === 'home' ? 'juicy-tab-active' : 'juicy-tab-pill'}
+                                style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', flexShrink: 0 }}
                             >
-                                <span style={{ fontSize: '14px' }}>🏠</span>
-                                <span>Home</span>
+                                <img src={logojuicy2} alt="Juicy Logo" className="juicy-logo-img" />
                             </a>
 
-                            {/* Features Tab with WhatsApp-Style Dropdown */}
-                            <div className="juicy-features-group">
+                            {/* Desktop Links */}
+                            <Box sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 2.8 }}>
                                 <a
-                                    href="#/features"
-                                    id="nav-features"
-                                    onClick={(e) => handleNavClick('features', e)}
-                                    className={activeTab === 'features' ? 'juicy-tab-active' : 'juicy-tab-pill'}
+                                    href="#/home"
+                                    id="nav-home"
+                                    onClick={(e) => handleNavClick('home', e)}
+                                    className={`juicy-nav-link ${activeTab === 'home' || activeTab === 'scanner' ? 'juicy-nav-link-active' : ''}`}
                                 >
-                                    <span style={{ fontSize: '14px' }}>✨</span>
-                                    <span>Features</span>
-                                    <svg
-                                        className="juicy-chevron"
-                                        style={{ width: '14px', height: '14px', transition: 'transform 0.3s ease, color 0.3s ease', color: activeTab === 'features' ? '#ffffff' : '#64748b' }}
-                                        viewBox="0 0 20 20"
-                                        fill="currentColor"
-                                    >
-                                        <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
-                                    </svg>
+                                    Home
                                 </a>
 
-                                {/* WhatsApp-Style Single-Column Solid-White Features Dropdown */}
-                                <div className="juicy-features-dropdown">
-                                    <div style={{
-                                        background: '#ffffff',
-                                        border: '2px solid rgba(251, 207, 232, 0.95)',
-                                        borderRadius: '24px',
-                                        padding: '8px',
-                                        boxShadow: '0 20px 50px rgba(244, 114, 182, 0.28), 0 10px 25px rgba(0,0,0,0.10)',
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        gap: '2px',
-                                        overflow: 'hidden'
-                                    }}>
-                                        {NAV_FEATURES.map((feat) => (
-                                            <a
-                                                key={feat.id}
-                                                href={`#/${feat.id}`}
-                                                onClick={(e) => handleNavClick('features', e, feat.id)}
-                                                className="juicy-dropdown-item"
-                                                style={{
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    gap: '10px',
-                                                    padding: '7px 12px',
-                                                    borderRadius: '14px',
-                                                    fontSize: '0.8rem',
-                                                    fontWeight: 700,
-                                                    color: '#334155',
-                                                    textDecoration: 'none',
-                                                    transition: 'all 0.2s ease',
-                                                }}
-                                            >
-                                                <span style={{
-                                                    width: 26, height: 26, borderRadius: '8px',
-                                                    backgroundColor: feat.bg,
-                                                    color: feat.color,
-                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                    fontSize: '0.75rem', flexShrink: 0
-                                                }}>
-                                                    {feat.icon}
-                                                </span>
-                                                <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                                    {feat.label}
-                                                </span>
-                                            </a>
-                                        ))}
+                                <div className="juicy-features-group">
+                                    <a
+                                        href="#/features"
+                                        id="nav-features"
+                                        onClick={(e) => handleNavClick('features', e)}
+                                        className={`juicy-nav-link ${activeTab === 'features' ? 'juicy-nav-link-active' : ''}`}
+                                    >
+                                        <span>Features</span>
+                                    </a>
+
+                                    {/* Features Dropdown */}
+                                    <div className="juicy-features-dropdown">
+                                        <div style={{
+                                            background: '#ffffff',
+                                            border: '1.5px solid rgba(251, 207, 232, 0.95)',
+                                            borderRadius: '20px',
+                                            padding: '8px',
+                                            boxShadow: '0 20px 50px rgba(219, 39, 119, 0.22), 0 8px 20px rgba(0,0,0,0.08)',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: '2px',
+                                        }}>
+                                            {NAV_FEATURES.map((feat) => (
+                                                <a
+                                                    key={feat.id}
+                                                    href={`#/${feat.id}`}
+                                                    onClick={(e) => handleNavClick('features', e, feat.id)}
+                                                    className="juicy-dropdown-item"
+                                                    style={{
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        gap: '10px',
+                                                        padding: '7px 12px',
+                                                        borderRadius: '12px',
+                                                        fontSize: '0.8rem',
+                                                        fontWeight: 700,
+                                                        color: '#4a1530',
+                                                        textDecoration: 'none',
+                                                        transition: 'all 0.2s ease',
+                                                    }}
+                                                >
+                                                    <span style={{
+                                                        width: 26, height: 26, borderRadius: '8px',
+                                                        backgroundColor: feat.bg,
+                                                        color: feat.color,
+                                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                        fontSize: '0.75rem', flexShrink: 0
+                                                    }}>
+                                                        {feat.icon}
+                                                    </span>
+                                                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                        {feat.label}
+                                                    </span>
+                                                </a>
+                                            ))}
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
 
-                            {/* Help Tab */}
-                            <a
-                                href="#/help"
-                                id="nav-help"
-                                onClick={(e) => handleNavClick('help', e)}
-                                className={activeTab === 'help' ? 'juicy-tab-active' : 'juicy-tab-pill'}
-                            >
-                                <span style={{ fontSize: '14px' }}>💌</span>
-                                <span>Help</span>
-                            </a>
+                                <a
+                                    href="#/help"
+                                    id="nav-help"
+                                    onClick={(e) => handleNavClick('help', e)}
+                                    className={`juicy-nav-link ${activeTab === 'help' ? 'juicy-nav-link-active' : ''}`}
+                                >
+                                    Help
+                                </a>
+
+                                {showXmasDecor && (
+                                    <Box
+                                        sx={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: 0.7,
+                                            px: 1.7,
+                                            py: 0.6,
+                                            borderRadius: '9999px',
+                                            background: 'linear-gradient(90deg, #dc1a72 0%, #f472b6 100%)',
+                                            boxShadow: '0 4px 14px rgba(220, 26, 114, 0.30)',
+                                            color: '#ffffff',
+                                            whiteSpace: 'nowrap',
+                                        }}
+                                    >
+                                        <SnowflakeIcon sx={{ fontSize: 15, color: '#ffffff' }} />
+                                    </Box>
+                                )}
+                            </Box>
                         </Box>
 
-                        {/* Right: Live Security Badge & Google Play Button & Sign In Button */}
-                        <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 1.5 }}>
-                            {/* X-Mas Jingle Bell Navbar Pill */}
-                            {showXmasDecor && (
-                                <Box sx={{
-                                    display: { xs: 'none', lg: 'flex' },
-                                    alignItems: 'center',
-                                    gap: 0.8,
-                                    px: 1.6,
-                                    py: 0.6,
-                                    borderRadius: '9999px',
-                                    background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.98), rgba(254, 242, 242, 0.95))',
-                                    border: '1.5px solid rgba(251, 113, 133, 0.65)',
-                                    boxShadow: '0 2px 14px rgba(244, 63, 94, 0.18)',
-                                    animation: 'xmasBadgePulse 2.5s ease-in-out infinite alternate',
-                                }}>
-                                    <img
-                                        src={xmasBell}
-                                        alt="Christmas Bell"
-                                        style={{
-                                            width: 24,
-                                            height: 24,
-                                            objectFit: 'contain',
-                                            display: 'block',
-                                            filter: 'drop-shadow(0 2px 6px rgba(236,72,153,0.3))'
-                                        }}
-                                    />
-                                    <Typography sx={{
-                                        fontSize: '0.73rem',
-                                        lineHeight: '1rem',
-                                        fontWeight: 800,
-                                        background: 'linear-gradient(135deg, #e11d48, #db2777)',
-                                        WebkitBackgroundClip: 'text',
-                                        WebkitTextFillColor: 'transparent',
-                                        letterSpacing: '0.02em',
-                                        whiteSpace: 'nowrap'
-                                    }}>
-                                        Jingle Bells
-                                    </Typography>
-                                </Box>
-                            )}
-
-                            {/* Live Encrypted Pill */}
-                            <Box sx={{
-                                display: 'flex', alignItems: 'center', gap: 1,
-                                px: 2, py: 1,
-                                borderRadius: '9999px',
-                                background: 'rgba(255, 255, 255, 0.95)',
-                                border: '1px solid rgba(251, 207, 232, 0.9)',
-                                boxShadow: '0 2px 10px rgba(244, 114, 182, 0.08)'
-                            }}>
-                                <Box sx={{ position: 'relative', display: 'flex', width: 8, height: 8 }}>
-                                    <Box sx={{
-                                        position: 'absolute', inset: 0, borderRadius: '50%',
-                                        bgcolor: '#34d399',
-                                        animation: 'pingDot 1.6s cubic-bezier(0, 0, 0.2, 1) infinite'
-                                    }} />
-                                    <Box sx={{
-                                        width: 8, height: 8, borderRadius: '50%',
-                                        bgcolor: '#10b981',
-                                        boxShadow: '0 0 10px #10b981, 0 0 18px rgba(16, 185, 129, 0.75)'
-                                    }} />
-                                </Box>
-                                <Typography sx={{ fontSize: '0.75rem', lineHeight: '1rem', fontWeight: 700, color: '#475569', letterSpacing: '0.025em', whiteSpace: 'nowrap' }}>
-                                    End-to-End Encrypted
+                        {/* Right: Encrypted label, Google Play, Sign in */}
+                        <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: { sm: 1.2, lg: 2 } }}>
+                            <Box sx={{ display: { xs: 'none', lg: 'flex' }, alignItems: 'center', gap: 0.6, color: '#5b1739' }}>
+                                <LockIcon sx={{ fontSize: 14, color: '#5b1739' }} />
+                                <Typography sx={{ fontSize: '0.78rem', fontWeight: 600, color: '#5b1739', whiteSpace: 'nowrap' }}>
+                                    End-to-end encrypted
                                 </Typography>
                             </Box>
 
-                            {/* Download on Google Play Button */}
-                            <Box sx={{ display: { xs: 'none', lg: 'block' } }}>
-                                <a
-                                    href="https://play.google.com/store/apps/details?id=com.juicychat.app"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="juicy-google-play-btn"
-                                >
-                                    <svg viewBox="0 0 466 512" style={{ width: 14, height: 14, flexShrink: 0 }}>
-                                        <path fill="#EA4335" d="M199.9 237.8 1.4 470.17c7.22 24.57 30.16 41.81 55.8 41.81 11.16 0 20.93-2.79 29.3-8.37l244.16-139.46L199.9 237.8z" />
-                                        <path fill="#FBBC04" d="m433.91 205.1-104.65-60-111.61 110.22 113.01 108.83 104.64-58.6c18.14-9.77 30.7-29.3 30.7-50.23-1.4-20.93-13.95-40.46-32.09-50.22z" />
-                                        <path fill="#34A853" d="M199.42 273.45 329.27 145.1 87.9 8.37C79.53 2.79 68.36 0 57.2 0 30.7 0 6.98 18.14 1.4 41.86l198.02 231.59z" />
-                                        <path fill="#4285F4" d="M1.39 41.86C0 46.04 0 51.63 0 57.2v397.64c0 5.57 0 9.76 1.4 15.34l216.27-214.86L1.39 41.86z" />
-                                    </svg>
-                                    <span>Google Play</span>
-                                </a>
-                            </Box>
-
-                            {/* Sign In / Web Button */}
-                            <a
-                                href="#/scanner"
-                                onClick={(e) => handleNavClick('scanner', e)}
-                                className={activeTab === 'scanner' ? 'juicy-sunset-btn-active' : 'juicy-sunset-btn'}
-                                style={{
-                                    padding: '10px 24px',
-                                    borderRadius: '9999px',
-                                    color: '#ffffff',
-                                    fontSize: '0.875rem',
-                                    lineHeight: '1.25rem',
-                                    fontWeight: 800,
-                                    textDecoration: 'none',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '6px'
-                                }}
-                            >
-                                <span>Sign In</span>
-                                <span style={{ fontSize: '0.75rem', lineHeight: '1rem' }}>✨</span>
-                            </a>
-                        </Box>
-
-                        {/* Mobile Hamburger Button */}
-                        <Box sx={{ display: { xs: 'flex', md: 'none' }, alignItems: 'center' }}>
-                            <button
-                                type="button"
-                                onClick={() => setMobileNavOpen(prev => !prev)}
-                                aria-label="Toggle navigation menu"
-                                style={{
-                                    padding: '8px',
-                                    borderRadius: '9999px',
-                                    background: '#fdf2f8',
-                                    color: '#db2777',
-                                    border: '1px solid #fbcfe8',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    outline: 'none',
-                                    boxShadow: '0 2px 8px rgba(244,114,182,0.15)'
-                                }}
-                            >
-                                {mobileNavOpen ? (
-                                    <CloseIcon sx={{ fontSize: 24 }} />
-                                ) : (
-                                    <MenuIcon sx={{ fontSize: 24 }} />
-                                )}
-                            </button>
-                        </Box>
-
-                    </div>
-                </nav>
-
-                {/* Mobile Dropdown Menu (Home, Feature, Help, Sign In) */}
-                {mobileNavOpen && (
-                    <Box sx={{
-                        mt: 1.5,
-                        width: '100%',
-                        background: 'rgba(255, 255, 255, 0.97)',
-                        backdropFilter: 'blur(20px)',
-                        WebkitBackdropFilter: 'blur(20px)',
-                        border: '1.5px solid #fbcfe8',
-                        borderRadius: '24px',
-                        p: 2,
-                        boxShadow: '0 12px 30px rgba(244, 114, 182, 0.22)',
-                        display: { xs: 'flex', md: 'none' },
-                        flexDirection: 'column',
-                        gap: 1,
-                        animation: 'mobileNavFadeIn 0.25s ease-out'
-                    }}>
-                        <a
-                            href="#/home"
-                            onClick={(e) => handleNavClick('home', e)}
-                            style={{
-                                display: 'flex', alignItems: 'center', gap: '10px',
-                                padding: '10px 16px', borderRadius: '16px',
-                                fontSize: '0.88rem', fontWeight: 700,
-                                color: activeTab === 'home' ? '#ffffff' : '#334155',
-                                background: activeTab === 'home' ? 'linear-gradient(135deg, #f43f5e 0%, #fb923c 100%)' : '#fdf2f8',
-                                textDecoration: 'none'
-                            }}
-                        >
-                            <span style={{ fontSize: '16px' }}>🏠</span>
-                            <span>Home</span>
-                        </a>
-                        <a
-                            href="#/features"
-                            onClick={(e) => handleNavClick('features', e)}
-                            style={{
-                                display: 'flex', alignItems: 'center', gap: '10px',
-                                padding: '10px 16px', borderRadius: '16px',
-                                fontSize: '0.88rem', fontWeight: 700,
-                                color: activeTab === 'features' ? '#ffffff' : '#334155',
-                                background: activeTab === 'features' ? 'linear-gradient(135deg, #f43f5e 0%, #fb923c 100%)' : '#fdf2f8',
-                                textDecoration: 'none'
-                            }}
-                        >
-                            <span style={{ fontSize: '16px' }}>✨</span>
-                            <span>Features</span>
-                        </a>
-                        <a
-                            href="#/help"
-                            onClick={(e) => handleNavClick('help', e)}
-                            style={{
-                                display: 'flex', alignItems: 'center', gap: '10px',
-                                padding: '10px 16px', borderRadius: '16px',
-                                fontSize: '0.88rem', fontWeight: 700,
-                                color: activeTab === 'help' ? '#ffffff' : '#334155',
-                                background: activeTab === 'help' ? 'linear-gradient(135deg, #f43f5e 0%, #fb923c 100%)' : '#fdf2f8',
-                                textDecoration: 'none'
-                            }}
-                        >
-                            <span style={{ fontSize: '16px' }}>💌</span>
-                            <span>Help</span>
-                        </a>
-                        <a
-                            href="#/scanner"
-                            onClick={(e) => handleNavClick('scanner', e)}
-                            style={{
-                                display: 'flex', alignItems: 'center', gap: '10px',
-                                padding: '10px 16px', borderRadius: '16px',
-                                fontSize: '0.88rem', fontWeight: 700,
-                                color: '#ffffff',
-                                background: 'linear-gradient(135deg, #ec4899 0%, #f43f5e 50%, #f97316 100%)',
-                                textDecoration: 'none'
-                            }}
-                        >
-                            <span style={{ fontSize: '16px' }}>📱</span>
-                            <span>Web Sign In</span>
-                        </a>
-                        <Box sx={{ pt: 0.5, display: 'flex', justifyContent: 'center' }}>
                             <a
                                 href="https://play.google.com/store/apps/details?id=com.juicychat.app"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="juicy-google-play-btn"
-                                style={{ width: '100%', justifyContent: 'center', padding: '10px 16px' }}
+                                className="juicy-gplay-pill"
                             >
                                 <svg viewBox="0 0 466 512" style={{ width: 14, height: 14, flexShrink: 0 }}>
                                     <path fill="#EA4335" d="M199.9 237.8 1.4 470.17c7.22 24.57 30.16 41.81 55.8 41.81 11.16 0 20.93-2.79 29.3-8.37l244.16-139.46L199.9 237.8z" />
@@ -1295,548 +863,451 @@ export default function WebScanner() {
                                 </svg>
                                 <span>Google Play</span>
                             </a>
+
+                            <a
+                                href="#/scanner"
+                                onClick={(e) => handleNavClick('scanner', e)}
+                                className="juicy-signin-pill"
+                            >
+                                Sign in
+                            </a>
                         </Box>
+
+                        {/* Mobile Hamburger */}
+                        <Box sx={{ display: { xs: 'flex', md: 'none' }, alignItems: 'center' }}>
+                            <button
+                                type="button"
+                                onClick={() => setMobileNavOpen((prev) => !prev)}
+                                aria-label="Toggle navigation menu"
+                                style={{
+                                    padding: '7px',
+                                    borderRadius: '9999px',
+                                    background: '#fdf2f8',
+                                    color: '#be185d',
+                                    border: '1px solid #fbcfe8',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    outline: 'none',
+                                }}
+                            >
+                                {mobileNavOpen ? <CloseIcon sx={{ fontSize: 22 }} /> : <MenuIcon sx={{ fontSize: 22 }} />}
+                            </button>
+                        </Box>
+                    </div>
+                </nav>
+
+                {/* Mobile Dropdown Menu */}
+                {mobileNavOpen && (
+                    <Box sx={{
+                        mt: 1.2,
+                        width: '100%',
+                        background: 'rgba(255, 255, 255, 0.96)',
+                        backdropFilter: 'blur(20px)',
+                        border: '1.5px solid #fbcfe8',
+                        borderRadius: '22px',
+                        p: 1.8,
+                        boxShadow: '0 14px 34px rgba(190, 24, 93, 0.18)',
+                        display: { xs: 'flex', md: 'none' },
+                        flexDirection: 'column',
+                        gap: 0.8,
+                        animation: 'mobileNavFadeIn 0.22s ease-out',
+                    }}>
+                        {[
+                            { id: 'home', label: 'Home' },
+                            { id: 'features', label: 'Features' },
+                            { id: 'help', label: 'Help' },
+                        ].map((item) => (
+                            <a
+                                key={item.id}
+                                href={`#/${item.id}`}
+                                onClick={(e) => handleNavClick(item.id, e)}
+                                style={{
+                                    padding: '10px 16px',
+                                    borderRadius: '14px',
+                                    fontSize: '0.88rem',
+                                    fontWeight: 700,
+                                    color: activeTab === item.id ? '#ffffff' : '#5b1739',
+                                    background: activeTab === item.id ? 'linear-gradient(135deg, #e11d74, #be185d)' : '#fdf2f8',
+                                    textDecoration: 'none',
+                                }}
+                            >
+                                {item.label}
+                            </a>
+                        ))}
+                        <a
+                            href="#/scanner"
+                            onClick={(e) => handleNavClick('scanner', e)}
+                            style={{
+                                padding: '10px 16px',
+                                borderRadius: '14px',
+                                fontSize: '0.88rem',
+                                fontWeight: 700,
+                                color: '#ffffff',
+                                background: 'linear-gradient(135deg, #be185d, #70103a)',
+                                textDecoration: 'none',
+                                textAlign: 'center',
+                            }}
+                        >
+                            Sign in
+                        </a>
+                        <a
+                            href="https://play.google.com/store/apps/details?id=com.juicychat.app"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="juicy-gplay-pill"
+                            style={{ justifyContent: 'center', padding: '10px 16px' }}
+                        >
+                            <svg viewBox="0 0 466 512" style={{ width: 14, height: 14, flexShrink: 0 }}>
+                                <path fill="#EA4335" d="M199.9 237.8 1.4 470.17c7.22 24.57 30.16 41.81 55.8 41.81 11.16 0 20.93-2.79 29.3-8.37l244.16-139.46L199.9 237.8z" />
+                                <path fill="#FBBC04" d="m433.91 205.1-104.65-60-111.61 110.22 113.01 108.83 104.64-58.6c18.14-9.77 30.7-29.3 30.7-50.23-1.4-20.93-13.95-40.46-32.09-50.22z" />
+                                <path fill="#34A853" d="M199.42 273.45 329.27 145.1 87.9 8.37C79.53 2.79 68.36 0 57.2 0 30.7 0 6.98 18.14 1.4 41.86l198.02 231.59z" />
+                                <path fill="#4285F4" d="M1.39 41.86C0 46.04 0 51.63 0 57.2v397.64c0 5.57 0 9.76 1.4 15.34l216.27-214.86L1.39 41.86z" />
+                            </svg>
+                            <span>Google Play</span>
+                        </a>
                     </Box>
                 )}
             </Box>
 
-            {/* ── MAIN CONTENT AREA: nav links open in new tab, scanner always shown ── */}
-
+            {/* ── MAIN 3-COLUMN FIGMA LAYOUT ── */}
             {activeTab === 'scanner' && (
-                <>
-                    <Box sx={{
-                        position: 'relative', zIndex: 5,
-                        width: '100%', maxWidth: 1280,
-                        flex: '1 0 auto',
-                        display: 'grid',
-                        gridTemplateColumns: {
-                            xs: 'minmax(0, 1fr)',
-                            md: 'repeat(2, minmax(0, 1fr))',
-                            lg: 'minmax(270px, 320px) minmax(0, 1fr) minmax(270px, 320px)',
-                        },
-                        alignItems: 'stretch',
-                        gap: { xs: 2, lg: 2.5 },
-                        px: { xs: 1.5, sm: 3, lg: 4 },
-                        py: { xs: 1.5, lg: 1.5 },
-                        boxSizing: 'border-box',
-                    }}>
+                <Box sx={{
+                    position: 'relative',
+                    zIndex: 5,
+                    width: '100%',
+                    maxWidth: 1240,
+                    flex: '1 0 auto',
+                    display: 'grid',
+                    gridTemplateColumns: {
+                        xs: 'minmax(0, 1fr)',
+                        md: 'repeat(2, minmax(0, 1fr))',
+                        lg: 'minmax(280px, 325px) minmax(0, 1fr) minmax(280px, 325px)',
+                    },
+                    alignItems: 'center',
+                    gap: { xs: 2.5, md: 3, lg: 3 },
+                    px: { xs: 2, sm: 3.5, lg: 4 },
+                    py: { xs: 1, lg: 1.5 },
+                    boxSizing: 'border-box',
+                }}>
 
-                        {/* ══ LEFT: QR GLASS CARD ══ */}
-                        <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-                            <Box sx={{
-                                background: 'rgba(255,255,255,0.52)',
-                                backdropFilter: 'blur(28px)',
-                                WebkitBackdropFilter: 'blur(28px)',
-                                border: '1.5px solid rgba(255,255,255,0.75)',
-                                borderRadius: '28px',
-                                boxShadow: '0 20px 60px rgba(236,72,153,0.12), 0 8px 24px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.9)',
-                                p: 'clamp(18px, 3vh, 28px) clamp(16px, 2.2vw, 28px)',
-                                boxSizing: 'border-box',
-                                width: '100%', minWidth: 0,
-                                display: 'flex', flexDirection: 'column',
-                                flex: 1,
-                                transition: 'transform 0.3s ease, box-shadow 0.3s ease',
-                                '&:hover': {
-                                    transform: 'translateY(-4px)',
-                                    boxShadow: '0 28px 70px rgba(236,72,153,0.18), 0 12px 32px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.9)',
-                                }
-                            }}>
-                                {/* QR Card Header */}
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, mb: 2.5 }}>
-                                    <Box sx={{
-                                        width: 36, height: 36, borderRadius: '10px',
-                                        background: 'linear-gradient(135deg, #ec4899, #f43f8e)',
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                        boxShadow: '0 4px 14px rgba(236,72,153,0.4)'
-                                    }}>
-                                        <QrCodeIcon sx={{ fontSize: 20, color: '#fff' }} />
-                                    </Box>
-                                    <Box>
-                                        <Typography sx={{ fontWeight: 700, fontSize: '0.92rem', color: '#1e1b2e', lineHeight: 1.2 }}>
-                                            Scan to Connect
-                                        </Typography>
-                                        <Typography sx={{ fontSize: '0.72rem', color: '#9d78a0', fontWeight: 500 }}>
-                                            Point your phone at this code
-                                        </Typography>
-                                    </Box>
-                                </Box>
-
-                                {/* QR Code Container */}
-                                <Box sx={{ display: 'flex', justifyContent: 'center', mb: 3 }}>
-                                    <Box sx={{
-                                        position: 'relative',
-                                        width: 'clamp(168px, 30vh, 220px)', height: 'clamp(168px, 30vh, 220px)', boxSizing: 'border-box', flexShrink: 0,
-                                        borderRadius: '24px',
-                                        background: '#ffffff',
-                                        boxShadow: qrCodeValid
-                                            ? '0 8px 32px rgba(236,72,153,0.18), 0 2px 8px rgba(0,0,0,0.06), 0 0 0 1px rgba(236,72,153,0.12)'
-                                            : '0 4px 16px rgba(0,0,0,0.05)',
-                                        display: 'flex', justifyContent: 'center', alignItems: 'center',
-                                        p: 0,
-                                        animation: qrCodeValid ? 'qrGlow 3s ease-in-out infinite' : 'none',
-                                        '@keyframes qrGlow': {
-                                            '0%,100%': { boxShadow: '0 8px 32px rgba(236,72,153,0.18), 0 2px 8px rgba(0,0,0,0.06), 0 0 0 1px rgba(236,72,153,0.12)' },
-                                            '50%': { boxShadow: '0 12px 44px rgba(236,72,153,0.28), 0 4px 12px rgba(0,0,0,0.08), 0 0 0 1px rgba(236,72,153,0.20)' }
-                                        }
-                                    }}>
-                                        {/* Scanning line */}
-                                        {qrCodeValid && (
-                                            <Box sx={{
-                                                position: 'absolute', top: 12, left: 12, right: 12,
-                                                height: '2px',
-                                                background: 'linear-gradient(90deg, transparent, #ec4899, transparent)',
-                                                borderRadius: 1, opacity: 0.7, zIndex: 2,
-                                                animation: 'qrScanLine 2.8s ease-in-out infinite',
-                                                '@keyframes qrScanLine': {
-                                                    '0%': { top: 12, opacity: 0.3 },
-                                                    '50%': { opacity: 0.9 },
-                                                    '100%': { top: 'calc(100% - 14px)', opacity: 0.3 }
-                                                }
-                                            }} />
-                                        )}
-
-                                        {/* Corner Brackets */}
-                                        {[
-                                            { top: 8, left: 8, borderTop: '3px solid #ec4899', borderLeft: '3px solid #ec4899', borderTopLeftRadius: 10 },
-                                            { top: 8, right: 8, borderTop: '3px solid #ec4899', borderRight: '3px solid #ec4899', borderTopRightRadius: 10 },
-                                            { bottom: 8, left: 8, borderBottom: '3px solid #ec4899', borderLeft: '3px solid #ec4899', borderBottomLeftRadius: 10 },
-                                            { bottom: 8, right: 8, borderBottom: '3px solid #ec4899', borderRight: '3px solid #ec4899', borderBottomRightRadius: 10 },
-                                        ].map((style, i) => (
-                                            <Box key={i} sx={{
-                                                position: 'absolute', width: 22, height: 22,
-                                                opacity: qrCodeValid ? 0.9 : 0.18,
-                                                transition: 'opacity 0.3s ease', ...style
-                                            }} />
-                                        ))}
-
-                                        <img
-                                            src={qrImageUrl(sessionId)}
-                                            alt="Scan to login"
-                                            style={{ width: 'calc(100% - 40px)', height: 'calc(100% - 40px)', objectFit: 'contain', display: 'block', opacity: qrCodeValid ? 1 : 0.2, transition: 'opacity 0.3s ease', borderRadius: 4 }}
-                                        />
-
-                                        {/* Expired Overlay */}
-                                        {!qrCodeValid && (
-                                            <Box sx={{
-                                                position: 'absolute', inset: 0, borderRadius: '24px',
-                                                background: 'rgba(255,255,255,0.96)',
-                                                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                                                gap: 1.5, zIndex: 5, p: 2
-                                            }}>
-                                                <Box sx={{
-                                                    width: 52, height: 52, borderRadius: '50%',
-                                                    background: 'linear-gradient(135deg, rgba(236,72,153,0.12), rgba(244,114,182,0.08))',
-                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                }}>
-                                                    <RefreshIcon sx={{ fontSize: 28, color: '#ec4899' }} />
-                                                </Box>
-                                                <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', color: '#1e1b2e', textAlign: 'center' }}>
-                                                    QR Code Expired
-                                                </Typography>
-                                                <Button
-                                                    variant="contained"
-                                                    size="small"
-                                                    onClick={handleReloadQR}
-                                                    startIcon={<RefreshIcon sx={{ fontSize: 15 }} />}
-                                                    sx={{
-                                                        background: 'linear-gradient(135deg, #ec4899, #f43f8e)',
-                                                        color: '#fff', fontWeight: 600, borderRadius: '10px',
-                                                        px: 2.5, py: 0.7, textTransform: 'none', fontSize: '0.82rem',
-                                                        boxShadow: '0 4px 16px rgba(236,72,153,0.35)',
-                                                        '&:hover': { background: 'linear-gradient(135deg, #db2777, #ec4899)', transform: 'translateY(-1px)', boxShadow: '0 6px 20px rgba(236,72,153,0.45)' }
-                                                    }}
-                                                >
-                                                    Refresh Code
-                                                </Button>
-                                            </Box>
-                                        )}
-                                    </Box>
-                                </Box>
-
-                                {/* 3-Step Instructions */}
-                                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mb: 2.5 }}>
-                                    {[
-                                        { num: 1, text: 'Open ', bold: 'Juicy', text2: ' on your phone.' },
-                                        { num: 2, text: 'Tap your ', bold: 'Profile Icon', text2: ' → ', bold2: 'Linked Devices' },
-                                        { num: 3, text: 'Point your phone camera at this screen.' }
-                                    ].map((step, idx) => (
-                                        <Fade in key={idx} timeout={500 + idx * 200}>
-                                            <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
-                                                <Box sx={{
-                                                    minWidth: 26, height: 26, borderRadius: '50%',
-                                                    background: `linear-gradient(135deg, #ec4899 ${idx * 20}%, #a855f7)`,
-                                                    color: '#fff', display: 'flex', justifyContent: 'center', alignItems: 'center',
-                                                    fontSize: '0.72rem', fontWeight: 700, flexShrink: 0,
-                                                    boxShadow: '0 3px 10px rgba(236,72,153,0.35)'
-                                                }}>{step.num}</Box>
-                                                <Typography variant="body2" sx={{ color: '#4b3f72', fontSize: '0.825rem', lineHeight: 1.5, pt: 0.2 }}>
-                                                    {step.text}
-                                                    {step.bold && <strong style={{ color: '#be185d' }}>{step.bold}</strong>}
-                                                    {step.text2}
-                                                    {step.bold2 && <strong style={{ color: '#be185d' }}>{step.bold2}</strong>}
-                                                </Typography>
-                                            </Box>
-                                        </Fade>
-                                    ))}
-                                </Box>
-
-                                {/* Register Link */}
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, mt: 'auto', pt: 1 }}>
-                                    <Typography variant="body2" sx={{ color: '#9d78a0', fontSize: '0.82rem' }}>
-                                        Don't have an account?
-                                    </Typography>
-                                    <Typography
-                                        variant="body2"
-                                        onClick={() => navigate('/signup')}
-                                        sx={{
-                                            color: '#ec4899', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer',
-                                            background: 'linear-gradient(90deg, #ec4899, #a855f7)',
-                                            WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
-                                            transition: 'all 0.2s ease',
-                                            '&:hover': { opacity: 0.8, textDecoration: 'underline' }
-                                        }}
-                                    >
-                                        Register here
-                                    </Typography>
-                                </Box>
-                            </Box>
-                        </Box>
-
-                        {/* ══ CENTER: HERO AREA ══ */}
+                    {/* ══ LEFT: SCAN TO CONNECT CARD ══ */}
+                    <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', height: { lg: '100%' }, maxHeight: { lg: 540 } }}>
                         <Box sx={{
-                            minWidth: 0,
-                            gridColumn: { xs: 'auto', md: '1 / -1', lg: 'auto' },
+                            background: 'linear-gradient(180deg, rgba(255, 245, 250, 0.88) 0%, rgba(255, 232, 243, 0.80) 100%)',
+                            backdropFilter: 'blur(24px)',
+                            WebkitBackdropFilter: 'blur(24px)',
+                            border: '1.5px solid rgba(255, 255, 255, 0.92)',
+                            borderRadius: '26px',
+                            boxShadow: '0 22px 54px rgba(190, 24, 93, 0.11), 0 6px 18px rgba(0,0,0,0.04), inset 0 1px 0 rgba(255,255,255,0.95)',
+                            p: { xs: 2.5, sm: 3.2 },
+                            boxSizing: 'border-box',
+                            width: '100%',
+                            flex: 1,
                             display: 'flex',
                             flexDirection: 'column',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 'clamp(8px, 1.6vh, 16px)',
-                            py: { xs: 1, lg: 0 },
-                            order: { xs: -1, lg: 0 }
+                            justifyContent: 'space-between',
+                            transition: 'transform 0.25s ease, box-shadow 0.25s ease',
+                            '&:hover': {
+                                transform: 'translateY(-3px)',
+                                boxShadow: '0 26px 60px rgba(190, 24, 93, 0.15), 0 8px 22px rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,0.95)',
+                            },
                         }}>
-                            {/* Hero Heading */}
-                            <Box sx={{ textAlign: 'center', mb: 1 }}>
-                                {showXmasDecor && (
+                            {/* Card Header */}
+                            <Box sx={{ textAlign: 'center', mb: 2 }}>
+                                <Box sx={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 1.2, mb: 0.7 }}>
                                     <Box sx={{
-                                        display: 'inline-flex',
+                                        width: 36,
+                                        height: 36,
+                                        borderRadius: '50%',
+                                        background: 'rgba(244, 114, 182, 0.18)',
+                                        display: 'flex',
                                         alignItems: 'center',
-                                        gap: 0.8,
-                                        mb: 1.2,
-                                        px: 1.8,
-                                        py: 0.45,
-                                        borderRadius: '9999px',
-                                        background: 'linear-gradient(135deg, rgba(255,255,255,0.92), rgba(255,241,242,0.92))',
-                                        backdropFilter: 'blur(10px)',
-                                        border: '1.5px solid rgba(244, 63, 94, 0.35)',
-                                        boxShadow: '0 4px 16px rgba(244, 63, 94, 0.16)',
+                                        justifyContent: 'center',
                                     }}>
-                                        <img src={xmasBell} alt="" style={{ width: 18, height: 18, objectFit: 'contain' }} />
-                                        <Typography sx={{ fontSize: '0.74rem', fontWeight: 700, color: '#e11d48', letterSpacing: '0.02em' }}>
-                                            Juicy Christmas Event 2026
-                                        </Typography>
-                                        <span style={{ fontSize: '13px' }}>❄️</span>
+                                        <QrCodeScannerIcon sx={{ fontSize: 19, color: '#8e1b4d' }} />
                                     </Box>
-                                )}
-                                <Typography sx={{
-                                    fontWeight: 800,
-                                    fontSize: { xs: '1.6rem', sm: '1.9rem', lg: 'clamp(1.7rem, 4.4vh, 2.2rem)' },
-                                    lineHeight: 1.15,
-                                    letterSpacing: '-0.03em',
-                                    background: 'linear-gradient(135deg, #be185d 0%, #ec4899 40%, #a855f7 80%, #7c3aed 100%)',
-                                    WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
-                                    mb: 1,
-                                    textShadow: 'none',
-                                }}>
-                                    Use Juicy on your<br />computer
-                                </Typography>
-                                <Typography sx={{
-                                    fontSize: { xs: '0.82rem', sm: '0.88rem' },
-                                    color: '#7c4d8a',
-                                    fontWeight: 500, lineHeight: 1.5, maxWidth: 320, mx: 'auto'
-                                }}>
-                                    Scan the QR code with your phone to link this device instantly.
+                                    <Typography sx={{ fontWeight: 800, fontSize: '1.22rem', color: '#4d1130', letterSpacing: '-0.02em' }}>
+                                        Scan to connect
+                                    </Typography>
+                                </Box>
+                                <Typography sx={{ fontSize: '0.84rem', color: '#6b294a', fontWeight: 500 }}>
+                                    Point your phone at this code.
                                 </Typography>
                             </Box>
 
-                            {/* 3D Device Illustration */}
-                            <Box sx={{
-                                position: 'relative',
-                                width: { xs: 240, sm: 280, lg: 'clamp(210px, 42vh, 300px)' },
-                                height: { xs: 160, sm: 190, lg: 'clamp(140px, 28vh, 200px)' },
-                                maxWidth: '100%',
-                                flexShrink: 0,
-                                animation: 'heroFloat 5s ease-in-out infinite',
-                                '@keyframes heroFloat': {
-                                    '0%,100%': { transform: 'translateY(0)' },
-                                    '50%': { transform: 'translateY(-12px)' }
-                                }
-                            }}>
-                                {/* Laptop body */}
+                            {/* White QR Container with Centered Heart Badge */}
+                            <Box sx={{ display: 'flex', justifyContent: 'center', my: 1 }}>
                                 <Box sx={{
-                                    position: 'absolute', bottom: 0, left: '50%', transform: 'translateX(-50%)',
-                                    width: '88%', height: '65%',
-                                    background: 'linear-gradient(160deg, #ffffff 0%, #fce7f3 60%, #f5d0fe 100%)',
-                                    borderRadius: '16px 16px 0 0',
-                                    boxShadow: '0 -4px 30px rgba(236,72,153,0.12), 0 8px 40px rgba(0,0,0,0.10)',
-                                    border: '1.5px solid rgba(255,255,255,0.8)',
-                                    overflow: 'hidden',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center'
-                                }}>
-                                    {/* Laptop screen content */}
-                                    <Box sx={{
-                                        width: '82%', height: '78%',
-                                        background: 'linear-gradient(135deg, #fdf2f8 0%, #f5e6ff 100%)',
-                                        borderRadius: '8px',
-                                        border: '1px solid rgba(236,72,153,0.15)',
-                                        display: 'flex', flexDirection: 'column',
-                                        alignItems: 'center', justifyContent: 'center', gap: 0.8,
-                                        p: 1.5
-                                    }}>
-                                        {/* Mock chat bubbles on screen */}
-                                        <Box sx={{ width: '70%', height: 8, borderRadius: 4, background: 'linear-gradient(90deg, #ec4899, #f9a8d4)', mb: 0.5 }} />
-                                        <Box sx={{ display: 'flex', gap: 0.5, alignSelf: 'flex-start', ml: 1 }}>
-                                            <Box sx={{ width: 16, height: 16, borderRadius: '50%', background: 'linear-gradient(135deg, #ec4899, #f43f8e)' }} />
-                                            <Box sx={{ width: 55, height: 16, borderRadius: 4, background: 'linear-gradient(90deg, #fce7f3, #f5d0fe)' }} />
-                                        </Box>
-                                        <Box sx={{ display: 'flex', gap: 0.5, alignSelf: 'flex-end', mr: 1 }}>
-                                            <Box sx={{ width: 40, height: 16, borderRadius: 4, background: 'linear-gradient(90deg, #ec4899, #a855f7)', opacity: 0.75 }} />
-                                        </Box>
-                                        <Box sx={{ display: 'flex', gap: 0.5, alignSelf: 'flex-start', ml: 1 }}>
-                                            <Box sx={{ width: 14, height: 14, borderRadius: '50%', background: 'linear-gradient(135deg, #a855f7, #7c3aed)' }} />
-                                            <Box sx={{ width: 48, height: 14, borderRadius: 4, background: 'linear-gradient(90deg, #f5d0fe, #ddd6fe)' }} />
-                                        </Box>
-                                        <LaptopIcon sx={{ fontSize: 20, color: 'rgba(236,72,153,0.25)', mt: 0.5 }} />
-                                    </Box>
-                                </Box>
-                                {/* Laptop base */}
-                                <Box sx={{
-                                    position: 'absolute', bottom: 0, left: '50%', transform: 'translateX(-50%)',
-                                    width: '100%', height: 12,
-                                    background: 'linear-gradient(180deg, #e8d5f5, #f0e0ff)',
-                                    borderRadius: '0 0 8px 8px',
-                                    boxShadow: '0 4px 20px rgba(0,0,0,0.10)',
-                                }} />
-
-                                {/* Phone (floating, tilted) */}
-                                <Box sx={{
-                                    position: 'absolute',
-                                    right: { xs: -6, sm: -14 },
-                                    top: { xs: 10, sm: 0 },
-                                    width: { xs: 56, sm: 70 },
-                                    height: { xs: 105, sm: 130 },
-                                    background: 'linear-gradient(160deg, #ffffff 0%, #fce7f3 80%, #fdf4ff 100%)',
-                                    borderRadius: '16px',
-                                    boxShadow: '0 12px 40px rgba(236,72,153,0.18), 0 4px 16px rgba(0,0,0,0.10)',
-                                    border: '1.5px solid rgba(255,255,255,0.85)',
-                                    transform: 'rotate(8deg)',
-                                    animation: 'phoneWiggle 4s 1s ease-in-out infinite',
-                                    overflow: 'hidden',
-                                    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0.5,
-                                    '@keyframes phoneWiggle': {
-                                        '0%,100%': { transform: 'rotate(8deg) translateY(0)' },
-                                        '50%': { transform: 'rotate(10deg) translateY(-8px)' }
-                                    }
-                                }}>
-                                    {/* Phone notch */}
-                                    <Box sx={{ width: 22, height: 4, borderRadius: 2, background: 'rgba(236,72,153,0.2)', position: 'absolute', top: 8 }} />
-                                    <PhoneIcon sx={{ fontSize: 20, color: '#ec4899', opacity: 0.7 }} />
-                                    <Box sx={{ width: 28, height: 4, borderRadius: 2, background: 'linear-gradient(90deg, #ec4899, #a855f7)', opacity: 0.5 }} />
-                                    <Box sx={{ width: 20, height: 4, borderRadius: 2, background: 'rgba(236,72,153,0.2)', opacity: 0.5 }} />
-                                </Box>
-
-                                {/* Floating connection sparkle */}
-                                <Box sx={{
-                                    position: 'absolute', top: '30%', left: '50%', transform: 'translateX(-50%)',
-                                    animation: 'sparkleFloat 2s ease-in-out infinite',
-                                    '@keyframes sparkleFloat': {
-                                        '0%,100%': { transform: 'translateX(-50%) scale(1)', opacity: 0.9 },
-                                        '50%': { transform: 'translateX(-50%) scale(1.3)', opacity: 0.6 }
-                                    }
-                                }}>
-                                    <Box sx={{ display: 'flex', gap: 0.5 }}>
-                                        {['#ec4899', '#f472b6', '#a855f7'].map((c, i) => (
-                                            <Box key={i} sx={{ width: 6, height: 6, borderRadius: '50%', background: c, opacity: 0.8 }} />
-                                        ))}
-                                    </Box>
-                                </Box>
-
-                                {/* Floating heart near phone */}
-                                <Box sx={{
-                                    position: 'absolute', top: -10, right: { xs: 30, sm: 40 },
-                                    animation: 'miniHeartFloat 3s 0.5s ease-in-out infinite',
-                                    '@keyframes miniHeartFloat': {
-                                        '0%,100%': { transform: 'translateY(0) rotate(-10deg)' },
-                                        '50%': { transform: 'translateY(-14px) rotate(8deg)' }
-                                    }
-                                }}>
-                                    <svg viewBox="0 0 24 24" fill="#ec4899" width="20" height="20" style={{ opacity: 0.75 }}>
-                                        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-                                    </svg>
-                                </Box>
-
-                                {/* Lock badge */}
-                                <Box sx={{
-                                    position: 'absolute', top: 0, left: { xs: 0, sm: -10 },
-                                    width: 44, height: 44, borderRadius: '50%',
-                                    background: 'linear-gradient(135deg, rgba(255,255,255,0.9), rgba(253,242,248,0.9))',
-                                    backdropFilter: 'blur(10px)',
-                                    border: '1.5px solid rgba(236,72,153,0.2)',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    boxShadow: '0 4px 16px rgba(236,72,153,0.15)',
-                                    animation: 'lockFloat 6s ease-in-out infinite',
-                                    '@keyframes lockFloat': {
-                                        '0%,100%': { transform: 'translate(0,0) rotate(-5deg)' },
-                                        '50%': { transform: 'translate(-5px,-10px) rotate(5deg)' }
-                                    }
-                                }}>
-                                    <LockIcon sx={{ fontSize: 20, color: '#ec4899' }} />
-                                </Box>
-                            </Box>
-
-                            {/* Mascot Robot */}
-                            <Box sx={{
-                                display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.8,
-                                animation: 'mascotFloat 4s ease-in-out infinite',
-                                '@keyframes mascotFloat': {
-                                    '0%,100%': { transform: 'translateY(0)' },
-                                    '50%': { transform: 'translateY(-10px)' }
-                                }
-                            }}>
-                                {/* Mascot + Santa on both sides */}
-                                <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                    {showXmasDecor && (
-                                        <>
-                                    <Box
-                                        aria-hidden="true"
-                                        sx={{
-                                            position: 'absolute',
-                                            top: 0, bottom: 0, margin: 'auto 0',
-                                            left: 'calc(100% + 6px)',
-                                            width: { xs: 64, sm: 'clamp(76px, 16vh, 120px)' },
-                                            height: { xs: 64, sm: 'clamp(76px, 16vh, 120px)' },
-                                            pointerEvents: 'none',
-                                            filter: 'drop-shadow(0 8px 18px rgba(225, 29, 72, 0.28))',
-                                            animation: 'santaWiggle 4s ease-in-out infinite',
-                                        }}
-                                    >
-                                        <img
-                                            src={xmasSanta}
-                                            alt="Santa Claus"
-                                            style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
-                                        />
-                                    </Box>
-                                    <Box
-                                        aria-hidden="true"
-                                        sx={{
-                                            position: 'absolute',
-                                            top: 0, bottom: 0, margin: 'auto 0',
-                                            right: 'calc(100% + 6px)',
-                                            width: { xs: 64, sm: 'clamp(76px, 16vh, 120px)' },
-                                            height: { xs: 64, sm: 'clamp(76px, 16vh, 120px)' },
-                                            pointerEvents: 'none',
-                                            filter: 'drop-shadow(0 8px 18px rgba(225, 29, 72, 0.28))',
-                                            animation: 'santaWiggle 4s 0.8s ease-in-out infinite',
-                                        }}
-                                    >
-                                        <img
-                                            src={xmasSanta}
-                                            alt="Santa Claus"
-                                            style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', transform: "scaleX(-1)" }}
-                                        />
-                                    </Box>
-                                        </>
-                                    )}
-                                <Box sx={{
-                                    width: 'clamp(76px, 15vh, 110px)', height: 'clamp(76px, 15vh, 110px)', flexShrink: 0,
-                                    borderRadius: '50%',
-                                    overflow: 'hidden',
-                                    boxShadow: '0 12px 40px rgba(236,72,153,0.22), 0 4px 16px rgba(0,0,0,0.08)',
-                                    border: '3px solid rgba(255,255,255,0.85)',
+                                    position: 'relative',
+                                    width: { xs: 196, sm: 210 },
+                                    height: { xs: 196, sm: 210 },
+                                    borderRadius: '22px',
+                                    background: '#ffffff',
+                                    p: 1.8,
+                                    boxSizing: 'border-box',
+                                    boxShadow: '0 10px 30px rgba(190, 24, 93, 0.08), 0 2px 8px rgba(0,0,0,0.04)',
                                     display: 'flex',
                                     alignItems: 'center',
-                                    justifyContent: 'center'
+                                    justifyContent: 'center',
                                 }}>
                                     <img
-                                        src={juicyMascot}
-                                        alt="Jerry Bot mascot"
+                                        src={qrImageUrl(sessionId)}
+                                        alt="Scan to login"
                                         style={{
-                                            width: '125%',
-                                            height: '125%',
-                                            objectFit: 'cover',
-                                            objectPosition: 'center 85%',
-                                            transform: 'translateY(-6px)',
-                                            borderRadius: '50%',
-                                            pointerEvents: 'none'
+                                            width: '100%',
+                                            height: '100%',
+                                            objectFit: 'contain',
+                                            display: 'block',
+                                            opacity: qrCodeValid ? 1 : 0.2,
+                                            transition: 'opacity 0.3s ease',
+                                            borderRadius: 6,
                                         }}
                                     />
-                                </Box>
-                                </Box>
-                                <Box sx={{
-                                    px: 1.5, py: 0.4,
-                                    background: 'rgba(255,255,255,0.55)',
-                                    backdropFilter: 'blur(12px)',
-                                    borderRadius: '50px',
-                                    border: '1px solid rgba(236,72,153,0.15)',
-                                }}>
-                                    <Typography sx={{ fontSize: '0.72rem', fontWeight: 600, color: '#be185d' }}>
-                                        {showXmasDecor ? "Hi! I'm Jerry Bot 🎅 Happy Holidays! 🎄" : "Hi! I'm Jerry Bot 🤍"}
-                                    </Typography>
+
+                                    {/* Center Glossy Pink Heart Badge */}
+                                    {qrCodeValid && (
+                                        <Box sx={{
+                                            position: 'absolute',
+                                            width: 36,
+                                            height: 36,
+                                            borderRadius: '50%',
+                                            background: '#ffffff',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            boxShadow: '0 2px 8px rgba(185, 16, 94, 0.2)',
+                                            pointerEvents: 'none',
+                                        }}>
+                                            <Box sx={{
+                                                width: 28,
+                                                height: 28,
+                                                borderRadius: '50%',
+                                                background: 'linear-gradient(145deg, #ff5fa8 0%, #c8105c 100%)',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                            }}>
+                                                <FavoriteIcon sx={{ fontSize: 16, color: '#ffffff' }} />
+                                            </Box>
+                                        </Box>
+                                    )}
+
+                                    {/* Expired Overlay */}
+                                    {!qrCodeValid && (
+                                        <Box sx={{
+                                            position: 'absolute',
+                                            inset: 0,
+                                            borderRadius: '22px',
+                                            background: 'rgba(255,255,255,0.96)',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: 1.5,
+                                            zIndex: 5,
+                                            p: 2,
+                                        }}>
+                                            <Box sx={{
+                                                width: 48,
+                                                height: 48,
+                                                borderRadius: '50%',
+                                                background: 'rgba(236,72,153,0.12)',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                            }}>
+                                                <RefreshIcon sx={{ fontSize: 26, color: '#be185d' }} />
+                                            </Box>
+                                            <Typography sx={{ fontWeight: 700, fontSize: '0.88rem', color: '#4d1130', textAlign: 'center' }}>
+                                                QR Code Expired
+                                            </Typography>
+                                            <Button
+                                                variant="contained"
+                                                size="small"
+                                                onClick={handleReloadQR}
+                                                startIcon={<RefreshIcon sx={{ fontSize: 15 }} />}
+                                                sx={{
+                                                    background: 'linear-gradient(135deg, #e11d74, #be185d)',
+                                                    color: '#fff',
+                                                    fontWeight: 700,
+                                                    borderRadius: '9999px',
+                                                    px: 2.5,
+                                                    py: 0.7,
+                                                    textTransform: 'none',
+                                                    fontSize: '0.8rem',
+                                                    boxShadow: '0 4px 16px rgba(190,24,93,0.32)',
+                                                    '&:hover': { background: 'linear-gradient(135deg, #be185d, #9d174d)' },
+                                                }}
+                                            >
+                                                Refresh Code
+                                            </Button>
+                                        </Box>
+                                    )}
                                 </Box>
                             </Box>
-                        </Box>
 
-                        {/* ══ RIGHT: 5-DIGIT GLASS CARD ══ */}
-                        <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-                            <Box sx={{
-                                background: 'rgba(255,255,255,0.52)',
-                                backdropFilter: 'blur(28px)',
-                                WebkitBackdropFilter: 'blur(28px)',
-                                border: '1.5px solid rgba(255,255,255,0.75)',
-                                borderRadius: '28px',
-                                boxShadow: '0 20px 60px rgba(168,85,247,0.10), 0 8px 24px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.9)',
-                                p: 'clamp(18px, 3vh, 28px) clamp(16px, 2.2vw, 28px)',
-                                boxSizing: 'border-box',
-                                width: '100%', minWidth: 0,
-                                display: 'flex', flexDirection: 'column', alignItems: 'center',
-                                flex: 1,
-                                transition: 'transform 0.3s ease, box-shadow 0.3s ease',
-                                '&:hover': {
-                                    transform: 'translateY(-4px)',
-                                    boxShadow: '0 28px 70px rgba(168,85,247,0.16), 0 12px 32px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.9)',
-                                }
-                            }}>
-                                {/* 5-digit image */}
-                                <Box sx={{ mb: 1.5, width: '100%', display: 'flex', justifyContent: 'center' }}>
-                                    <img
-                                        src={logo5Digit}
-                                        alt="5 Digit Link"
-                                        style={{ width: '100%', maxWidth: 200, height: 90, objectFit: 'contain', filter: 'drop-shadow(0 4px 14px rgba(168,85,247,0.22))' }}
-                                    />
-                                </Box>
-
-                                {/* Header */}
-                                <Box sx={{ textAlign: 'center', mb: 2.5 }}>
-                                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, mb: 0.8 }}>
-                                        <Box sx={{
-                                            width: 32, height: 32, borderRadius: '10px',
-                                            background: 'linear-gradient(135deg, #a855f7, #7c3aed)',
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                            boxShadow: '0 4px 14px rgba(168,85,247,0.4)'
-                                        }}>
-                                            <KeyIcon sx={{ fontSize: 18, color: '#fff' }} />
+                            {/* 3-Step Instructions */}
+                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.4, mt: 2, px: 0.5 }}>
+                                {[
+                                    { num: 1, text: 'Open Juicy on your phone' },
+                                    { num: 2, text: 'Go to Profile → Linked Devices' },
+                                    { num: 3, text: 'Scan this code' },
+                                ].map((step, idx) => (
+                                    <Fade in key={idx} timeout={400 + idx * 150}>
+                                        <Box sx={{ display: 'flex', gap: 1.4, alignItems: 'center' }}>
+                                            <Box sx={{
+                                                width: 24,
+                                                height: 24,
+                                                borderRadius: '50%',
+                                                background: 'linear-gradient(135deg, #f472b6 0%, #db2777 100%)',
+                                                color: '#ffffff',
+                                                display: 'flex',
+                                                justifyContent: 'center',
+                                                alignItems: 'center',
+                                                fontSize: '0.72rem',
+                                                fontWeight: 700,
+                                                flexShrink: 0,
+                                                boxShadow: '0 3px 10px rgba(219, 39, 119, 0.28)',
+                                            }}>
+                                                {step.num}
+                                            </Box>
+                                            <Typography sx={{ color: '#5b1739', fontSize: '0.83rem', fontWeight: 500, lineHeight: 1.4 }}>
+                                                {step.text}
+                                            </Typography>
                                         </Box>
-                                        <Typography sx={{ fontWeight: 700, fontSize: '1.05rem', color: '#1e1b2e' }}>
-                                            Link with 5-digit code
-                                        </Typography>
-                                    </Box>
-                                    <Typography sx={{ color: '#7c4d8a', fontSize: '0.83rem', lineHeight: 1.55, maxWidth: 250, mx: 'auto' }}>
-                                        Enter the 5-digit code generated by your juicy mobile app to link this device.
-                                    </Typography>
+                                    </Fade>
+                                ))}
+                            </Box>
+
+                            {/* Subtle Register Link */}
+                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.6, mt: 2, pt: 1, borderTop: '1px solid rgba(236, 72, 153, 0.12)' }}>
+                                <Typography sx={{ color: '#7d3b5c', fontSize: '0.76rem' }}>
+                                    Don't have an account?
+                                </Typography>
+                                <Typography
+                                    onClick={() => navigate('/signup')}
+                                    sx={{
+                                        color: '#be185d',
+                                        fontWeight: 700,
+                                        fontSize: '0.76rem',
+                                        cursor: 'pointer',
+                                        '&:hover': { textDecoration: 'underline' },
+                                    }}
+                                >
+                                    Register here
+                                </Typography>
+                            </Box>
+                        </Box>
+                    </Box>
+
+                    {/* ══ CENTER: HERO AREA (2027 + JERRY SCENE + MERRY CHRISTMAS) ══ */}
+                    <Box sx={{
+                        minWidth: 0,
+                        gridColumn: { xs: 'auto', md: '1 / -1', lg: 'auto' },
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        textAlign: 'center',
+                        py: { xs: 1, lg: 0 },
+                        order: { xs: -1, lg: 0 },
+                    }}>
+                        {/* HAPPY NEW YEAR + Metallic 2027 + Fireworks */}
+                        <Metallic2027Hero />
+
+                        {/* Hero Heading & Subtitle */}
+                        <Typography sx={{
+                            fontWeight: 800,
+                            fontSize: { xs: '1.4rem', sm: '1.65rem', lg: 'clamp(1.45rem, 2.2vw, 1.85rem)' },
+                            lineHeight: 1.2,
+                            letterSpacing: '-0.02em',
+                            color: '#4d1130',
+                            mt: 0.5,
+                            mb: 0.6,
+                        }}>
+                            Use Juicy on your computer
+                        </Typography>
+                        <Typography sx={{
+                            fontSize: { xs: '0.84rem', sm: '0.9rem' },
+                            color: '#6b294a',
+                            fontWeight: 500,
+                            lineHeight: 1.45,
+                            mb: 1,
+                        }}>
+                            Link your phone to keep your chats going.
+                        </Typography>
+
+                        {/* Center Character Scene: Jerry with Santa hat behind Pink Laptop & Phone */}
+                        <JerryHolidayScene />
+
+                        {/* Bottom Cursive Festive Sign-off */}
+                        {showXmasDecor && (
+                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.2, mt: 1 }}>
+                                <SnowflakeIcon sx={{ fontSize: 18, color: '#e11d74', opacity: 0.85 }} />
+                                <Typography sx={{
+                                    fontFamily: "'Pacifico', cursive",
+                                    fontSize: { xs: '1.15rem', sm: '1.3rem' },
+                                    color: '#b91c5c',
+                                    letterSpacing: '0.01em',
+                                    lineHeight: 1.3,
+                                }}>
+                                    - Merry Christmas! -
+                                </Typography>
+                                <SnowflakeIcon sx={{ fontSize: 18, color: '#e11d74', opacity: 0.85 }} />
+                            </Box>
+                        )}
+                    </Box>
+
+                    {/* ══ RIGHT: 5-DIGIT CODE CARD ══ */}
+                    <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', height: { lg: '100%' }, maxHeight: { lg: 540 } }}>
+                        <Box sx={{
+                            background: 'linear-gradient(180deg, rgba(255, 245, 250, 0.88) 0%, rgba(255, 232, 243, 0.80) 100%)',
+                            backdropFilter: 'blur(24px)',
+                            WebkitBackdropFilter: 'blur(24px)',
+                            border: '1.5px solid rgba(255, 255, 255, 0.92)',
+                            borderRadius: '26px',
+                            boxShadow: '0 22px 54px rgba(190, 24, 93, 0.11), 0 6px 18px rgba(0,0,0,0.04), inset 0 1px 0 rgba(255,255,255,0.95)',
+                            p: { xs: 2.5, sm: 3.2 },
+                            boxSizing: 'border-box',
+                            width: '100%',
+                            flex: 1,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'space-between',
+                            transition: 'transform 0.25s ease, box-shadow 0.25s ease',
+                            '&:hover': {
+                                transform: 'translateY(-3px)',
+                                boxShadow: '0 26px 60px rgba(190, 24, 93, 0.15), 0 8px 22px rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,0.95)',
+                            },
+                        }}>
+                            <Box>
+                                {/* Top Link Icon Circle */}
+                                <Box sx={{
+                                    width: 40,
+                                    height: 40,
+                                    borderRadius: '50%',
+                                    background: 'rgba(244, 114, 182, 0.18)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    mb: 2,
+                                }}>
+                                    <LinkIcon sx={{ fontSize: 20, color: '#8e1b4d', transform: 'rotate(-45deg)' }} />
                                 </Box>
+
+                                {/* Heading & Subtitle */}
+                                <Typography sx={{ fontWeight: 800, fontSize: '1.22rem', color: '#4d1130', letterSpacing: '-0.02em', mb: 0.7 }}>
+                                    Link with a 5-digit code
+                                </Typography>
+                                <Typography sx={{ color: '#6b294a', fontSize: '0.84rem', fontWeight: 500, lineHeight: 1.5, mb: 3 }}>
+                                    Enter the code from the Juicy mobile app.
+                                </Typography>
 
                                 {/* 5 Digit Input Boxes */}
                                 <Box
-                                    sx={{ display: 'flex', gap: 'clamp(6px, 0.9vw, 10px)', justifyContent: 'center', mb: 3, width: '100%', boxSizing: 'border-box' }}
+                                    sx={{ display: 'flex', gap: { xs: 1, sm: 1.2 }, justifyContent: 'space-between', mb: 3, width: '100%' }}
                                     onPaste={handlePaste}
                                 >
                                     {digits.map((digit, index) => (
@@ -1844,131 +1315,151 @@ export default function WebScanner() {
                                             key={index}
                                             inputRef={digitRefs[index]}
                                             value={digit}
-                                            disabled={awaitingConfirmation}
+                                            disabled={awaitingConfirmation || submittingCode}
                                             onChange={(e) => handleDigitChange(index, e.target.value)}
                                             onKeyDown={(e) => handleKeyDown(index, e)}
                                             variant="outlined"
                                             inputProps={{
                                                 maxLength: 1,
+                                                inputMode: 'numeric',
                                                 style: {
                                                     textAlign: 'center',
-                                                    fontSize: '1.5rem',
+                                                    fontSize: '1.45rem',
                                                     fontWeight: 800,
-                                                    padding: '12px 0',
-                                                    color: '#1e1b2e',
+                                                    padding: '13px 0',
+                                                    color: '#4d1130',
                                                     fontFamily: "'Poppins', sans-serif",
-                                                }
+                                                },
                                             }}
                                             sx={{
-                                                flex: '1 1 0', minWidth: 0, maxWidth: 56,
+                                                flex: '1 1 0',
+                                                minWidth: 0,
                                                 '& .MuiOutlinedInput-root': {
-                                                    borderRadius: '16px',
-                                                    bgcolor: digit ? 'rgba(236,72,153,0.06)' : 'rgba(255,255,255,0.7)',
-                                                    backdropFilter: 'blur(8px)',
-                                                    transition: 'all 0.25s cubic-bezier(0.4,0,0.2,1)',
+                                                    borderRadius: '14px',
+                                                    bgcolor: '#ffffff',
+                                                    boxShadow: '0 4px 12px rgba(190, 24, 93, 0.06)',
+                                                    transition: 'all 0.2s ease',
                                                     '& fieldset': {
-                                                        borderColor: digit ? '#ec4899' : 'rgba(200,160,220,0.4)',
+                                                        borderColor: digit ? '#e11d74' : 'rgba(236, 72, 153, 0.22)',
                                                         borderWidth: digit ? '2px' : '1.5px',
-                                                        transition: 'all 0.25s ease',
                                                     },
-                                                    '&:hover fieldset': { borderColor: '#ec4899', borderWidth: '2px' },
+                                                    '&:hover fieldset': {
+                                                        borderColor: '#e11d74',
+                                                    },
                                                     '&.Mui-focused fieldset': {
-                                                        borderColor: '#a855f7',
-                                                        borderWidth: '2.5px',
-                                                        boxShadow: '0 0 0 5px rgba(168,85,247,0.12)'
+                                                        borderColor: '#d9166c',
+                                                        borderWidth: '2px',
+                                                        boxShadow: '0 0 0 4px rgba(225, 29, 116, 0.14)',
                                                     },
-                                                    '&.Mui-focused': {
-                                                        bgcolor: 'rgba(168,85,247,0.05)',
-                                                        transform: 'translateY(-2px) scale(1.04)',
-                                                        boxShadow: '0 8px 24px rgba(168,85,247,0.18)',
-                                                    }
-                                                }
+                                                },
                                             }}
                                         />
                                     ))}
                                 </Box>
 
+                                {/* Link Device Pill Button */}
+                                <Button
+                                    fullWidth
+                                    variant="contained"
+                                    disabled={submittingCode || awaitingConfirmation}
+                                    onClick={() => {
+                                        const code = digits.join('');
+                                        if (code.length === 5) {
+                                            handleSubmitCode(digits);
+                                        } else {
+                                            const firstEmpty = digits.findIndex((d) => !d);
+                                            const targetIdx = firstEmpty >= 0 ? firstEmpty : 0;
+                                            digitRefs[targetIdx]?.current?.focus();
+                                            toast.error('Please enter the full 5-digit code.');
+                                        }
+                                    }}
+                                    sx={{
+                                        borderRadius: '9999px',
+                                        py: 1.45,
+                                        background: 'linear-gradient(135deg, #ec1a75 0%, #b9105e 100%)',
+                                        color: '#ffffff',
+                                        fontWeight: 700,
+                                        fontSize: '0.92rem',
+                                        textTransform: 'none',
+                                        boxShadow: '0 10px 24px rgba(219, 39, 119, 0.34)',
+                                        transition: 'all 0.22s ease',
+                                        '&:hover': {
+                                            background: 'linear-gradient(135deg, #db166c 0%, #9d0b4f 100%)',
+                                            boxShadow: '0 14px 28px rgba(219, 39, 119, 0.44)',
+                                            transform: 'translateY(-1px)',
+                                        },
+                                        '&.Mui-disabled': {
+                                            background: 'linear-gradient(135deg, #f472b6 0%, #db2777 100%)',
+                                            color: '#ffffff',
+                                            opacity: 0.75,
+                                        },
+                                    }}
+                                >
+                                    {submittingCode ? 'Linking...' : awaitingConfirmation ? 'Confirm on phone...' : 'Link device'}
+                                </Button>
+
                                 {/* Awaiting Confirmation */}
                                 {awaitingConfirmation && (
                                     <Fade in>
                                         <Box sx={{
-                                            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.2,
-                                            p: 2, borderRadius: '16px',
-                                            background: 'linear-gradient(135deg, rgba(236,72,153,0.06), rgba(168,85,247,0.06))',
-                                            border: '1px solid rgba(236,72,153,0.15)',
-                                            width: '100%', mb: 2
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            alignItems: 'center',
+                                            gap: 1,
+                                            p: 1.8,
+                                            mt: 2,
+                                            borderRadius: '16px',
+                                            background: 'rgba(255, 255, 255, 0.75)',
+                                            border: '1px solid rgba(236, 72, 153, 0.22)',
                                         }}>
                                             <Box sx={{ position: 'relative', display: 'inline-flex' }}>
-                                                <CircularProgress size={28} thickness={3} sx={{ color: '#ec4899' }} />
+                                                <CircularProgress size={26} thickness={3.5} sx={{ color: '#db166c' }} />
                                                 <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                                    <PhoneIcon sx={{ fontSize: 14, color: '#ec4899' }} />
+                                                    <PhoneIcon sx={{ fontSize: 13, color: '#db166c' }} />
                                                 </Box>
                                             </Box>
-                                            <Typography sx={{ color: '#7c4d8a', textAlign: 'center', fontWeight: 600, fontSize: '0.82rem' }}>
+                                            <Typography sx={{ color: '#5b1739', textAlign: 'center', fontWeight: 600, fontSize: '0.8rem' }}>
                                                 Awaiting confirmation on your phone...
                                             </Typography>
                                         </Box>
                                     </Fade>
                                 )}
+                            </Box>
 
-                                {/* Security Message */}
-                                {!awaitingConfirmation && (
-                                    <Box sx={{ mt: 'auto', pt: 1 }}>
-                                        <Box sx={{
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.8,
-                                            px: 2, py: 1,
-                                            borderRadius: '12px',
-                                            background: 'rgba(255,255,255,0.55)',
-                                            border: '1px solid rgba(236,72,153,0.12)',
-                                        }}>
-                                            <SecurityIcon sx={{ fontSize: 16, color: '#a855f7' }} />
-                                            <Typography sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#7c4d8a' }}>
-                                                Your connection is secure and encrypted
-                                            </Typography>
-                                        </Box>
-
-                                        {/* Shield icons row */}
-                                        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1, mt: 1.5 }}>
-                                            {[LockIcon, FingerprintIcon, VerifiedIcon].map((Icon, i) => (
-                                                <Box key={i} sx={{
-                                                    width: 28, height: 28, borderRadius: '8px',
-                                                    background: 'linear-gradient(135deg, rgba(236,72,153,0.08), rgba(168,85,247,0.08))',
-                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                    border: '1px solid rgba(236,72,153,0.1)'
-                                                }}>
-                                                    <Icon sx={{ fontSize: 15, color: '#ec4899', opacity: 0.7 }} />
-                                                </Box>
-                                            ))}
-                                        </Box>
-                                    </Box>
-                                )}
+                            {/* Bottom Security Row */}
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.6, mt: 3, pt: 1 }}>
+                                <Box sx={{
+                                    width: 42,
+                                    height: 42,
+                                    borderRadius: '50%',
+                                    background: 'rgba(244, 114, 182, 0.16)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    flexShrink: 0,
+                                }}>
+                                    <svg viewBox="0 0 28 32" width="22" height="24">
+                                        <path
+                                            d="M14 1.5L25 6V15C25 22.2 20.3 28.1 14 30.5C7.7 28.1 3 22.2 3 15V6L14 1.5Z"
+                                            fill="#c8105c"
+                                        />
+                                        <rect x="9.5" y="14" width="9" height="7" rx="1.8" fill="#ffffff" />
+                                        <path
+                                            d="M11.3 14V11.8C11.3 10.3 12.5 9.1 14 9.1C15.5 9.1 16.7 10.3 16.7 11.8V14"
+                                            fill="none"
+                                            stroke="#ffffff"
+                                            strokeWidth="1.8"
+                                            strokeLinecap="round"
+                                        />
+                                    </svg>
+                                </Box>
+                                <Typography sx={{ fontSize: '0.84rem', fontWeight: 500, color: '#5b1739', lineHeight: 1.45 }}>
+                                    Your connection is secure and encrypted.
+                                </Typography>
                             </Box>
                         </Box>
                     </Box>
-
-                    {/* ── FOOTER GLASS PILL ── */}
-                    <Box sx={{
-                        position: 'relative', zIndex: 10,
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1,
-                        px: { xs: 2, sm: 3 }, py: 1,
-                        mx: 2, maxWidth: 'calc(100% - 32px)', boxSizing: 'border-box',
-                        textAlign: 'center',
-                        borderRadius: '50px',
-                        background: 'rgba(255,255,255,0.5)',
-                        backdropFilter: 'blur(20px)',
-                        WebkitBackdropFilter: 'blur(20px)',
-                        border: '1px solid rgba(236,72,153,0.18)',
-                        boxShadow: '0 4px 20px rgba(236,72,153,0.08), inset 0 1px 0 rgba(255,255,255,0.9)',
-                        my: 2,
-                        flexShrink: 0,
-                    }}>
-                        <PhoneIcon sx={{ fontSize: 15, color: '#ec4899' }} />
-                        <Typography sx={{ fontSize: '0.78rem', fontWeight: 500, color: '#7c4d8a' }}>
-                            Juicy Web links securely to your mobile account. Your messages stay private.
-                        </Typography>
-                        <LockIcon sx={{ fontSize: 14, color: '#a855f7', opacity: 0.7 }} />
-                    </Box>
-                </>
+                </Box>
             )}
 
             {/* ── INVALID CODE DIALOG ── */}
@@ -1977,41 +1468,39 @@ export default function WebScanner() {
                 onClose={handleCloseInvalidDialog}
                 PaperProps={{
                     sx: {
-                        borderRadius: '28px',
+                        borderRadius: '26px',
                         padding: 4,
-                        maxWidth: 420,
+                        maxWidth: 400,
                         width: '90%',
                         textAlign: 'center',
-                        background: 'rgba(255,255,255,0.92)',
+                        background: 'rgba(255,255,255,0.95)',
                         backdropFilter: 'blur(24px)',
                         WebkitBackdropFilter: 'blur(24px)',
-                        boxShadow: '0 32px 80px rgba(0,0,0,0.18), 0 0 0 1px rgba(236,72,153,0.1)',
-                        border: '1.5px solid rgba(255,255,255,0.85)',
-                        overflow: 'hidden'
-                    }
+                        boxShadow: '0 32px 80px rgba(131, 24, 67, 0.22)',
+                        border: '1.5px solid rgba(255,255,255,0.9)',
+                        overflow: 'hidden',
+                    },
                 }}
             >
                 <DialogContent sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', p: 0, pt: 1 }}>
                     <Box sx={{
-                        width: 80, height: 80, borderRadius: '50%',
-                        background: 'linear-gradient(135deg, rgba(236,72,153,0.12), rgba(168,85,247,0.10))',
-                        display: 'flex', justifyContent: 'center', alignItems: 'center',
-                        mb: 3,
-                        animation: 'errorPulse 2s infinite ease-in-out',
-                        '@keyframes errorPulse': {
-                            '0%': { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(236,72,153,0.4)' },
-                            '70%': { transform: 'scale(1.06)', boxShadow: '0 0 0 14px rgba(236,72,153,0)' },
-                            '100%': { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(236,72,153,0)' }
-                        }
+                        width: 76,
+                        height: 76,
+                        borderRadius: '50%',
+                        background: 'rgba(236,72,153,0.12)',
+                        display: 'flex',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        mb: 2.5,
                     }}>
-                        <ErrorIcon sx={{ fontSize: 40, color: '#ec4899' }} />
+                        <ErrorIcon sx={{ fontSize: 38, color: '#d9166c' }} />
                     </Box>
 
-                    <Typography variant="h5" sx={{ fontWeight: 800, color: '#1e1b2e', mb: 1.5, fontSize: '1.3rem' }}>
+                    <Typography variant="h5" sx={{ fontWeight: 800, color: '#4d1130', mb: 1.2, fontSize: '1.25rem' }}>
                         Invalid Code
                     </Typography>
 
-                    <Typography variant="body2" sx={{ color: '#7c4d8a', mb: 4, lineHeight: 1.7, fontSize: '0.9rem', maxWidth: 300 }}>
+                    <Typography variant="body2" sx={{ color: '#6b294a', mb: 3.5, lineHeight: 1.65, fontSize: '0.88rem', maxWidth: 290 }}>
                         The 5-digit code you entered is incorrect or has expired. Please check the code on your mobile device and try again.
                     </Typography>
 
@@ -2020,17 +1509,17 @@ export default function WebScanner() {
                         variant="contained"
                         fullWidth
                         sx={{
-                            background: 'linear-gradient(135deg, #ec4899, #a855f7)',
-                            color: '#fff', py: 1.5, borderRadius: '16px',
-                            textTransform: 'none', fontWeight: 700, fontSize: '0.95rem',
-                            boxShadow: '0 8px 28px rgba(236,72,153,0.30)',
-                            transition: 'all 0.25s ease',
+                            background: 'linear-gradient(135deg, #ec1a75 0%, #b9105e 100%)',
+                            color: '#fff',
+                            py: 1.4,
+                            borderRadius: '9999px',
+                            textTransform: 'none',
+                            fontWeight: 700,
+                            fontSize: '0.92rem',
+                            boxShadow: '0 8px 24px rgba(219, 39, 119, 0.30)',
                             '&:hover': {
-                                background: 'linear-gradient(135deg, #db2777, #9333ea)',
-                                boxShadow: '0 12px 36px rgba(236,72,153,0.42)',
-                                transform: 'translateY(-2px)'
+                                background: 'linear-gradient(135deg, #db166c 0%, #9d0b4f 100%)',
                             },
-                            '&:active': { transform: 'translateY(0)' }
                         }}
                     >
                         Try Again

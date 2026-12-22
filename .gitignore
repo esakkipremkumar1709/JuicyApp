@@ -35,4 +35,7 @@ message.txt
 # Large archives
 *.zip
 
+# Kotlin compiler daemon cache
+android/.kotlin/
+
 
