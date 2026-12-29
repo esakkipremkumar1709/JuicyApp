@@ -45,45 +45,40 @@ import { GoogleAuth } from '@codetrix-studio/capacitor-google-auth';
 import useSwipeBack from './hooks/useSwipeBack';
 import juiceeLogo from './logo/juicee2.png';
 import API_BASE_URL from './config/apiConfig';
+import {
+  DEFAULT_NEW_YEAR_THEME,
+  NEW_YEAR_COLORS,
+  NewYearStarfield,
+  NewYearHangingOrnaments,
+  NewYear2027Candles,
+} from './pages/ChatPage/festive/NewYearDecor';
 
 // ============================================================
-// CHRISTMAS PALETTE & THEME
+// NEW YEAR 2027 MIDNIGHT INDIGO, VIOLET & GOLD PALETTE
 // ============================================================
 
 const C = {
-  red: '#d32f2f',
-  deepRed: '#b71c1c',
-  brightRed: '#ff1744',
-  green: '#1b5e20',
-  emerald: '#2e7d32',
-  gold: '#ffd54f',
-  goldDeep: '#ffb300',
-  white: '#ffffff',
-  text: '#2c1810',
-  inputBg: '#fff8f8',
-  textGray: 'rgba(44, 24, 16, 0.65)',
-  border: 'rgba(211, 47, 47, 0.18)',
+  red: '#4d4593',
+  deepRed: '#141733',
+  brightRed: '#8579e0',
+  green: '#5b52a8',
+  emerald: '#685ec2',
+  gold: '#fde08a',
+  goldDeep: '#eab308',
+  lavender: '#d4cfff',
+  lavenderSoft: '#e8e7f9',
+  white: '#f8f9ff',
+  text: '#191b35',
+  inputBg: '#ffffff',
+  textGray: '#5d648b',
+  border: 'rgba(29, 44, 107, 0.22)',
   pageGradient:
-    'radial-gradient(circle at 50% 35%, #fff5f5 0%, #ffebee 55%, #f8bbd0 100%)',
+    'radial-gradient(ellipse at 50% 16%, #22295c 0%, #14183a 52%, #0b0e24 100%)',
 };
 
-const CHRISTMAS_THEME = {
-  id: 'christmas',
-  name: 'Christmas Festive',
-  description: 'Holiday red, pine green, and snowy white',
-  colors: {
-    primary: C.red,
-    secondary: C.green,
-    gold: C.goldDeep,
-    background: '#fff5f5',
-    surface: '#ffffff',
-    text: C.text,
-  },
-  icon: '🎄',
-};
+const NEW_YEAR_THEME = DEFAULT_NEW_YEAR_THEME;
 
-const BULB_COLORS = ['#ff1744', '#ffd54f', '#00e676', '#ffffff'];
-const ORB_COLORS = [C.red, C.emerald, C.gold];
+const ORB_COLORS = ['#8b7eff', '#60a5fa', '#fde08a'];
 
 // ============================================================
 // KEYFRAMES
@@ -156,19 +151,14 @@ const snowfall = keyframes`
   100% { transform: translate3d(25px, 108vh, 0) rotate(360deg); opacity: 0; }
 `;
 
-const twinkle = keyframes`
-  0%, 100% { opacity: 0.35; transform: scale(0.85); }
-  50%      { opacity: 1;    transform: scale(1.2); }
-`;
-
 const sparkle = keyframes`
   0%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); }
   50%      { opacity: 1; transform: scale(1.1) rotate(45deg); }
 `;
 
 const badgePulse = keyframes`
-  0%, 100% { box-shadow: 0 4px 14px rgba(211, 47, 47, 0.25); }
-  50%      { box-shadow: 0 4px 22px rgba(255, 213, 79, 0.6); }
+  0%, 100% { box-shadow: 0 4px 14px rgba(30, 58, 138, 0.28); }
+  50%      { box-shadow: 0 4px 22px rgba(96, 165, 250, 0.58); }
 `;
 
 const cardEntrance = keyframes`
@@ -378,42 +368,42 @@ For support or questions:
 const getDaysUntilChristmas = () => {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  let xmas = new Date(today.getFullYear(), 11, 25);
-  if (today > xmas) xmas = new Date(today.getFullYear() + 1, 11, 25);
-  return Math.round((xmas - today) / 86400000);
+  const nextNewYear = new Date(2027, 0, 1);
+  if (today >= nextNewYear) return 0;
+  return Math.round((nextNewYear - today) / 86400000);
 };
 
-const buildSnowflakes = (count = 26) =>
+const buildSnowflakes = (count = 20) =>
   Array.from({ length: count }).map((_, i) => ({
     id: i,
-    left: `${(i * 3.7) % 100}%`,
-    size: i % 4 === 0 ? 14 : i % 2 === 0 ? 9 : 6,
-    duration: `${4.5 + (i % 5) * 1.1}s`,
-    delay: `${(i % 7) * 0.45}s`,
-    isRed: i % 4 === 0,
-    symbol: i % 3 === 0 ? '❄' : '•',
+    left: `${(i * 4.9) % 100}%`,
+    size: i % 4 === 0 ? 11 : i % 2 === 0 ? 7 : 5,
+    duration: `${5.5 + (i % 5) * 1.2}s`,
+    delay: `${(i % 7) * 0.55}s`,
+    isGold: i % 3 === 0,
+    symbol: i % 3 === 0 ? '✦' : '•',
   }));
 
-const buildSparkles = (count = 10) =>
+const buildSparkles = (count = 12) =>
   Array.from({ length: count }).map((_, i) => ({
     id: i,
-    top: `${(i * 17) % 80}%`,
-    left: `${(i * 23 + 7) % 96}%`,
+    top: `${(i * 15 + 5) % 88}%`,
+    left: `${(i * 21 + 6) % 94}%`,
     size: 8 + (i % 3) * 4,
     delay: `${(i % 5) * 0.6}s`,
     duration: `${2.2 + (i % 4) * 0.5}s`,
-    color: i % 2 === 0 ? C.gold : '#ffffff',
+    color: i % 2 === 0 ? C.gold : C.lavender,
   }));
 
-// Candy-cane stripe strip shown across the top of each card
-const candyStrip = {
+// Sleek New Year 2027 indigo → lavender → champagne gold shimmer strip across top of each card
+const newYearCardStrip = {
   content: '""',
   position: 'absolute',
   top: 0,
   left: 0,
   right: 0,
-  height: 6,
-  background: `repeating-linear-gradient(45deg, ${C.red} 0 8px, #ffffff 8px 16px)`,
+  height: 4,
+  background: 'linear-gradient(90deg, #4d4593 0%, #9b92f0 52%, #fde08a 100%)',
   pointerEvents: 'none',
 };
 
@@ -421,43 +411,11 @@ const candyStrip = {
 // SMALL VISUAL COMPONENTS
 // ============================================================
 
-const StringLights = () => (
-  <Box
-    sx={{
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      height: 36,
-      display: 'flex',
-      justifyContent: 'space-around',
-      alignItems: 'flex-start',
-      px: 2,
-      zIndex: 6,
-      pointerEvents: 'none',
-      borderTop: `3px solid ${C.green}`,
-    }}
-  >
-    {Array.from({ length: 14 }).map((_, i) => (
-      <Box key={i} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-        <Box sx={{ width: 6, height: 6, backgroundColor: C.green, borderRadius: '0 0 2px 2px' }} />
-        <Box
-          sx={{
-            width: { xs: 9, sm: 11 },
-            height: { xs: 13, sm: 16 },
-            borderRadius: '50% 50% 50% 50% / 35% 35% 65% 65%',
-            backgroundColor: BULB_COLORS[i % BULB_COLORS.length],
-            boxShadow: `0 0 12px ${BULB_COLORS[i % BULB_COLORS.length]}, 0 0 20px ${BULB_COLORS[i % BULB_COLORS.length]}88`,
-            animation: `${twinkle} 1.6s ease-in-out infinite ${(i % 4) * 0.35}s`,
-          }}
-        />
-      </Box>
-    ))}
-  </Box>
-);
+const StringLights = () => <NewYearHangingOrnaments preset="settings" />;
 
 const SnowLayer = ({ flakes }) => (
-  <Box sx={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 1, overflow: 'hidden' }}>
+  <Box aria-hidden="true" sx={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 1, overflow: 'hidden' }}>
+    <NewYearStarfield dense />
     {flakes.map((f) => (
       <Box
         key={f.id}
@@ -465,12 +423,12 @@ const SnowLayer = ({ flakes }) => (
           position: 'absolute',
           top: '-30px',
           left: f.left,
-          color: f.isRed ? C.brightRed : C.white,
+          color: f.isGold ? C.gold : C.lavender,
           fontSize: `${f.size}px`,
           lineHeight: 1,
-          textShadow: f.isRed
-            ? '0 0 8px rgba(255, 23, 68, 0.45)'
-            : '0 0 8px rgba(255, 255, 255, 0.95), 0 1px 3px rgba(211, 47, 47, 0.25)',
+          textShadow: f.isGold
+            ? '0 0 10px rgba(253, 224, 71, 0.65)'
+            : '0 0 8px rgba(212, 207, 255, 0.65)',
           animation: `${snowfall} ${f.duration} linear infinite ${f.delay}`,
           userSelect: 'none',
         }}
@@ -579,23 +537,25 @@ const CountdownPill = ({ days }) => (
       px: 2,
       py: 0.5,
       borderRadius: '999px',
-      background: 'rgba(255, 255, 255, 0.9)',
-      border: `1.5px solid ${C.gold}`,
-      boxShadow: '0 2px 10px rgba(211, 47, 47, 0.12)',
+      background: 'rgba(212, 207, 255, 0.14)',
+      backdropFilter: 'blur(10px)',
+      WebkitBackdropFilter: 'blur(10px)',
+      border: '1px solid rgba(253, 224, 71, 0.48)',
+      boxShadow: '0 4px 16px rgba(10, 12, 34, 0.34)',
     }}
   >
     <Typography
       sx={{
-        fontSize: { xs: '0.7rem', sm: '0.78rem' },
+        fontSize: { xs: '0.68rem', sm: '0.76rem' },
         fontWeight: 700,
-        color: C.deepRed,
-        letterSpacing: '0.06em',
+        color: C.gold,
+        letterSpacing: '0.08em',
         textTransform: 'uppercase',
       }}
     >
       {days === 0
-        ? '🎁 It\'s Christmas Day! 🎁'
-        : `🎁 ${days} ${days === 1 ? 'day' : 'days'} to Christmas 🎁`}
+        ? '✨ Happy New Year 2027! ✨'
+        : `✨ ${days} ${days === 1 ? 'day' : 'days'} to New Year 2027 ✨`}
     </Typography>
   </Box>
 );
@@ -635,13 +595,13 @@ const StepBadge = ({ number, complete, title, subtitle }) => (
         borderRadius: '12px',
         fontSize: '0.72rem',
         fontWeight: 600,
-        backgroundColor: complete ? 'rgba(27, 94, 32, 0.12)' : 'rgba(211, 47, 47, 0.06)',
-        color: complete ? C.green : C.textGray,
-        border: `1px solid ${complete ? 'rgba(27, 94, 32, 0.35)' : C.border}`,
+        backgroundColor: complete ? 'rgba(77, 69, 147, 0.14)' : 'rgba(29, 44, 107, 0.06)',
+        color: complete ? C.red : C.textGray,
+        border: `1px solid ${complete ? 'rgba(77, 69, 147, 0.35)' : C.border}`,
         transition: 'all 0.25s ease',
       }}
     >
-      {complete ? '🎄 Complete' : `Step ${number} of 3`}
+      {complete ? '✓ Complete' : `Step ${number} of 3`}
     </Box>
   </Box>
 );
@@ -661,19 +621,9 @@ export default function SignUpPage() {
   const blurTimerRef = useRef(null);
   const cardRef = useRef(null);
 
-  const handleMobileFieldFocus = (e) => {
-    if (isDesktop) return;
-    const tag = e && e.target && e.target.tagName;
-    if (tag !== 'INPUT' && tag !== 'TEXTAREA') return;
+  const handleMobileFieldFocus = () => {
+    // Keep page position steady on mobile input focus (no jump-to-top)
     if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
-    setMobileFieldFocused(true);
-    setTimeout(() => {
-      try {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } catch (err) {
-        // ignore
-      }
-    }, 40);
   };
 
   const handleMobileFieldBlur = () => {
@@ -695,7 +645,7 @@ export default function SignUpPage() {
     };
   }, []);
 
-  const isCompactTopMode = !isDesktop && (keyboardOpen || mobileFieldFocused);
+  const isCompactTopMode = false;
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -753,21 +703,21 @@ export default function SignUpPage() {
     };
   }, [isCompactTopMode]);
 
-  // Christmas theme is fixed on this page; mirror it to storage like the splash does.
-  const activeTheme = CHRISTMAS_THEME;
+  // New Year 2027 theme is mirrored to storage consistently across auth pages.
+  const activeTheme = NEW_YEAR_THEME;
   useEffect(() => {
     try {
-      localStorage.setItem('appTheme', JSON.stringify(CHRISTMAS_THEME));
+      localStorage.setItem('appTheme', JSON.stringify(NEW_YEAR_THEME));
     } catch (e) {
       // Ignore storage write issues
     }
     const root = document.documentElement;
-    root.style.setProperty('--primary-color', CHRISTMAS_THEME.colors.primary);
-    root.style.setProperty('--background-color', CHRISTMAS_THEME.colors.background);
-    root.style.setProperty('--surface-color', CHRISTMAS_THEME.colors.surface);
-    root.style.setProperty('--text-color', CHRISTMAS_THEME.colors.text);
+    root.style.setProperty('--primary-color', NEW_YEAR_THEME.colors.primary);
+    root.style.setProperty('--background-color', NEW_YEAR_THEME.colors.background);
+    root.style.setProperty('--surface-color', NEW_YEAR_THEME.colors.surface);
+    root.style.setProperty('--text-color', NEW_YEAR_THEME.colors.text);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', CHRISTMAS_THEME.colors.primary);
+    if (meta) meta.setAttribute('content', NEW_YEAR_THEME.colors.primary);
   }, []);
 
   const solidPrimary = C.red;
@@ -777,63 +727,63 @@ export default function SignUpPage() {
   const WHITE = C.white;
 
   const daysToXmas = useMemo(() => getDaysUntilChristmas(), []);
-  const snowflakes = useMemo(() => buildSnowflakes(26), []);
-  const sparkles = useMemo(() => buildSparkles(10), []);
+  const snowflakes = useMemo(() => buildSnowflakes(20), []);
+  const sparkles = useMemo(() => buildSparkles(12), []);
 
-  // ----- Shared Christmas styles -----
+  // ----- Shared New Year 2027 styles -----
   const textFieldSx = {
     '& .MuiInputBase-root': {
-      borderRadius: '16px',
+      borderRadius: '14px',
       backgroundColor: C.inputBg,
       transition: 'all 0.25s ease',
-      height: 54,
+      height: { xs: 50, sm: 54 },
     },
     '& .MuiInputBase-input': {
       color: INPUT_TEXT_COLOR,
       fontWeight: 500,
-      fontSize: '0.96rem',
+      fontSize: { xs: '0.92rem', sm: '0.96rem' },
     },
     '& .MuiInputLabel-root': {
       color: TEXT_GRAY,
-      fontSize: '0.92rem',
+      fontSize: '0.9rem',
       '&.Mui-focused': { color: C.red, fontWeight: 600 },
     },
     '& .MuiOutlinedInput-root': {
-      '& fieldset': { borderColor: BORDER_GRAY, transition: 'all 0.25s ease' },
+      '& fieldset': { borderColor: BORDER_GRAY, borderWidth: '1.4px', transition: 'all 0.25s ease' },
       '&:hover fieldset': { borderColor: C.red },
       '&.Mui-focused fieldset': {
         borderColor: C.red,
-        borderWidth: '1.5px',
-        boxShadow: `0 0 0 4px ${C.red}20`,
+        borderWidth: '1.7px',
+        boxShadow: '0 0 0 3px rgba(77, 69, 147, 0.14)',
       },
     },
   };
 
   const primaryButtonSx = {
-    background: `linear-gradient(135deg, ${C.red}, ${C.deepRed})`,
+    background: 'linear-gradient(135deg, #4f4699 0%, #685ec2 58%, #8579e0 100%)',
     color: '#fff',
-    borderRadius: '28px',
+    borderRadius: '9999px',
     textTransform: 'none',
     fontWeight: 700,
-    height: 50,
-    fontSize: '1rem',
+    height: { xs: 48, sm: 50 },
+    fontSize: { xs: '0.94rem', sm: '0.98rem' },
     letterSpacing: '0.02em',
-    border: `1.5px solid ${C.gold}`,
-    boxShadow: `0 6px 20px -3px ${C.red}60`,
+    border: '1px solid rgba(253, 224, 71, 0.52)',
+    boxShadow: '0 8px 22px rgba(77, 69, 147, 0.34)',
     transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
     '&:hover': {
-      background: `linear-gradient(135deg, ${C.deepRed}, ${C.red})`,
-      transform: 'translateY(-2px)',
-      boxShadow: `0 10px 25px -3px ${C.red}80`,
+      background: 'linear-gradient(135deg, #433a88 0%, #5b52a8 60%, #7569d4 100%)',
+      transform: 'translateY(-1px)',
+      boxShadow: '0 10px 26px rgba(77, 69, 147, 0.44)',
       cursor: 'pointer',
     },
     '&:active': {
       transform: 'translateY(0) scale(0.99)',
     },
     '&:disabled': {
-      background: '#e0e0e0',
-      color: '#9e9e9e',
-      border: '1.5px solid transparent',
+      background: '#d5d8e8',
+      color: '#7c82a6',
+      border: '1px solid transparent',
       boxShadow: 'none',
       cursor: 'not-allowed',
       transform: 'none',
@@ -841,42 +791,42 @@ export default function SignUpPage() {
   };
 
   const outlinedButtonSx = {
-    height: 50,
-    borderRadius: '28px',
+    height: { xs: 48, sm: 50 },
+    borderRadius: '9999px',
     textTransform: 'none',
     fontWeight: 600,
-    fontSize: '0.95rem',
-    color: C.green,
-    borderColor: C.green,
+    fontSize: '0.94rem',
+    color: C.red,
+    borderColor: 'rgba(77, 69, 147, 0.38)',
     backgroundColor: '#ffffff',
-    boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
+    boxShadow: '0 2px 6px rgba(17, 21, 48, 0.06)',
     transition: 'all 0.25s ease',
     '&:hover': {
-      backgroundColor: '#f1f8f2',
-      borderColor: C.emerald,
+      backgroundColor: C.lavenderSoft,
+      borderColor: C.red,
       transform: 'translateY(-1px)',
-      boxShadow: `0 6px 16px ${C.green}25`,
+      boxShadow: '0 6px 16px rgba(77, 69, 147, 0.16)',
     },
   };
 
   const cardSx = (delay) => ({
     position: 'relative',
     overflow: 'hidden',
-    borderRadius: '24px',
-    p: { xs: 2.75, sm: 3.5, md: 2.75, lg: 3.25 },
+    borderRadius: { xs: '24px', sm: '26px' },
+    p: { xs: 2.5, sm: 3.75, md: 2.75, lg: 3.25 },
     bgcolor: WHITE,
     color: INPUT_TEXT_COLOR,
-    border: `1.5px solid ${C.border}`,
-    boxShadow: `0 16px 36px -8px ${C.deepRed}1f, 0 8px 24px -4px ${C.green}14`,
+    border: '1.5px solid rgba(212, 207, 255, 0.65)',
+    boxShadow: '0 22px 52px rgba(6, 9, 28, 0.48), 0 0 28px rgba(139, 126, 255, 0.16)',
     display: 'flex',
     flexDirection: 'column',
     animation: isLoaded ? `${cardEntrance} 0.55s ease-out ${delay} forwards` : 'none',
     opacity: isLoaded ? 1 : 0,
     transition: 'all 0.28s cubic-bezier(0.16, 1, 0.3, 1)',
-    '&::before': candyStrip,
+    '&::before': newYearCardStrip,
     '&:hover': {
-      transform: 'translateY(-3px)',
-      boxShadow: `0 20px 42px -8px ${C.deepRed}33, 0 12px 28px -4px ${C.green}20`,
+      transform: 'translateY(-2px)',
+      boxShadow: '0 26px 56px rgba(6, 9, 28, 0.56), 0 0 34px rgba(139, 126, 255, 0.24)',
     },
   });
 
@@ -1474,21 +1424,21 @@ export default function SignUpPage() {
         }
         sx={{
           height: 48,
-          borderRadius: '24px',
+          borderRadius: '9999px',
           textTransform: 'none',
-          fontWeight: 600,
+          fontWeight: 700,
           fontSize: '0.93rem',
-          color: C.deepRed,
-          borderColor: C.gold,
+          color: C.text,
+          borderColor: 'rgba(77, 69, 147, 0.36)',
           borderWidth: '1.5px',
           backgroundColor: '#ffffff',
-          boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
+          boxShadow: '0 2px 8px rgba(17, 21, 48, 0.06)',
           transition: 'all 0.25s ease',
           '&:hover': {
-            backgroundColor: '#fffdf2',
-            borderColor: C.goldDeep,
+            backgroundColor: C.lavenderSoft,
+            borderColor: C.red,
             transform: 'translateY(-1px)',
-            boxShadow: `0 6px 16px ${C.gold}55`,
+            boxShadow: '0 6px 16px rgba(77, 69, 147, 0.18)',
           },
         }}
       >
@@ -1526,7 +1476,7 @@ export default function SignUpPage() {
         variant="body2"
         sx={{ px: 1.5, color: C.red, fontSize: '0.78rem', fontWeight: 700, letterSpacing: 0.5 }}
       >
-        🎄 OR 🎄
+        ✨ OR ✨
       </Typography>
       <Divider sx={{ flexGrow: 1, borderColor: BORDER_GRAY }} />
     </Box>
@@ -1598,7 +1548,7 @@ export default function SignUpPage() {
             },
           }}
         >
-          {profilePreview ? '🎅 Change Profile Photo' : '🎁 Add Profile Photo'}
+          {profilePreview ? '✨ Change Profile Photo' : '📸 Add Profile Photo'}
         </Button>
       </Box>
 
@@ -1691,7 +1641,7 @@ export default function SignUpPage() {
                     width: 14,
                     height: 14,
                     borderRadius: '50%',
-                    border: `2px solid ${isSelected ? C.red : 'rgba(211, 47, 47, 0.3)'}`,
+                    border: `2px solid ${isSelected ? C.red : 'rgba(30, 58, 138, 0.3)'}`,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -1774,7 +1724,7 @@ export default function SignUpPage() {
           disabled={!isStep1Valid}
           sx={{ ...primaryButtonSx, mt: 1.5 }}
         >
-          Next 🎁
+          Next ✨
         </Button>
       )}
     </Box>
@@ -1941,7 +1891,7 @@ export default function SignUpPage() {
             disabled={!isStep2Valid}
             sx={{ ...primaryButtonSx, flex: 1 }}
           >
-            Next 🎁
+            Next ✨
           </Button>
         </Box>
       )}
@@ -1953,8 +1903,8 @@ export default function SignUpPage() {
             pt: 2,
             p: 1.5,
             borderRadius: '16px',
-            backgroundColor: `${C.green}08`,
-            border: `1px dashed ${C.green}55`,
+            backgroundColor: 'rgba(77, 69, 147, 0.06)',
+            border: '1px dashed rgba(77, 69, 147, 0.32)',
             display: 'flex',
             alignItems: 'center',
             gap: 1.2,
@@ -2083,7 +2033,7 @@ export default function SignUpPage() {
             Back
           </Button>
           <Button type="submit" variant="contained" disabled={!isStep3Valid} sx={{ ...primaryButtonSx, flex: 1 }}>
-            Register 🎄
+            Register 🎉
           </Button>
         </Box>
       ) : (
@@ -2094,7 +2044,7 @@ export default function SignUpPage() {
           disabled={!isStep3Valid}
           sx={{ ...primaryButtonSx, mt: 1 }}
         >
-          Register 🎄
+          Register 🎉
         </Button>
       )}
 
@@ -2161,17 +2111,18 @@ export default function SignUpPage() {
               width: 44,
               height: 44,
               borderRadius: '50%',
-              backgroundColor: 'rgba(255, 255, 255, 0.92)',
               backdropFilter: 'blur(12px)',
               WebkitBackdropFilter: 'blur(12px)',
-              color: C.red,
-              border: `1.5px solid ${C.gold}`,
-              boxShadow: '0 4px 16px rgba(183, 28, 28, 0.15)',
+              color: C.lavender,
+              border: '1px solid rgba(253, 224, 71, 0.45)',
+              backgroundColor: 'rgba(20, 23, 51, 0.72)',
+              boxShadow: '0 8px 24px rgba(6, 9, 28, 0.45)',
               transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
               '&:hover': {
-                backgroundColor: '#ffffff',
+                backgroundColor: 'rgba(77, 69, 147, 0.85)',
+                color: '#ffffff',
                 transform: 'translateY(-2px) scale(1.05)',
-                boxShadow: `0 8px 24px ${C.red}35`,
+                boxShadow: '0 10px 28px rgba(77, 69, 147, 0.45)',
               },
               '&:active': { transform: 'scale(0.96)' },
             }}
@@ -2195,7 +2146,7 @@ export default function SignUpPage() {
             alignItems: 'center',
             p: 0,
             width: '100%',
-            maxWidth: isDesktop ? { md: 1050, lg: 1220, xl: 1300 } : 440,
+            maxWidth: isDesktop ? { md: 1050, lg: 1220, xl: 1300 } : { xs: 440, sm: 560 },
             mx: 'auto',
             transition: 'max-width 0.3s ease',
           }}
@@ -2214,9 +2165,9 @@ export default function SignUpPage() {
               maxHeight: isCompactTopMode ? 64 : 0,
               opacity: isCompactTopMode ? 1 : 0,
               py: isCompactTopMode ? 1 : 0,
-              backgroundColor: 'rgba(255, 244, 248, 0.96)',
+              backgroundColor: 'rgba(20, 23, 51, 0.94)',
               backdropFilter: 'blur(12px)',
-              borderBottom: isCompactTopMode ? '1px solid rgba(216, 15, 93, 0.14)' : 'none',
+              borderBottom: isCompactTopMode ? '1px solid rgba(212, 207, 255, 0.18)' : 'none',
               borderRadius: '0 0 18px 18px',
               pointerEvents: 'none',
               transition: 'max-height 0.3s ease, opacity 0.25s ease, padding 0.3s ease',
@@ -2251,143 +2202,153 @@ export default function SignUpPage() {
               transition: 'max-height 0.35s ease, opacity 0.25s ease, transform 0.3s ease',
             }}
           >
-          {/* Holiday badge */}
-          <Box
-            sx={{
-              mb: 1,
-              px: 2,
-              py: 0.4,
-              borderRadius: '999px',
-              background: `linear-gradient(135deg, ${C.red} 0%, ${C.deepRed} 100%)`,
-              border: `1.5px solid ${C.gold}`,
-              animation: `${badgePulse} 2.4s ease-in-out infinite`,
-            }}
-          >
-            <Typography
-              sx={{
-                fontSize: { xs: '0.72rem', sm: '0.8rem' },
-                fontWeight: 700,
-                color: '#ffffff',
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-              }}
-            >
-              🎄 Merry Christmas ❄️
-            </Typography>
-          </Box>
-
-          {/* Logo */}
-          <Box
-            sx={{
-              position: 'relative',
-              width: { xs: 240, sm: 280, md: 300 },
-              height: { xs: 95, sm: 105, md: 115 },
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              mb: 1.5,
-              perspective: '1200px',
-              transformStyle: 'preserve-3d',
-            }}
-          >
+            {/* Holiday badge */}
             <Box
               sx={{
-                position: 'absolute',
-                bottom: 4,
-                left: '50%',
-                width: { xs: 150, sm: 190 },
-                height: 14,
-                borderRadius: '50%',
-                backgroundColor: C.red,
-                filter: 'blur(10px)',
-                animation: isLoaded ? `${shadowPulse} 4.2s ease-in-out infinite` : 'none',
+                mb: 1.4,
+                px: 2,
+                py: 0.45,
+                borderRadius: '999px',
+                background: 'rgba(212, 207, 255, 0.14)',
+                backdropFilter: 'blur(10px)',
+                border: '1px solid rgba(253, 224, 71, 0.52)',
+                animation: `${badgePulse} 2.4s ease-in-out infinite`,
               }}
-            />
+            >
+              <Typography
+                sx={{
+                  fontSize: { xs: '0.7rem', sm: '0.78rem' },
+                  fontWeight: 700,
+                  color: C.gold,
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase',
+                }}
+              >
+                ✨ Happy New Year 2027 ✨
+              </Typography>
+            </Box>
+
+            {/* Logo inside glowing lavender pill for sharp contrast on midnight sky */}
             <Box
               sx={{
                 position: 'relative',
-                width: '100%',
-                height: '100%',
+                width: { xs: 196, sm: 230, md: 250 },
+                height: { xs: 70, sm: 80, md: 88 },
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                mb: 1.4,
+                perspective: '1200px',
                 transformStyle: 'preserve-3d',
-                animation: isLoaded
-                  ? `${logoTumbleIn} 1.1s cubic-bezier(0.18, 0.75, 0.2, 1) forwards, ${logoFloat} 4.2s ease-in-out 1.1s infinite`
-                  : 'none',
-                opacity: isLoaded ? 1 : 0,
-                filter: `drop-shadow(0 14px 18px rgba(183, 28, 28, 0.2)) drop-shadow(0 0 16px ${C.gold}80)`,
               }}
             >
               <Box
-                component="img"
-                src={juiceeLogo}
-                alt="Juicy Christmas Logo"
                 sx={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'contain',
-                  zIndex: 2,
-                  userSelect: 'none',
-                  WebkitUserDrag: 'none',
-                  imageRendering: '-webkit-optimize-contrast',
-                  backfaceVisibility: 'hidden',
+                  position: 'absolute',
+                  bottom: 0,
+                  left: '50%',
+                  width: { xs: 130, sm: 165 },
+                  height: 12,
+                  borderRadius: '50%',
+                  backgroundColor: '#8b7eff',
+                  filter: 'blur(12px)',
+                  animation: isLoaded ? `${shadowPulse} 4.2s ease-in-out infinite` : 'none',
                 }}
               />
               <Box
                 sx={{
-                  position: 'absolute',
-                  top: '-10%',
-                  left: '-20%',
-                  width: '24%',
-                  height: '120%',
-                  background: 'linear-gradient(90deg, transparent, rgba(255,248,225,0.8), transparent)',
-                  filter: 'blur(4px)',
-                  transform: 'translateX(-160%) skewX(-18deg)',
-                  pointerEvents: 'none',
-                  zIndex: 3,
-                  animation: isLoaded ? `${logoLightSweep} 3s ease-in-out 1.2s infinite` : 'none',
+                  position: 'relative',
+                  width: '100%',
+                  height: '100%',
+                  px: 2.5,
+                  py: 1,
+                  borderRadius: '999px',
+                  background: 'linear-gradient(135deg, rgba(244, 242, 255, 0.96) 0%, rgba(212, 207, 255, 0.92) 100%)',
+                  border: '1.5px solid rgba(253, 224, 71, 0.55)',
+                  boxShadow: '0 10px 30px rgba(8, 10, 28, 0.45), 0 0 22px rgba(155, 146, 240, 0.3)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  transformStyle: 'preserve-3d',
+                  overflow: 'hidden',
+                  animation: isLoaded
+                    ? `${logoTumbleIn} 1.1s cubic-bezier(0.18, 0.75, 0.2, 1) forwards, ${logoFloat} 4.2s ease-in-out 1.1s infinite`
+                    : 'none',
+                  opacity: isLoaded ? 1 : 0,
                 }}
-              />
+              >
+                <Box
+                  component="img"
+                  src={juiceeLogo}
+                  alt="Juicy New Year 2027 Logo"
+                  sx={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'contain',
+                    zIndex: 2,
+                    userSelect: 'none',
+                    WebkitUserDrag: 'none',
+                    imageRendering: '-webkit-optimize-contrast',
+                    backfaceVisibility: 'hidden',
+                  }}
+                />
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    top: '-10%',
+                    left: '-20%',
+                    width: '24%',
+                    height: '120%',
+                    background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.75), transparent)',
+                    filter: 'blur(4px)',
+                    transform: 'translateX(-160%) skewX(-18deg)',
+                    pointerEvents: 'none',
+                    zIndex: 3,
+                    animation: isLoaded ? `${logoLightSweep} 3s ease-in-out 1.2s infinite` : 'none',
+                  }}
+                />
+              </Box>
             </Box>
-          </Box>
 
-          {/* Title */}
-          <Typography
-            component="h1"
-            variant="h4"
-            sx={{
-              mt: 0.5,
-              fontFamily: FONT_STACK,
-              fontWeight: 800,
-              letterSpacing: '-0.02em',
-              color: C.red,
-              textShadow: `0 2px 12px ${C.gold}90`,
-              fontSize: { xs: '1.9rem', sm: '2.25rem' },
-              textAlign: 'center',
-              animation: isLoaded ? `${subtleFadeIn} 0.7s ease-out 0.2s forwards` : 'none',
-              opacity: isLoaded ? 1 : 0,
-            }}
-          >
-            Create Account
-          </Typography>
+            {/* Title */}
+            <Typography
+              component="h1"
+              variant="h4"
+              sx={{
+                mt: 0.4,
+                fontFamily: NEW_YEAR_COLORS.serifFont,
+                fontWeight: 700,
+                letterSpacing: '0.01em',
+                background: 'linear-gradient(180deg, #f4f2ff 0%, #c4c0ff 55%, #9b92f0 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                filter: 'drop-shadow(0 4px 16px rgba(132, 128, 240, 0.35))',
+                fontSize: { xs: '1.95rem', sm: '2.35rem', md: '2.5rem' },
+                textAlign: 'center',
+                animation: isLoaded ? `${subtleFadeIn} 0.7s ease-out 0.2s forwards` : 'none',
+                opacity: isLoaded ? 1 : 0,
+              }}
+            >
+              Create Account
+            </Typography>
 
-          <Typography
-            sx={{
-              mt: 0.5,
-              color: C.green,
-              fontSize: { xs: '0.88rem', sm: '0.94rem' },
-              fontWeight: 600,
-              textAlign: 'center',
-              letterSpacing: 0.3,
-              animation: isLoaded ? `${subtleFadeIn} 0.7s ease-out 0.35s forwards` : 'none',
-              opacity: isLoaded ? 1 : 0,
-            }}
-          >
-            🎁 Join Juicy to connect with friends this holiday season 🎁
-          </Typography>
+            <Typography
+              sx={{
+                mt: 0.5,
+                color: 'rgba(220, 224, 255, 0.84)',
+                fontSize: { xs: '0.84rem', sm: '0.94rem' },
+                fontWeight: 500,
+                textAlign: 'center',
+                letterSpacing: 0.2,
+                maxWidth: 460,
+                animation: isLoaded ? `${subtleFadeIn} 0.7s ease-out 0.35s forwards` : 'none',
+                opacity: isLoaded ? 1 : 0,
+              }}
+            >
+              ✨ Celebrate New Year 2027 — create your account &amp; connect with friends! ✨
+            </Typography>
 
-          <CountdownPill days={daysToXmas} />
+            <CountdownPill days={daysToXmas} />
           </Box>
 
           {/* FORMS */}
@@ -2442,13 +2403,17 @@ export default function SignUpPage() {
               onFocus={handleMobileFieldFocus}
               onBlur={handleMobileFieldBlur}
               elevation={0}
-              sx={{ ...cardSx('0.1s'), width: '100%', mt: isCompactTopMode ? 1.5 : 2 }}
+              sx={{ ...cardSx('0.1s'), width: '100%', overflow: 'visible', mt: isCompactTopMode ? 1.5 : 3 }}
             >
+              <NewYear2027Candles
+                width={72}
+                style={{ top: -21, right: 20 }}
+              />
               {/* Step indicator */}
               <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mb: 2.5 }}>
                 <Typography
                   sx={{
-                    fontSize: '0.86rem',
+                    fontSize: { xs: '0.84rem', sm: '0.92rem' },
                     fontWeight: 700,
                     color: C.red,
                     mb: 1.2,
@@ -2456,14 +2421,14 @@ export default function SignUpPage() {
                     textAlign: 'center',
                   }}
                 >
-                  🎄 Step {currentStep} of 3 —{' '}
+                  ✨ Step {currentStep} of 3 —{' '}
                   {currentStep === 1
                     ? 'Name & Profile'
                     : currentStep === 2
                       ? 'Contact & Verification'
                       : 'Password & Security'}
                 </Typography>
-                <Box sx={{ display: 'flex', gap: 1, width: '100%', maxWidth: 260, justifyContent: 'center' }}>
+                <Box sx={{ display: 'flex', gap: 1, width: '100%', maxWidth: { xs: 260, sm: 340 }, justifyContent: 'center' }}>
                   {[1, 2, 3].map((s) => (
                     <Box
                       key={s}
@@ -2473,11 +2438,11 @@ export default function SignUpPage() {
                         borderRadius: 3,
                         background:
                           s === currentStep
-                            ? `repeating-linear-gradient(45deg, ${C.red}, ${C.red} 5px, #ffffff 5px, #ffffff 10px)`
+                            ? 'linear-gradient(90deg, #4d4593 0%, #9b92f0 55%, #fde08a 100%)'
                             : s < currentStep
                               ? C.emerald
-                              : 'rgba(211, 47, 47, 0.12)',
-                        boxShadow: s === currentStep ? `0 0 8px ${C.red}50` : 'none',
+                              : 'rgba(29, 44, 107, 0.14)',
+                        boxShadow: s === currentStep ? '0 0 10px rgba(155, 146, 240, 0.5)' : 'none',
                         transition: 'all 0.35s ease',
                       }}
                     />
@@ -2536,7 +2501,7 @@ export default function SignUpPage() {
         <DialogTitle
           sx={{ color: C.red, fontFamily: FONT_STACK, fontWeight: 700, textAlign: 'center', fontSize: '1.4rem' }}
         >
-          🎄 Select Country 🎄
+          ✨ Select Country ✨
         </DialogTitle>
         <DialogContent sx={{ p: 1.5, maxHeight: '60vh', overflowY: 'auto' }}>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -2750,7 +2715,7 @@ export default function SignUpPage() {
               textAlign: 'center',
             }}
           >
-            🎁 Kindly login to vibe with juicy 🎄
+            ✨ Kindly login to vibe with Juicy 2027 ✨
           </Typography>
         </DialogContent>
       </Dialog>
@@ -2792,7 +2757,7 @@ export default function SignUpPage() {
             py: 2,
           }}
         >
-          🎄 Terms & Conditions 🎄
+          ✨ Terms & Conditions ✨
         </DialogTitle>
         <DialogContent
           sx={{
@@ -2940,7 +2905,7 @@ export default function SignUpPage() {
             fontSize: '1.4rem',
           }}
         >
-          🎁 Enter Mobile Number
+          ✨ Enter Mobile Number
         </DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
           <Typography variant="body2" sx={{ color: TEXT_GRAY }}>

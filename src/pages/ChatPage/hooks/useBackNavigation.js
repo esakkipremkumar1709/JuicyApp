@@ -53,6 +53,9 @@ const useBackNavigation = ({
       } else if (showStickerDialog) {
         setShowStickerDialog(false);
         markHandled();
+      } else if (document.querySelector('[data-juicy-game-active="true"]')) {
+        // Active game arena handles its own back button & ignores left-to-right drag gestures
+        markHandled();
       } else if (selectedUser) {
         // Inside an open chat → go back to chat list
         handleBackToList();

@@ -27,7 +27,8 @@ import {
 import {
   Search as SearchIcon,
   Phone as PhoneIcon,
-  AutoAwesome as AutoAwesomeIcon,
+  Sync as SyncIcon,
+  EmojiEventsOutlined as TrophyIcon,
   Check as CheckIcon,
   Delete as DeleteIcon,
   ArrowBack as ArrowBackIcon,
@@ -37,9 +38,11 @@ import {
 import Yourmood from './Yourmood';
 import loveBotImg from './bot/jerry.gif';
 import logoImage from './logo/juicee2.png';
-import juicyGameImg from './X-mas/November_Bell_Pins.png';
+import festive2027LogoGif from './logo/juicy-christmas-new-year-2027 (1).gif';
+import juicyGameImg from './X-mas/Happy_New_Year_Gaming_Badge.png';
 import JuicyGameHub, { getOverallTopPlayer, getTop3Players, syncGlobalBoardWithDB } from './JuicyGameHub';
 import { getProfileImageSrc } from './utils/imageUtils';
+import { NewYear2027Candles, isNewYearThemeId, NEW_YEAR_COLORS } from './pages/ChatPage/festive/NewYearDecor';
 
 const loveBotUser = {
   _id: 'lovebot',
@@ -125,10 +128,10 @@ const ChristmasSnowfall = React.memo(() => (
       overflow: 'hidden',
       zIndex: -1,
       '@keyframes xmasSnowFall': {
-        '0%':   { transform: 'translate3d(0, -8vh, 0) rotate(0deg)' },
-        '25%':  { transform: 'translate3d(var(--sway), 28vh, 0) rotate(calc(var(--spin) * 0.25))' },
-        '50%':  { transform: 'translate3d(calc(var(--sway) * -0.6), 58vh, 0) rotate(calc(var(--spin) * 0.5))' },
-        '75%':  { transform: 'translate3d(var(--sway), 88vh, 0) rotate(calc(var(--spin) * 0.75))' },
+        '0%': { transform: 'translate3d(0, -8vh, 0) rotate(0deg)' },
+        '25%': { transform: 'translate3d(var(--sway), 28vh, 0) rotate(calc(var(--spin) * 0.25))' },
+        '50%': { transform: 'translate3d(calc(var(--sway) * -0.6), 58vh, 0) rotate(calc(var(--spin) * 0.5))' },
+        '75%': { transform: 'translate3d(var(--sway), 88vh, 0) rotate(calc(var(--spin) * 0.75))' },
         '100%': { transform: 'translate3d(0, 112vh, 0) rotate(var(--spin))' },
       },
       '& .xmas-flake': {
@@ -357,7 +360,8 @@ const ChatList = ({
   handleDeleteChats,
   onSignOut,
   hideJerryBot = false,
-  isChristmasTheme = false
+  isChristmasTheme = false,
+  isNewYearTheme
 }) => {
   const loveBotFabRef = useRef(null);
   const [showGameHub, setShowGameHub] = useState(false);
@@ -396,9 +400,9 @@ const ChatList = ({
         setBannerSlide(0);
         startBannerTimer(fresh);
       }
-    }).catch(() => {});
+    }).catch(() => { });
     return () => { alive = false; if (bannerTimerRef.current) clearInterval(bannerTimerRef.current); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showGameHub]); // refresh on mount + every time hub closes/opens
 
   // Refresh top-3 leaderboard on mount + every time hub closes/opens
@@ -436,11 +440,29 @@ const ChatList = ({
     return false;
   });
 
+  const [currentIsNewYear, setCurrentIsNewYear] = useState(() => {
+    if (isNewYearTheme) return true;
+    try {
+      const saved = localStorage.getItem('appTheme');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return isNewYearThemeId(parsed?.id);
+      }
+    } catch (e) { }
+    return false;
+  });
+
   useEffect(() => {
     if (typeof isChristmasTheme === 'boolean') {
       setCurrentIsChristmas(isChristmasTheme);
     }
   }, [isChristmasTheme]);
+
+  useEffect(() => {
+    if (typeof isNewYearTheme === 'boolean') {
+      setCurrentIsNewYear(isNewYearTheme);
+    }
+  }, [isNewYearTheme]);
 
   useEffect(() => {
     const handleThemeChanged = () => {
@@ -450,6 +472,7 @@ const ChatList = ({
           const parsed = JSON.parse(saved);
           const id = (parsed.id || '').toLowerCase();
           setCurrentIsChristmas(id.includes('christmas') || id.includes('xmas'));
+          setCurrentIsNewYear(isNewYearThemeId(id));
           const bg = parsed.colors?.background;
           if (bg && bg.startsWith('#')) {
             const hex = bg.replace('#', '').trim();
@@ -468,6 +491,7 @@ const ChatList = ({
   }, []);
 
   const activeIsChristmas = typeof isChristmasTheme === 'boolean' ? isChristmasTheme : currentIsChristmas;
+  const activeIsNewYear = !activeIsChristmas && (typeof isNewYearTheme === 'boolean' ? isNewYearTheme : currentIsNewYear);
 
   const blockedSet = React.useMemo(() => {
     const set = new Set();
@@ -605,15 +629,17 @@ const ChatList = ({
                  radial-gradient(2px 2px at 260px 180px, rgba(255,255,255,0.5), transparent),
                  radial-gradient(1.5px 1.5px at 320px 90px, rgba(255,215,0,0.55), transparent),
                  linear-gradient(180deg, #A81818 0%, #8C1010 100%)`
-              : (currentIsDark ? '#120f17' : 'var(--background-color, #fff7f9)'),
+              : (activeIsNewYear
+                ? 'linear-gradient(180deg, #e1e9fa 0%, #d4dff6 100%)'
+                : (currentIsDark ? '#120f17' : 'var(--background-color, #fff7f9)')),
             backgroundSize: activeIsChristmas ? '340px 240px, 340px 240px, 340px 240px, 340px 240px, 340px 240px, 100% 100%' : 'auto',
-            p: !isMobile ? 1.5 : 2,
+            p: !isMobile ? (activeIsNewYear ? 2 : 1.5) : 2,
             display: 'flex',
             flexDirection: 'column',
             height: '100%',
             overflow: 'hidden',
-            boxShadow: currentIsDark ? 'none' : '0px 4px 20px rgba(0, 0, 0, 0.04)',
-            borderRight: currentIsDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'
+            boxShadow: activeIsNewYear ? 'none' : (currentIsDark ? 'none' : '0px 4px 20px rgba(0, 0, 0, 0.04)'),
+            borderRight: activeIsNewYear ? `1.5px solid ${NEW_YEAR_COLORS.listBorder}` : (currentIsDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)')
           }}
         >
           {/* Christmas Falling Snow (animated) */}
@@ -661,11 +687,15 @@ const ChatList = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  mb: 2,
-                  pb: 1.5,
-                  borderBottom: activeIsChristmas ? '1px solid rgba(255, 215, 0, 0.25)' : (currentIsDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)')
+                  mb: activeIsNewYear ? 1.75 : 2,
+                  pb: activeIsNewYear ? 0.5 : 1.5,
+                  borderBottom: activeIsChristmas
+                    ? '1px solid rgba(255, 215, 0, 0.25)'
+                    : (activeIsNewYear
+                      ? 'none'
+                      : (currentIsDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'))
                 }}>
-                  {activeIsChristmas ? (
+                  {activeIsNewYear ? (
                     <Box
                       role="button"
                       tabIndex={0}
@@ -683,13 +713,13 @@ const ChatList = ({
                       sx={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 0.75,
-                        px: 1.5,
-                        py: 0.5,
+                        gap: 0.65,
+                        px: 1.35,
+                        py: 0.3,
                         borderRadius: '999px',
-                        background: 'linear-gradient(180deg, #ffffff 0%, #fff9ee 100%)',
-                        border: '1.5px solid rgba(255, 255, 255, 0.95)',
-                        boxShadow: '0 4px 14px rgba(0,0,0,0.25), inset 0 1px 2px rgba(255,255,255,0.9), inset 0 -2px 4px rgba(0,0,0,0.06)',
+                        background: 'linear-gradient(180deg, #fff6f9 0%, #f1f0fc 100%)',
+                        border: '1.5px solid rgba(92, 83, 181, 0.28)',
+                        boxShadow: '0 4px 14px rgba(48, 43, 108, 0.12), inset 0 1px 2px rgba(255,255,255,0.95)',
                         position: 'relative',
                         overflow: 'hidden',
                         cursor: 'pointer',
@@ -710,7 +740,8 @@ const ChatList = ({
                           background: 'linear-gradient(120deg, transparent, rgba(255,255,255,0.55), transparent)',
                           transform: 'skewX(-20deg)',
                           animation: 'logoShine 4s ease-in-out infinite',
-                          pointerEvents: 'none'
+                          pointerEvents: 'none',
+                          zIndex: 2
                         },
                         '@keyframes logoShine': {
                           '0%': { left: '-60%' },
@@ -718,21 +749,125 @@ const ChatList = ({
                         }
                       }}
                     >
-                      <HollySprig size={18} style={{ transform: 'rotate(-25deg)' }} />
+                      <Box
+                        component="svg"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                        sx={{ width: 14, height: 14, flexShrink: 0, position: 'relative', zIndex: 1 }}
+                      >
+                        <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8Z" fill="#685ec2" />
+                      </Box>
                       <Box
                         component="img"
-                        src={logoImage}
-                        alt="Juicy"
+                        src={festive2027LogoGif}
+                        alt="Juicy 2027"
                         sx={{
-                          height: 34,
+                          height: 42,
                           width: 'auto',
                           display: 'block',
-                          filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.25))',
+                          borderRadius: '999px',
+                          objectFit: 'contain',
                           position: 'relative',
-                          zIndex: 1
+                          zIndex: 1,
+                          WebkitMaskImage: 'radial-gradient(ellipse 96% 92% at center, #000 78%, transparent 100%)',
+                          maskImage: 'radial-gradient(ellipse 96% 92% at center, #000 78%, transparent 100%)'
                         }}
                       />
-                      <HollySprig size={18} style={{ transform: 'rotate(25deg)' }} />
+                      <Box
+                        component="svg"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                        sx={{ width: 14, height: 14, flexShrink: 0, position: 'relative', zIndex: 1 }}
+                      >
+                        <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8Z" fill="#8b82e6" />
+                      </Box>
+                    </Box>
+                  ) : activeIsChristmas ? (
+                    <Box
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => {
+                        if (setShowGestureOverlay) setShowGestureOverlay(true);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          if (setShowGestureOverlay) setShowGestureOverlay(true);
+                        }
+                      }}
+                      aria-label="Open gesture drawing"
+                      title="Tap to draw gesture to open chat"
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 0.65,
+                        px: 1.35,
+                        py: 0.3,
+                        borderRadius: '999px',
+                        background: 'linear-gradient(180deg, #fff6f9 0%, #ffe6ed 100%)',
+                        border: '2px solid rgba(255, 255, 255, 0.96)',
+                        boxShadow: '0 4px 14px rgba(0,0,0,0.26), 0 0 0 1px rgba(212, 175, 55, 0.45), inset 0 1px 2px rgba(255,255,255,0.95)',
+                        position: 'relative',
+                        overflow: 'hidden',
+                        cursor: 'pointer',
+                        transition: 'transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease',
+                        '&:hover': {
+                          transform: 'scale(1.04)'
+                        },
+                        '&:active': {
+                          transform: 'scale(0.96)'
+                        },
+                        '&::after': {
+                          content: '""',
+                          position: 'absolute',
+                          top: 0,
+                          left: '-60%',
+                          width: '40%',
+                          height: '100%',
+                          background: 'linear-gradient(120deg, transparent, rgba(255,255,255,0.55), transparent)',
+                          transform: 'skewX(-20deg)',
+                          animation: 'logoShine 4s ease-in-out infinite',
+                          pointerEvents: 'none',
+                          zIndex: 2
+                        },
+                        '@keyframes logoShine': {
+                          '0%': { left: '-60%' },
+                          '60%, 100%': { left: '130%' }
+                        }
+                      }}
+                    >
+                      <Box
+                        component="svg"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                        sx={{ width: 15, height: 15, flexShrink: 0, position: 'relative', zIndex: 1 }}
+                      >
+                        <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8Z" fill="#d97706" />
+                      </Box>
+                      <Box
+                        component="img"
+                        src={festive2027LogoGif}
+                        alt="Juicy 2027"
+                        sx={{
+                          height: 42,
+                          width: 'auto',
+                          display: 'block',
+                          borderRadius: '999px',
+                          objectFit: 'contain',
+                          position: 'relative',
+                          zIndex: 1,
+                          WebkitMaskImage: 'radial-gradient(ellipse 96% 92% at center, #000 78%, transparent 100%)',
+                          maskImage: 'radial-gradient(ellipse 96% 92% at center, #000 78%, transparent 100%)'
+                        }}
+                      />
+                      <Box
+                        component="svg"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                        sx={{ width: 15, height: 15, flexShrink: 0, position: 'relative', zIndex: 1 }}
+                      >
+                        <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8Z" fill="#db2777" />
+                      </Box>
                     </Box>
                   ) : (
                     <Box
@@ -811,17 +946,19 @@ const ChatList = ({
                     <IconButton
                       onClick={handleMenuOpen}
                       sx={{
-                        color: currentIsDark ? '#cbd5e1' : '#64748b',
-                        bgcolor: currentIsDark ? 'rgba(255, 255, 255, 0.06)' : 'var(--surface-color, rgba(255, 255, 255, 0.8))',
-                        boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-                        border: currentIsDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(125, 125, 125, 0.15)',
+                        width: activeIsNewYear ? 36 : 'auto',
+                        height: activeIsNewYear ? 36 : 'auto',
+                        color: activeIsNewYear ? '#4d5078' : (currentIsDark ? '#cbd5e1' : '#64748b'),
+                        bgcolor: activeIsNewYear ? '#eef2fc' : (currentIsDark ? 'rgba(255, 255, 255, 0.06)' : 'var(--surface-color, rgba(255, 255, 255, 0.8))'),
+                        boxShadow: activeIsNewYear ? '0 2px 6px rgba(25, 38, 92, 0.12)' : '0 2px 8px rgba(0,0,0,0.04)',
+                        border: activeIsNewYear ? `1.5px solid ${NEW_YEAR_COLORS.cardBorder}` : (currentIsDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(125, 125, 125, 0.15)'),
                         '&:hover': {
-                          bgcolor: currentIsDark ? 'rgba(255, 255, 255, 0.1)' : 'var(--background-color, rgba(255, 240, 246, 0.95))',
-                          color: 'var(--primary-color, #ff4081)'
+                          bgcolor: activeIsNewYear ? '#dedef2' : (currentIsDark ? 'rgba(255, 255, 255, 0.1)' : 'var(--background-color, rgba(255, 240, 246, 0.95))'),
+                          color: activeIsNewYear ? NEW_YEAR_COLORS.accent : 'var(--primary-color, #ff4081)'
                         }
                       }}
                     >
-                      <MoreVertIcon />
+                      <MoreVertIcon sx={activeIsNewYear ? { fontSize: 19, transform: 'rotate(90deg)' } : {}} />
                     </IconButton>
                     <Menu
                       anchorEl={menuAnchorEl}
@@ -886,32 +1023,32 @@ const ChatList = ({
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
-                        <SearchIcon sx={{ color: activeIsChristmas ? '#b8860b' : 'var(--primary-color, #ff4081)', fontSize: 22 }} />
+                        <SearchIcon sx={{ color: activeIsChristmas ? '#b8860b' : (activeIsNewYear ? '#8d92b6' : 'var(--primary-color, #ff4081)'), fontSize: activeIsNewYear ? 19 : 22 }} />
                       </InputAdornment>
                     ),
                     sx: {
-                      borderRadius: '28px',
-                      bgcolor: activeIsChristmas ? '#FFF9EE' : (currentIsDark ? 'rgba(255, 255, 255, 0.05)' : 'var(--surface-color, rgba(255, 255, 255, 0.95))'),
+                      borderRadius: activeIsNewYear ? '13px' : '28px',
+                      bgcolor: activeIsChristmas ? '#FFF9EE' : (activeIsNewYear ? '#ffffff' : (currentIsDark ? 'rgba(255, 255, 255, 0.05)' : 'var(--surface-color, rgba(255, 255, 255, 0.95))')),
                       backdropFilter: 'blur(12px)',
-                      color: activeIsChristmas ? '#1c1917' : 'var(--text-color, #1e293b)',
-                      boxShadow: activeIsChristmas ? '0 2px 8px rgba(0,0,0,0.1)' : (currentIsDark ? '0 4px 16px rgba(0,0,0,0.25)' : '0 4px 16px rgba(0, 0, 0, 0.04)'),
+                      color: activeIsChristmas ? '#1c1917' : (activeIsNewYear ? NEW_YEAR_COLORS.navyText : 'var(--text-color, #1e293b)'),
+                      boxShadow: activeIsChristmas ? '0 2px 8px rgba(0,0,0,0.1)' : (activeIsNewYear ? '0 3px 10px rgba(25, 38, 92, 0.1)' : (currentIsDark ? '0 4px 16px rgba(0,0,0,0.25)' : '0 4px 16px rgba(0, 0, 0, 0.04)')),
                       transition: 'all 0.2s ease',
                       '& .MuiOutlinedInput-notchedOutline': {
-                        borderColor: activeIsChristmas ? 'rgba(230, 207, 155, 0.5)' : (currentIsDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(125, 125, 125, 0.2)'),
-                        borderWidth: '1px'
+                        borderColor: activeIsChristmas ? 'rgba(230, 207, 155, 0.5)' : (activeIsNewYear ? 'rgba(29, 44, 107, 0.4)' : (currentIsDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(125, 125, 125, 0.2)')),
+                        borderWidth: activeIsNewYear ? '1.5px' : '1px'
                       },
                       '&:hover .MuiOutlinedInput-notchedOutline': {
-                        borderColor: activeIsChristmas ? '#d4af37' : 'var(--primary-color, #ff6595)'
+                        borderColor: activeIsChristmas ? '#d4af37' : (activeIsNewYear ? '#1f2e70' : 'var(--primary-color, #ff6595)')
                       },
                       '&.Mui-focused': {
-                        boxShadow: activeIsChristmas ? '0 4px 12px rgba(0,0,0,0.15)' : (currentIsDark ? '0 6px 22px rgba(0,0,0,0.4)' : '0 6px 22px rgba(0, 0, 0, 0.1)')
+                        boxShadow: activeIsChristmas ? '0 4px 12px rgba(0,0,0,0.15)' : (activeIsNewYear ? '0 4px 14px rgba(29, 44, 107, 0.2)' : (currentIsDark ? '0 6px 22px rgba(0,0,0,0.4)' : '0 6px 22px rgba(0, 0, 0, 0.1)'))
                       },
                       '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-                        borderColor: activeIsChristmas ? '#d4af37' : 'var(--primary-color, #ff4081)',
-                        borderWidth: '1.5px'
+                        borderColor: activeIsChristmas ? '#d4af37' : (activeIsNewYear ? '#1b2866' : 'var(--primary-color, #ff4081)'),
+                        borderWidth: activeIsNewYear ? '1.8px' : '1.5px'
                       },
                       '& input::placeholder': {
-                        color: activeIsChristmas ? '#8c7355' : (currentIsDark ? '#64748b' : '#94a3b8'),
+                        color: activeIsChristmas ? '#8c7355' : (activeIsNewYear ? '#9499bc' : (currentIsDark ? '#64748b' : '#94a3b8')),
                         fontWeight: 500,
                         opacity: 1
                       }
@@ -929,33 +1066,45 @@ const ChatList = ({
                         }
                       }}
                       aria-label="sync contacts"
-                      startIcon={<PhoneIcon sx={{ fontSize: { xs: 16, sm: 18 }, color: activeIsChristmas ? '#FFD700' : '#ffffff', transform: activeIsChristmas ? 'rotate(-10deg)' : 'none' }} />}
+                      startIcon={activeIsNewYear
+                        ? <SyncIcon sx={{ fontSize: 17, color: '#ffffff' }} />
+                        : <PhoneIcon sx={{ fontSize: { xs: 16, sm: 18 }, color: activeIsChristmas ? '#FFD700' : '#ffffff', transform: activeIsChristmas ? 'rotate(-10deg)' : 'none' }} />}
                       sx={{
                         height: 40,
-                        px: { xs: 1.6, sm: 2.2 },
-                        borderRadius: '24px',
+                        px: activeIsNewYear ? 1.7 : { xs: 1.6, sm: 2.2 },
+                        borderRadius: activeIsNewYear ? '12px' : '24px',
                         textTransform: 'none',
-                        fontWeight: 750,
-                        fontSize: { xs: '0.84rem', sm: '0.9rem' },
+                        fontWeight: 700,
+                        fontSize: activeIsNewYear ? '0.82rem' : { xs: '0.84rem', sm: '0.9rem' },
                         whiteSpace: 'nowrap',
                         flexShrink: 0,
                         background: activeIsChristmas
                           ? 'linear-gradient(180deg, #1fb35d 0%, #0d7a3b 50%, #06401f 100%) !important'
-                          : 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%)) !important',
+                          : (activeIsNewYear
+                            ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%) !important'
+                            : 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%)) !important'),
                         color: '#ffffff !important',
-                        border: activeIsChristmas ? '1.5px solid rgba(190, 255, 215, 0.7)' : '1.5px solid rgba(255, 255, 255, 0.4)',
+                        border: activeIsChristmas
+                          ? '1.5px solid rgba(190, 255, 215, 0.7)'
+                          : (activeIsNewYear ? '1.5px solid #1d2c6b' : '1.5px solid rgba(255, 255, 255, 0.4)'),
                         boxShadow: activeIsChristmas
                           ? '0 4px 14px rgba(0,0,0,0.35), inset 0 1px 2px rgba(255,255,255,0.35)'
-                          : '0 4px 14px rgba(var(--primary-rgb, 240, 98, 146), 0.35), inset 0 1px 2px rgba(255,255,255,0.45)',
-                        textShadow: activeIsChristmas ? '0 1px 2px rgba(0,0,0,0.35)' : '0 1px 2px rgba(0,0,0,0.2)',
+                          : (activeIsNewYear
+                            ? '0 4px 12px rgba(68, 60, 134, 0.28)'
+                            : '0 4px 14px rgba(var(--primary-rgb, 240, 98, 146), 0.35), inset 0 1px 2px rgba(255,255,255,0.45)'),
+                        textShadow: activeIsChristmas ? '0 1px 2px rgba(0,0,0,0.35)' : (activeIsNewYear ? 'none' : '0 1px 2px rgba(0,0,0,0.2)'),
                         transition: 'all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
                         '&:hover': {
-                          transform: 'translateY(-2px) scale(1.03)',
-                          boxShadow: activeIsChristmas ? '0 6px 18px rgba(0,0,0,0.4)' : '0 6px 20px rgba(var(--primary-rgb, 240, 98, 146), 0.5)',
+                          transform: activeIsNewYear ? 'translateY(-1px)' : 'translateY(-2px) scale(1.03)',
+                          boxShadow: activeIsChristmas
+                            ? '0 6px 18px rgba(0,0,0,0.4)'
+                            : (activeIsNewYear ? '0 6px 16px rgba(68, 60, 134, 0.36)' : '0 6px 20px rgba(var(--primary-rgb, 240, 98, 146), 0.5)'),
                           background: activeIsChristmas
                             ? 'linear-gradient(180deg, #2fc76d 0%, #109148 50%, #07502a 100%) !important'
-                            : 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%)) !important',
-                          ...(activeIsChristmas ? {} : { filter: 'brightness(1.06)' })
+                            : (activeIsNewYear
+                              ? 'linear-gradient(135deg, #6258b2 0%, #4d4593 100%) !important'
+                              : 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%)) !important'),
+                          ...(activeIsChristmas || activeIsNewYear ? {} : { filter: 'brightness(1.06)' })
                         },
                         '&:active': {
                           transform: 'scale(0.96)'
@@ -999,9 +1148,9 @@ const ChatList = ({
                       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setHubInitialView('leaderboard'); setShowGameHub(true); } }}
                       key={bannerSlide}
                       sx={{
-                        display: 'flex', alignItems: 'center', gap: 1,
-                        px: 1.2, py: 0.9, minHeight: 52,
-                        borderRadius: '18px', cursor: 'pointer', userSelect: 'none',
+                        display: 'flex', alignItems: 'center', gap: activeIsNewYear ? 0.8 : 1,
+                        px: activeIsNewYear ? 1 : 1.2, py: 0.9, minHeight: 52,
+                        borderRadius: activeIsNewYear ? '16px' : '18px', cursor: 'pointer', userSelect: 'none',
                         position: 'relative', overflow: 'hidden',
                         background: activeIsChristmas
                           ? (bannerSlide === 0
@@ -1009,23 +1158,29 @@ const ChatList = ({
                             : bannerSlide === 1
                               ? 'linear-gradient(135deg,#6b2f00 0%,#9e4a0a 55%,#6b2f00 100%)'
                               : 'linear-gradient(135deg,#1a3a1a 0%,#2e6b2e 55%,#1a3a1a 100%)')
-                          : (bannerSlide === 0
-                            ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))'
-                            : bannerSlide === 1
-                              ? (currentIsDark
-                                ? 'linear-gradient(135deg, rgba(var(--primary-rgb, 240, 98, 146), 0.34) 0%, rgba(var(--primary-rgb, 240, 98, 146), 0.16) 100%)'
-                                : 'linear-gradient(135deg, #ffffff 0%, rgba(var(--primary-rgb, 240, 98, 146), 0.18) 50%, rgba(var(--primary-rgb, 240, 98, 146), 0.34) 100%)')
-                              : (currentIsDark
-                                ? 'linear-gradient(135deg, rgba(var(--primary-rgb, 240, 98, 146), 0.22) 0%, rgba(255, 255, 255, 0.06) 100%)'
-                                : 'linear-gradient(135deg, var(--surface-color, #ffffff) 0%, rgba(var(--primary-rgb, 240, 98, 146), 0.16) 100%)')),
-                        color: activeIsChristmas ? '#fff' : (bannerSlide === 0 ? '#ffffff' : (currentIsDark ? '#ffffff' : 'var(--text-color, #2b1f26)')),
-                        textShadow: !activeIsChristmas && bannerSlide === 0 ? '0 1px 2px rgba(0,0,0,0.16)' : 'none',
+                          : (activeIsNewYear
+                            ? 'linear-gradient(135deg, #4b4391 0%, #584fa3 60%, #463f87 100%)'
+                            : (bannerSlide === 0
+                              ? 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))'
+                              : bannerSlide === 1
+                                ? (currentIsDark
+                                  ? 'linear-gradient(135deg, rgba(var(--primary-rgb, 240, 98, 146), 0.34) 0%, rgba(var(--primary-rgb, 240, 98, 146), 0.16) 100%)'
+                                  : 'linear-gradient(135deg, #ffffff 0%, rgba(var(--primary-rgb, 240, 98, 146), 0.18) 50%, rgba(var(--primary-rgb, 240, 98, 146), 0.34) 100%)')
+                                : (currentIsDark
+                                  ? 'linear-gradient(135deg, rgba(var(--primary-rgb, 240, 98, 146), 0.22) 0%, rgba(255, 255, 255, 0.06) 100%)'
+                                  : 'linear-gradient(135deg, var(--surface-color, #ffffff) 0%, rgba(var(--primary-rgb, 240, 98, 146), 0.16) 100%)'))),
+                        color: (activeIsChristmas || activeIsNewYear) ? '#fff' : (bannerSlide === 0 ? '#ffffff' : (currentIsDark ? '#ffffff' : 'var(--text-color, #2b1f26)')),
+                        textShadow: !(activeIsChristmas || activeIsNewYear) && bannerSlide === 0 ? '0 1px 2px rgba(0,0,0,0.16)' : 'none',
                         border: activeIsChristmas
                           ? (bannerSlide === 0 ? '1.5px solid rgba(255,215,0,0.75)' : bannerSlide === 1 ? '1.5px solid rgba(255,200,120,0.6)' : '1.5px solid rgba(100,220,100,0.5)')
-                          : (bannerSlide === 0 ? '1.5px solid rgba(255,255,255,0.45)' : bannerSlide === 1 ? '1.5px solid rgba(var(--primary-rgb, 240, 98, 146), 0.45)' : '1.5px solid rgba(var(--primary-rgb, 240, 98, 146), 0.3)'),
+                          : (activeIsNewYear
+                            ? '1.5px solid rgba(25, 38, 92, 0.45)'
+                            : (bannerSlide === 0 ? '1.5px solid rgba(255,255,255,0.45)' : bannerSlide === 1 ? '1.5px solid rgba(var(--primary-rgb, 240, 98, 146), 0.45)' : '1.5px solid rgba(var(--primary-rgb, 240, 98, 146), 0.3)')),
                         boxShadow: activeIsChristmas
                           ? '0 4px 14px rgba(0,0,0,0.35)'
-                          : (bannerSlide === 0 ? '0 4px 14px rgba(var(--primary-rgb, 240, 98, 146), 0.35)' : bannerSlide === 1 ? '0 4px 14px rgba(var(--primary-rgb, 240, 98, 146), 0.2)' : '0 4px 14px rgba(var(--primary-rgb, 240, 98, 146), 0.14)'),
+                          : (activeIsNewYear
+                            ? '0 6px 18px rgba(61, 53, 128, 0.26)'
+                            : (bannerSlide === 0 ? '0 4px 14px rgba(var(--primary-rgb, 240, 98, 146), 0.35)' : bannerSlide === 1 ? '0 4px 14px rgba(var(--primary-rgb, 240, 98, 146), 0.2)' : '0 4px 14px rgba(var(--primary-rgb, 240, 98, 146), 0.14)')),
                         transition: 'transform .2s ease, box-shadow .2s ease',
                         '&:hover': { transform: 'translateY(-1px) scale(1.01)' },
                         '&:active': { transform: 'scale(0.98)' },
@@ -1039,40 +1194,60 @@ const ChatList = ({
                         '@media (prefers-reduced-motion: reduce)': { '&::after': { animation: 'none', display: 'none' }, animation: 'none' },
                       }}
                     >
-                      {/* Rank medal */}
-                      <Box sx={{ fontSize: 22, lineHeight: 1, flexShrink: 0 }}>{RANK_MEDALS[bannerSlide]}</Box>
-
-                      {/* Avatar */}
-                      <Avatar
-                        src={getProfileImageSrc(p.profilePic) || undefined}
-                        sx={{
-                          width: 32, height: 32, flexShrink: 0,
-                          border: activeIsChristmas
-                            ? (bannerSlide === 0 ? '2px solid #ffd700' : bannerSlide === 1 ? '2px solid #c0c0c0' : '2px solid #cd7f32')
-                            : (bannerSlide === 0 ? '2px solid rgba(255,255,255,0.9)' : '2px solid rgba(var(--primary-rgb, 240, 98, 146), 0.7)'),
-                        }}
-                      >
-                        {(p.username || '?').charAt(0).toUpperCase()}
-                      </Avatar>
+                      {/* Rank medal / trophy icon */}
+                      {activeIsNewYear ? (
+                        <Box
+                          sx={{
+                            width: 30,
+                            height: 30,
+                            borderRadius: '50%',
+                            bgcolor: 'rgba(255,255,255,0.14)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <TrophyIcon sx={{ fontSize: 16, color: '#e9e7ff' }} />
+                        </Box>
+                      ) : (
+                        <>
+                          <Box sx={{ fontSize: 22, lineHeight: 1, flexShrink: 0 }}>{RANK_MEDALS[bannerSlide]}</Box>
+                          {/* Avatar */}
+                          <Avatar
+                            src={getProfileImageSrc(p.profilePic) || undefined}
+                            sx={{
+                              width: 32, height: 32, flexShrink: 0,
+                              border: activeIsChristmas
+                                ? (bannerSlide === 0 ? '2px solid #ffd700' : bannerSlide === 1 ? '2px solid #c0c0c0' : '2px solid #cd7f32')
+                                : (bannerSlide === 0 ? '2px solid rgba(255,255,255,0.9)' : '2px solid rgba(var(--primary-rgb, 240, 98, 146), 0.7)'),
+                            }}
+                          >
+                            {(p.username || '?').charAt(0).toUpperCase()}
+                          </Avatar>
+                        </>
+                      )}
 
                       {/* Name + label */}
                       <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography sx={{ fontSize: '0.62rem', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', opacity: 0.82, lineHeight: 1.1 }}>
-                          {RANK_LABELS[bannerSlide]}
+                        <Typography sx={{ fontSize: activeIsNewYear ? '0.58rem' : '0.62rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', opacity: 0.78, lineHeight: 1.1 }}>
+                          {activeIsNewYear
+                            ? (bannerSlide === 0 ? 'Overall #1' : bannerSlide === 1 ? 'Runner-up' : 'Third Place')
+                            : RANK_LABELS[bannerSlide]}
                         </Typography>
-                        <Typography noWrap sx={{ fontSize: '0.9rem', fontWeight: 800, lineHeight: 1.25 }}>
+                        <Typography noWrap sx={{ fontSize: activeIsNewYear ? '0.86rem' : '0.9rem', fontWeight: 700, lineHeight: 1.25 }}>
                           {p.username || 'Player'}
                         </Typography>
                       </Box>
 
                       {/* Stats */}
                       <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
-                        <Typography sx={{ fontSize: '0.74rem', fontWeight: 800, lineHeight: 1.2 }}>
+                        <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, lineHeight: 1.2 }}>
                           {p.wins > 0
-                            ? `🏆 ${p.wins} ${p.wins === 1 ? 'win' : 'wins'}`
-                            : `🎖 ${p.top3} top-3`}
+                            ? (activeIsNewYear ? `${p.wins} ${p.wins === 1 ? 'win' : 'wins'}` : `🏆 ${p.wins} ${p.wins === 1 ? 'win' : 'wins'}`)
+                            : (activeIsNewYear ? `${p.top3} top-3` : `🎖 ${p.top3} top-3`)}
                         </Typography>
-                        <Typography sx={{ fontSize: '0.65rem', fontWeight: 600, opacity: 0.88, lineHeight: 1.2 }}>
+                        <Typography sx={{ fontSize: '0.64rem', fontWeight: 500, opacity: 0.78, lineHeight: 1.2 }}>
                           {Number(p.points ?? p.bestScore).toLocaleString()} pts
                         </Typography>
                       </Box>
@@ -1095,8 +1270,8 @@ const ChatList = ({
                             cursor: 'pointer',
                             transition: 'width 0.3s ease, background 0.3s ease',
                             background: i === bannerSlide
-                              ? (activeIsChristmas ? '#FFD700' : 'var(--primary-color, #f06292)')
-                              : (activeIsChristmas ? 'rgba(255,215,0,0.35)' : (currentIsDark ? 'rgba(255,255,255,0.22)' : 'rgba(var(--primary-rgb, 240, 98, 146), 0.28)')),
+                              ? (activeIsChristmas ? '#FFD700' : (activeIsNewYear ? NEW_YEAR_COLORS.accent : 'var(--primary-color, #f06292)'))
+                              : (activeIsChristmas ? 'rgba(255,215,0,0.35)' : (activeIsNewYear ? 'rgba(79, 70, 153, 0.22)' : (currentIsDark ? 'rgba(255,255,255,0.22)' : 'rgba(var(--primary-rgb, 240, 98, 146), 0.28)'))),
                           }}
                         />
                       ))}
@@ -1164,6 +1339,21 @@ const ChatList = ({
             </Tooltip>
           </Box>
 
+          {/* Chats Section Heading (New Year 2027 layout) */}
+          {activeIsNewYear && selectedMemberIds.size === 0 && (
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                px: 0.5,
+                mb: 1,
+                mt: 0.25,
+              }}
+            >
+            </Box>
+          )}
+
           {/* Daily mood row — hidden from chat list UI, logic preserved */}
           <Box sx={{ display: 'none' }}>
             <Yourmood
@@ -1195,9 +1385,9 @@ const ChatList = ({
             scrollbarWidth: 'none',
             msOverflowStyle: 'none'
           }}>
-            <List sx={{ pt: 0 }}>
+            <List sx={{ pt: activeIsNewYear ? 1.5 : 0 }}>
               {visibleMembers.map((member, index) => (
-                <ListItem key={member._id || member.username || index} sx={{ mb: !isMobile ? 1 : 1.5 }} disablePadding>
+                <ListItem key={member._id || member.username || index} sx={{ mb: activeIsNewYear ? (!isMobile ? 1.7 : 2) : (!isMobile ? 1 : 1.5) }} disablePadding>
                   <ListItemButton
                     onClick={() => handleItemClick(member)}
                     onMouseDown={(e) => handleStart(e, member)}
@@ -1208,32 +1398,36 @@ const ChatList = ({
                     onTouchMove={handleCancel}
                     onContextMenu={(e) => e.preventDefault()}
                     sx={{
-                      borderRadius: '22px',
-                      px: !isMobile ? 1.75 : 2,
-                      py: !isMobile ? 1.2 : 1.4,
+                      borderRadius: activeIsNewYear ? '14px' : '22px',
+                      px: !isMobile ? (activeIsNewYear ? 1.4 : 1.75) : 2,
+                      py: !isMobile ? (activeIsNewYear ? 1.05 : 1.2) : 1.4,
                       bgcolor: selectedMemberIds.has(String(member._id))
                         ? (currentIsDark ? 'rgba(255, 255, 255, 0.12) !important' : 'rgba(125, 125, 125, 0.12) !important')
-                        : (activeIsChristmas ? '#FFF9EE' : (currentIsDark ? 'rgba(255, 255, 255, 0.04)' : 'var(--surface-color, rgba(255, 255, 255, 0.92))')),
+                        : (activeIsChristmas ? '#FFF9EE' : (activeIsNewYear ? '#ffffff' : (currentIsDark ? 'rgba(255, 255, 255, 0.04)' : 'var(--surface-color, rgba(255, 255, 255, 0.92))'))),
                       backdropFilter: 'blur(12px)',
                       border: selectedMemberIds.has(String(member._id))
-                        ? '1.5px solid var(--primary-color, #ff4081)'
+                        ? `1.5px solid ${activeIsNewYear ? '#1d2c6b' : 'var(--primary-color, #ff4081)'}`
                         : (activeIsChristmas
                           ? '1px solid rgba(255, 255, 255, 0.85)'
-                          : (currentIsDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)')),
+                          : (activeIsNewYear
+                            ? '1.5px solid rgba(29, 44, 107, 0.34)'
+                            : (currentIsDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'))),
                       boxShadow: selectedMemberIds.has(String(member._id))
                         ? '0 6px 20px rgba(0, 0, 0, 0.2), inset 0 1px 1px rgba(255,255,255,0.6)'
                         : (activeIsChristmas
                           ? '0 4px 14px rgba(0, 0, 0, 0.18)'
-                          : '0 4px 16px rgba(0, 0, 0, 0.04)'),
+                          : (activeIsNewYear
+                            ? '0 3px 10px rgba(25, 38, 92, 0.09)'
+                            : '0 4px 16px rgba(0, 0, 0, 0.04)')),
                       '&:hover': {
                         bgcolor: activeIsChristmas
                           ? '#FFFDF5'
-                          : (currentIsDark ? 'rgba(255, 255, 255, 0.07)' : 'var(--surface-color, rgba(255, 248, 251, 0.98))'),
-                        transform: 'translateY(-2px)',
+                          : (activeIsNewYear ? '#f7f9ff' : (currentIsDark ? 'rgba(255, 255, 255, 0.07)' : 'var(--surface-color, rgba(255, 248, 251, 0.98))')),
+                        transform: activeIsNewYear ? 'translateY(-1px)' : 'translateY(-2px)',
                         boxShadow: activeIsChristmas
                           ? '0 8px 24px rgba(0, 0, 0, 0.25)'
-                          : '0 8px 24px rgba(0, 0, 0, 0.08)',
-                        borderColor: activeIsChristmas ? '#d4af37' : 'var(--primary-color, #ff4081)'
+                          : (activeIsNewYear ? '0 6px 18px rgba(25, 38, 92, 0.16)' : '0 8px 24px rgba(0, 0, 0, 0.08)'),
+                        borderColor: activeIsChristmas ? '#d4af37' : (activeIsNewYear ? '#1f2e70' : 'var(--primary-color, #ff4081)')
                       },
                       '&:active': {
                         transform: 'scale(0.985)'
@@ -1300,6 +1494,17 @@ const ChatList = ({
                         </>
                       );
                     })()}
+                    {/* ✨ New Year 2027 glowing candles perched cleanly on each user card */}
+                    {activeIsNewYear && (() => {
+                      const pos = index % 3;
+                      if (pos === 0) {
+                        return <NewYear2027Candles width={74} style={{ top: -18, right: 16 }} />;
+                      }
+                      if (pos === 1) {
+                        return <NewYear2027Candles width={74} style={{ top: -18, left: 66 }} />;
+                      }
+                      return <NewYear2027Candles width={74} style={{ top: -18, right: 28 }} />;
+                    })()}
                     <ListItemAvatar>
                       <Box
                         sx={{ position: 'relative', display: 'inline-block', cursor: 'pointer' }}
@@ -1318,10 +1523,14 @@ const ChatList = ({
                             borderRadius: '50%',
                             background: activeIsChristmas
                               ? 'linear-gradient(135deg, #8B1E1E 0%, #a82424 100%)'
-                              : (member.online
-                                ? 'linear-gradient(135deg, #10b981 0%, #34d399 100%)'
-                                : 'linear-gradient(135deg, rgba(255, 105, 145, 0.35) 0%, rgba(255, 182, 205, 0.15) 100%)'),
-                            boxShadow: activeIsChristmas ? '0 2px 8px rgba(139, 30, 30, 0.35)' : '0 2px 8px rgba(0, 0, 0, 0.08)'
+                              : (activeIsNewYear
+                                ? (member.online
+                                  ? 'linear-gradient(135deg, #10b981 0%, #34d399 100%)'
+                                  : 'linear-gradient(135deg, #c6c3f2 0%, #a5a0e8 100%)')
+                                : (member.online
+                                  ? 'linear-gradient(135deg, #10b981 0%, #34d399 100%)'
+                                  : 'linear-gradient(135deg, rgba(255, 105, 145, 0.35) 0%, rgba(255, 182, 205, 0.15) 100%)')),
+                            boxShadow: activeIsChristmas ? '0 2px 8px rgba(139, 30, 30, 0.35)' : (activeIsNewYear ? '0 2px 6px rgba(79, 70, 153, 0.15)' : '0 2px 8px rgba(0, 0, 0, 0.08)')
                           }}
                         >
                           <Avatar
@@ -1343,7 +1552,7 @@ const ChatList = ({
                             {(member.username || member.name || '?')[0].toUpperCase()}
                           </Avatar>
                         </Box>
-                        {/* 🎅 Santa hat on top of every profile ONLY in Christmas theme */}
+                        {/* 🎅 Santa hat ONLY in Christmas theme */}
                         {activeIsChristmas && <SantaHat size={!isMobile ? 30 : 34} />}
                         {/* Checkmark overlay if selected */}
                         {selectedMemberIds.has(String(member._id)) && (
@@ -1411,15 +1620,15 @@ const ChatList = ({
                       disableTypography
                       primary={
                         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                          <Typography sx={{ fontWeight: 700, fontSize: '0.98rem', color: activeIsChristmas ? '#111111' : 'var(--text-color, #1e293b)' }}>
+                          <Typography sx={{ fontWeight: 700, fontSize: activeIsNewYear ? '0.9rem' : '0.98rem', color: activeIsChristmas ? '#111111' : (activeIsNewYear ? NEW_YEAR_COLORS.navyText : 'var(--text-color, #1e293b)') }}>
                             {member.username || member.name}
                           </Typography>
                           <Typography
                             sx={{
-                              fontSize: '0.75rem',
-                              color: member.online ? '#10b981' : (activeIsChristmas ? '#8B1E1E' : (currentIsDark ? '#64748b' : '#94a3b8')),
-                              fontWeight: activeIsChristmas ? 700 : 600,
-                              ml: 2,
+                              fontSize: activeIsNewYear ? '0.67rem' : '0.75rem',
+                              color: member.online ? '#10b981' : (activeIsChristmas ? '#8B1E1E' : (activeIsNewYear ? NEW_YEAR_COLORS.accentText : (currentIsDark ? '#64748b' : '#94a3b8'))),
+                              fontWeight: (activeIsChristmas || activeIsNewYear) ? 600 : 600,
+                              ml: 1.5,
                               whiteSpace: 'nowrap'
                             }}
                           >
@@ -1427,7 +1636,9 @@ const ChatList = ({
                               ? '● Online'
                               : (activeIsChristmas
                                 ? `✦ ${formatLastSeen(lastSeenTimes[member._id?.toString()], 'instagram')}`
-                                : `● ${formatLastSeen(lastSeenTimes[member._id?.toString()], 'instagram')}`)}
+                                : (activeIsNewYear
+                                  ? formatLastSeen(lastSeenTimes[member._id?.toString()], 'instagram')
+                                  : `● ${formatLastSeen(lastSeenTimes[member._id?.toString()], 'instagram')}`))}
                           </Typography>
                         </Box>
                       }
@@ -1553,7 +1764,9 @@ const ChatList = ({
                                   sx={{
                                     background: activeIsChristmas
                                       ? 'linear-gradient(135deg, #FFD700 0%, #FFA500 100%)'
-                                      : 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))',
+                                      : (activeIsNewYear
+                                        ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                                        : 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #ff2d6c 100%))'),
                                     color: activeIsChristmas ? '#165B33' : '#fff',
                                     borderRadius: '12px',
                                     px: 1.1,
@@ -1582,6 +1795,30 @@ const ChatList = ({
               ))}
             </List>
           </Box>
+          {activeIsNewYear && !isMobile && (
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.8,
+                pt: 1.25,
+                pb: 0.25,
+                px: 0.75,
+                borderTop: `1px solid ${NEW_YEAR_COLORS.listBorder}`,
+                color: NEW_YEAR_COLORS.mutedText,
+              }}
+            >
+              <Box
+                sx={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: '50%',
+                  bgcolor: '#6c73a6',
+                  flexShrink: 0,
+                }}
+              />
+            </Box>
+          )}
         </Box>
       )}
 

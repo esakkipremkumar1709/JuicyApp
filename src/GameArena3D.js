@@ -971,6 +971,8 @@ export const GameArena3D = ({
   const [showHowToPlay, setShowHowToPlay] = useState(false);
   const prevTurnPlayerIdRef = useRef(null);
   const seenGamesKeyPrefix = 'juicy_htp_seen_';
+  const gameStageRef = useRef(null);
+  const swipeBlockUntilRef = useRef(0);
 
   // Live (in-play) score so the header score updates instantly in real time while playing
   const [inPlayLiveScore, setInPlayLiveScore] = useState(null);
@@ -1075,6 +1077,145 @@ export const GameArena3D = ({
     }
     prevTurnPlayerIdRef.current = gameData.turnPlayerId;
   }, [gameData?.turnPlayerId, gameData?.status, userId, soundEnabled, open]);
+
+  const isArenaActive = Boolean(open && gameData);
+  const isFinishedState = gameData?.status === 'finished';
+
+  // Enable Android edge-gesture exclusion & track left-to-right drag gestures while actively playing
+  useEffect(() => {
+    const isActivelyPlaying = isArenaActive && !isFinishedState && !showHowToPlay;
+    try {
+      window.GameGestureBridge?.setEnabled?.(isActivelyPlaying);
+    } catch { }
+    return () => {
+      try {
+        window.GameGestureBridge?.setEnabled?.(false);
+      } catch { }
+    };
+  }, [isArenaActive, isFinishedState, showHowToPlay]);
+
+  useEffect(() => {
+    const stageEl = gameStageRef.current;
+    if (!stageEl || !isArenaActive || isFinishedState || showHowToPlay) return;
+
+    let startX = 0;
+    let startY = 0;
+    let isTouching = false;
+    let isEdgeStart = false;
+    let isLeftToRightDrag = false;
+
+    const blockBackFor = (ms) => {
+      const until = Date.now() + ms;
+      if (until > swipeBlockUntilRef.current) {
+        swipeBlockUntilRef.current = until;
+      }
+    };
+
+    const onTouchStart = (e) => {
+      const touch = e.touches && e.touches[0];
+      if (!touch) return;
+      startX = touch.clientX;
+      startY = touch.clientY;
+      isTouching = true;
+      isEdgeStart = startX <= 48;
+      isLeftToRightDrag = false;
+      if (isEdgeStart) {
+        blockBackFor(600);
+      }
+    };
+
+    const onTouchMove = (e) => {
+      if (!isTouching) return;
+      const touch = e.touches && e.touches[0];
+      if (!touch) return;
+      const dx = touch.clientX - startX;
+      const dy = Math.abs(touch.clientY - startY);
+      if (dx > 10 && dx > dy) {
+        isLeftToRightDrag = true;
+        blockBackFor(600);
+        if (e.cancelable) e.preventDefault();
+      } else if (isEdgeStart && e.cancelable) {
+        blockBackFor(600);
+        e.preventDefault();
+      }
+    };
+
+    const onTouchEnd = () => {
+      if (isEdgeStart || isLeftToRightDrag) {
+        blockBackFor(350);
+      }
+      isTouching = false;
+      isEdgeStart = false;
+      isLeftToRightDrag = false;
+    };
+
+    const onTouchCancel = () => {
+      if (isTouching || isEdgeStart || isLeftToRightDrag) {
+        blockBackFor(900);
+      }
+      isTouching = false;
+      isEdgeStart = false;
+      isLeftToRightDrag = false;
+    };
+
+    stageEl.addEventListener('touchstart', onTouchStart, { passive: true });
+    stageEl.addEventListener('touchmove', onTouchMove, { passive: false });
+    stageEl.addEventListener('touchend', onTouchEnd, { passive: true });
+    stageEl.addEventListener('touchcancel', onTouchCancel, { passive: true });
+
+    return () => {
+      stageEl.removeEventListener('touchstart', onTouchStart);
+      stageEl.removeEventListener('touchmove', onTouchMove);
+      stageEl.removeEventListener('touchend', onTouchEnd);
+      stageEl.removeEventListener('touchcancel', onTouchCancel);
+    };
+  }, [isArenaActive, isFinishedState, showHowToPlay]);
+
+  // Push a history entry when the 3D Game Arena opens so mobile browser/PWA back fires popstate
+  useEffect(() => {
+    if (isArenaActive) {
+      window.history.pushState({ juicyGameArena3D: true }, '');
+    }
+  }, [isArenaActive]);
+
+  // Only allow explicit mobile back button (not left-to-right drag/swipe) to exit GameArena3D
+  useEffect(() => {
+    if (!isArenaActive) return;
+
+    const handleHardwareBack = (e) => {
+      if (e.detail?.handled) return;
+      if (e.detail) e.detail.handled = true;
+      if (!isFinishedState && !showHowToPlay && Date.now() < swipeBlockUntilRef.current) {
+        return;
+      }
+      if (showHowToPlay) {
+        handleDismissHowToPlay();
+        return;
+      }
+      onClose();
+    };
+
+    const handlePopState = (e) => {
+      e.stopImmediatePropagation?.();
+      if (!isFinishedState && !showHowToPlay && Date.now() < swipeBlockUntilRef.current) {
+        window.history.pushState({ juicyGameArena3D: true }, '');
+        return;
+      }
+      if (showHowToPlay) {
+        handleDismissHowToPlay();
+        window.history.pushState({ juicyGameArena3D: true }, '');
+        return;
+      }
+      onClose();
+    };
+
+    window.addEventListener('hardwareBack', handleHardwareBack);
+    window.addEventListener('popstate', handlePopState, { capture: true });
+    return () => {
+      window.removeEventListener('hardwareBack', handleHardwareBack);
+      window.removeEventListener('popstate', handlePopState, { capture: true });
+    };
+  }, [isArenaActive, isFinishedState, showHowToPlay, handleDismissHowToPlay, onClose]);
 
   if (!gameData) return null;
 
@@ -1269,6 +1410,7 @@ export const GameArena3D = ({
       fullWidth
       fullScreen={isMobile}
       PaperProps={{
+        'data-juicy-game-active': open ? 'true' : undefined,
         sx: {
           background: 'radial-gradient(ellipse at 50% 0%, #161a38 0%, #0a0c1a 70%, #05060e 100%)',
           borderRadius: { xs: 0, sm: 5 },
@@ -1276,6 +1418,8 @@ export const GameArena3D = ({
           boxShadow: '0 30px 80px rgba(0, 0, 0, 0.8), 0 0 60px rgba(6, 182, 212, 0.15)',
           color: '#fff',
           overflow: 'hidden',
+          overscrollBehavior: 'none',
+          overscrollBehaviorX: 'none',
           height: { xs: '100%', sm: 'auto' },
           minHeight: { xs: '100%', sm: 600 },
           maxHeight: { xs: '100%', sm: '94vh' },
@@ -1628,24 +1772,29 @@ export const GameArena3D = ({
       </Box>
 
       {/* Main 3D Game Battle Stage */}
-      <Box sx={{
-        flex: 1,
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'flex-start',
-        p: { xs: 0.5, sm: 3 },
-        pt: { xs: 1, sm: 3 },
-        pb: { xs: 'calc(max(env(safe-area-inset-bottom, 0px), 12px) + 8px)', sm: 3 },
-        position: 'relative',
-        zIndex: 1,
-        overflowY: 'auto',
-        overflowX: 'hidden',
-        WebkitOverflowScrolling: 'touch',
-        minHeight: 0
-      }}>
+      <Box
+        ref={gameStageRef}
+        sx={{
+          flex: 1,
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'flex-start',
+          p: { xs: 0.5, sm: 3 },
+          pt: { xs: 1, sm: 3 },
+          pb: { xs: 'calc(max(env(safe-area-inset-bottom, 0px), 12px) + 8px)', sm: 3 },
+          position: 'relative',
+          zIndex: 1,
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          overscrollBehavior: 'none',
+          overscrollBehaviorX: 'none',
+          WebkitOverflowScrolling: 'touch',
+          minHeight: 0
+        }}
+      >
         {/* Waiting for opponent banner if invited */}
         {status === 'invited' && (
           <Box sx={{

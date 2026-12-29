@@ -1,8 +1,10 @@
 import { useEffect } from 'react';
+import { DEFAULT_NEW_YEAR_THEME, isNewYearThemeId } from '../festive/NewYearDecor';
 
 const useThemeAndPattern = ({
   setIsDarkTheme,
   setIsChristmasTheme,
+  setIsNewYearTheme,
   setBackgroundPattern,
 }) => {
   useEffect(() => {
@@ -13,15 +15,8 @@ const useThemeAndPattern = ({
       // 1. Theme
       let savedTheme = localStorage.getItem('appTheme');
       if (!savedTheme) {
-        const DEFAULT_THEME = {
-          id: 'christmas-gold',
-          name: '🎄 Christmas Magic',
-          description: 'Festive Christmas blend of gold, red & forest green for the holiday season',
-          colors: { primary: 'linear-gradient(135deg, #FFD700 0%, #C8102E 50%, #165B33 100%)', background: '#fdf8f0', surface: '#ffffff', text: '#1a3d20' },
-          icon: '🎄'
-        };
-        localStorage.setItem('appTheme', JSON.stringify(DEFAULT_THEME));
-        savedTheme = JSON.stringify(DEFAULT_THEME);
+        localStorage.setItem('appTheme', JSON.stringify(DEFAULT_NEW_YEAR_THEME));
+        savedTheme = JSON.stringify(DEFAULT_NEW_YEAR_THEME);
       }
       let isDark = false;
       if (savedTheme) {
@@ -97,12 +92,18 @@ const useThemeAndPattern = ({
       }
       root.style.setProperty('--pattern-color', isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.15)');
       setIsDarkTheme(isDark);
-      // Detect Christmas theme
+      // Detect Christmas & New Year themes
       try {
-        const themeDataForXmas = savedTheme ? JSON.parse(savedTheme) : null;
-        const xmasId = (themeDataForXmas?.id || '').toLowerCase();
-        setIsChristmasTheme(xmasId.includes('christmas') || xmasId.includes('xmas'));
-      } catch (e) { setIsChristmasTheme(false); }
+        const themeDataForFestive = savedTheme ? JSON.parse(savedTheme) : null;
+        const festiveId = (themeDataForFestive?.id || '').toLowerCase();
+        setIsChristmasTheme(festiveId.includes('christmas') || festiveId.includes('xmas'));
+        if (setIsNewYearTheme) {
+          setIsNewYearTheme(isNewYearThemeId(festiveId));
+        }
+      } catch (e) {
+        setIsChristmasTheme(false);
+        if (setIsNewYearTheme) setIsNewYearTheme(false);
+      }
 
       // 2. Pattern
       const savedPattern = localStorage.getItem('appPattern');

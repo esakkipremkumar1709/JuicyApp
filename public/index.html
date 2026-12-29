@@ -6,12 +6,55 @@
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta http-equiv="Cross-Origin-Opener-Policy" content="same-origin-allow-popups" />
   <!-- Single correct viewport: covers notch, prevents zoom, works on all screen sizes -->
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
 
-  <meta name="description" content="Chat Fresh. Catch the Vibe. Make Every Moment Juicy." />
+  <!-- Primary SEO -->
+  <title>Juicy – Video Calling & Chat App | Make Every Moment Juicy</title>
+  <meta name="description" content="Juicy is a fresh video calling and chat app for staying close to the people you love. Crisp HD video, instant messaging and seamless calls on web and mobile." />
+  <meta name="keywords" content="Juicy, video calling app, video chat, group video call, messaging app, chat app, WebRTC calls, mobile video calls" />
+  <meta name="author" content="Juicy" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://www.example.com/" />
   <link rel="icon" href="%PUBLIC_URL%/ic_notification.png" />
-  <title>Juicy</title>
+  <link rel="apple-touch-icon" href="%PUBLIC_URL%/ic_notification.png" />
+
+  <!-- Open Graph (Facebook, LinkedIn, WhatsApp, etc.) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Juicy" />
+  <meta property="og:title" content="Juicy – Video Calling & Chat App" />
+  <meta property="og:description" content="Chat fresh, catch the vibe and make every moment juicy with crisp video calls and instant messaging." />
+  <meta property="og:url" content="https://www.example.com/" />
+  <meta property="og:image" content="https://www.example.com/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:locale" content="en_US" />
+
+  <!-- Twitter / X card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Juicy – Video Calling & Chat App" />
+  <meta name="twitter:description" content="Chat fresh, catch the vibe and make every moment juicy with crisp video calls and instant messaging." />
+  <meta name="twitter:image" content="https://www.example.com/og-image.png" />
+
+  <!-- Structured data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Juicy",
+    "applicationCategory": "CommunicationApplication",
+    "operatingSystem": "Android, iOS, Web",
+    "description": "Juicy is a video calling and chat app for staying connected with friends and family through crisp video calls and instant messaging.",
+    "url": "https://www.example.com/",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+
   <script>
     if (typeof window !== 'undefined') {
       if (!window.global) {
@@ -39,7 +82,10 @@
 </head>
 
 <body>
-  <noscript>You need to enable JavaScript to run this app.</noscript>
+  <noscript>
+    <h1>Juicy – Video Calling & Chat App</h1>
+    <p>Juicy is a fresh video calling and chat app. Make calls, send messages and stay connected with the people you care about. You need to enable JavaScript to run the app.</p>
+  </noscript>
   <div id="root"></div>
 
 </body>

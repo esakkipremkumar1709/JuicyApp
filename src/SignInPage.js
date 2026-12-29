@@ -37,9 +37,16 @@ import DialogActions from "@mui/material/DialogActions";
 import { GoogleAuth } from '@codetrix-studio/capacitor-google-auth';
 import useSwipeBack from './hooks/useSwipeBack';
 import juiceeLogo from './logo/juicee2.png';
-import jerrySledHero from './assets/jerry_sled_hero.jpg';
 import API_BASE_URL from './config/apiConfig';
 import { saveUserProfileLocally } from './db/offlineDb';
+import {
+  DEFAULT_NEW_YEAR_THEME,
+  NEW_YEAR_COLORS,
+  NewYearStarfield,
+  NewYearHangingOrnaments,
+  NewYearHeroArch,
+  NewYear2027Candles,
+} from './pages/ChatPage/festive/NewYearDecor';
 
 // ============================================================
 // ANIMATIONS & HOLIDAY THEME CONSTANTS
@@ -79,31 +86,22 @@ const heroZoomIn = keyframes`
 `;
 
 // ============================================================
-// 🎄 CHRISTMAS EVENT THEME (visual-only layer)
-// ------------------------------------------------------------
-// CHRISTMAS_THEME_FORCE:  true  = always ON (for testing)
-//                         false = always OFF
-//                         null  = AUTO (Nov 15 -> Jan 2)
-// To remove the event theme completely, set it to false.
+// ✨ NEW YEAR 2027 EVENT THEME (visual-only layer)
 // ============================================================
-const CHRISTMAS_THEME_FORCE = null;
-
-const isChristmasSeason = () => {
-  if (CHRISTMAS_THEME_FORCE !== null) return CHRISTMAS_THEME_FORCE;
-  const now = new Date();
-  const m = now.getMonth(); // 0 = Jan ... 11 = Dec
-  const d = now.getDate();
-  return (m === 10 && d >= 15) || m === 11 || (m === 0 && d <= 2);
-};
-
-const XMAS = {
-  red: '#d80f5d',
-  deepRed: '#9c144a',
-  white: '#ffffff',
-  cream: '#fff4f8',
-  gold: '#f9b52a',
-  goldLight: '#ffe08a',
-  goldDeep: '#b8860b',
+const NY = {
+  primary: '#4d4593',
+  primaryHover: '#5b52a8',
+  deep: '#141733',
+  midnight: '#0b0e24',
+  lavender: '#d4cfff',
+  lavenderSoft: '#e8e7f9',
+  gold: '#fde08a',
+  goldBorder: 'rgba(253, 224, 71, 0.55)',
+  navyText: '#191b35',
+  mutedText: '#5d648b',
+  inputBorder: 'rgba(29, 44, 107, 0.24)',
+  inputBg: '#f5f6fc',
+  pageGradient: 'radial-gradient(ellipse at 50% 18%, #22295c 0%, #14183a 52%, #0b0e24 100%)',
 };
 
 // ============================================================
@@ -129,13 +127,7 @@ function SignInPage() {
 
   // --- THEME SYNC ---
   const [activeTheme, setActiveTheme] = useState(() => {
-    const DEFAULT_THEME = {
-      id: 'christmas-gold',
-      name: '🎄 Christmas Magic',
-      description: 'Festive Christmas blend of gold, red & forest green for the holiday season',
-      colors: { primary: 'linear-gradient(135deg, #FFD700 0%, #C8102E 50%, #165B33 100%)', background: '#fdf8f0', surface: '#ffffff', text: '#1a3d20' },
-      icon: '🎄'
-    };
+    const DEFAULT_THEME = DEFAULT_NEW_YEAR_THEME;
     try {
       const savedTheme = localStorage.getItem('appTheme');
       if (savedTheme) return JSON.parse(savedTheme);
@@ -187,21 +179,17 @@ function SignInPage() {
     return `${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}`;
   };
 
-  // 🎄 Christmas event flag (visual only)
-  const isChristmas = isChristmasSeason() || (activeTheme.id || '').toLowerCase().includes('christmas') || (activeTheme.id || '').toLowerCase().includes('xmas');
-  const solidPrimary = isChristmas ? XMAS.red : getSolidPrimary(activeTheme.colors.primary);
+  // ✨ New Year 2027 event flag (visual only)
+  const isNewYear = true;
+  const solidPrimary = isNewYear ? NY.primary : getSolidPrimary(activeTheme.colors.primary);
   const rgbText = hexToRgb(activeTheme.colors.text);
-  const isGradient = !isChristmas && activeTheme.colors.primary && activeTheme.colors.primary.startsWith('linear-gradient');
-  const isDark = activeTheme.id?.includes('dark') || (activeTheme.colors.background && (activeTheme.colors.background === '#121212' || activeTheme.colors.background.startsWith('#1')));
 
-  // Dynamic Theme Colors overriding WhatsApp Palette locally in this scope
-  const WHITE = activeTheme.colors.surface;
-  const LIGHT_GRAY = isChristmas && !(activeTheme.id?.includes('dark') || activeTheme.colors.background?.startsWith('#1'))
-    ? '#fff4f3'
-    : activeTheme.colors.background;
-  const INPUT_TEXT_COLOR = activeTheme.colors.text || '#000000';
-  const TEXT_GRAY = `rgba(${rgbText}, 0.65)`;
-  const BORDER_GRAY = `rgba(${rgbText}, 0.12)`;
+  // Dynamic Theme Colors locally scoped to this page
+  const WHITE = isNewYear ? '#f8f9ff' : activeTheme.colors.surface;
+  const LIGHT_GRAY = isNewYear ? NY.inputBg : activeTheme.colors.background;
+  const INPUT_TEXT_COLOR = isNewYear ? NY.navyText : (activeTheme.colors.text || '#000000');
+  const TEXT_GRAY = isNewYear ? NY.mutedText : `rgba(${rgbText}, 0.65)`;
+  const BORDER_GRAY = isNewYear ? NY.inputBorder : `rgba(${rgbText}, 0.12)`;
 
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -633,15 +621,8 @@ function SignInPage() {
   const cardRef = useRef(null);
 
   const handleMobileFieldFocus = () => {
+    // Keep page position steady on mobile input focus (no jump-to-top)
     if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
-    if (isMobileView) {
-      setMobileFieldFocused(true);
-      setTimeout(() => {
-        try {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        } catch (e) {}
-      }, 40);
-    }
   };
 
   const handleMobileFieldBlur = () => {
@@ -665,7 +646,7 @@ function SignInPage() {
     };
   }, []);
 
-  const isCompactTopMode = keyboardOpen || (isMobileView && mobileFieldFocused);
+  const isCompactTopMode = false;
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -1127,296 +1108,325 @@ function SignInPage() {
   return (
     <>
       {/* =====================================================
-          MAIN HOLIDAY SIGN-IN VIEWPORT
+          MAIN NEW YEAR 2027 SIGN-IN VIEWPORT (Mobile, Tablet & Desktop)
           ===================================================== */}
       <Box
         sx={{
           minHeight: "100dvh",
           width: "100%",
-          backgroundColor: isDark ? '#1a0709' : '#fceef3',
-          backgroundImage: isDark
-            ? 'linear-gradient(180deg, #2a0a0f 0%, #140507 100%)'
-            : 'linear-gradient(180deg, #fff4f8 0%, #fcedf2 48%, #fceef3 100%)',
+          backgroundColor: NY.midnight,
+          backgroundImage: NY.pageGradient,
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          justifyContent: "flex-start",
+          justifyContent: { xs: "flex-start", sm: "center" },
           position: "relative",
+          isolation: "isolate",
           overflowX: isCompactTopMode ? "clip" : "hidden",
           overflowY: isCompactTopMode ? "visible" : "auto",
+          pt: isCompactTopMode
+            ? 0
+            : { xs: 'calc(env(safe-area-inset-top, 0px) + 18px)', sm: '28px', md: '36px' },
           pb: isCompactTopMode
             ? '20px'
-            : { xs: 'calc(env(safe-area-inset-bottom, 0px) + 24px)', sm: '36px' },
+            : { xs: 'calc(env(safe-area-inset-bottom, 0px) + 28px)', sm: '36px', md: '40px' },
+          px: { xs: 2, sm: 3, md: 4 },
           WebkitFontSmoothing: "antialiased",
           MozOsxFontSmoothing: "grayscale",
           textRendering: "optimizeLegibility",
           ...FONT_SX,
         }}
       >
-        {/* =====================================================
-            TOP HOLIDAY HERO BANNER (Juicy Logo + 2027 + Jerry Sled)
-            ===================================================== */}
+        {/* Ambient New Year 2027 Starfield, Glowing Orbs & Hanging Baubles */}
+        <Box aria-hidden="true" sx={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0, overflow: 'hidden' }}>
+          <Box
+            sx={{
+              position: 'absolute',
+              top: '-10%',
+              left: '-8%',
+              width: { xs: 240, sm: 360, md: 420 },
+              height: { xs: 240, sm: 360, md: 420 },
+              borderRadius: '50%',
+              background: 'radial-gradient(circle, rgba(139, 126, 255, 0.28) 0%, transparent 70%)',
+              filter: 'blur(34px)',
+            }}
+          />
+          <Box
+            sx={{
+              position: 'absolute',
+              bottom: '-12%',
+              right: '-6%',
+              width: { xs: 260, sm: 380, md: 440 },
+              height: { xs: 260, sm: 380, md: 440 },
+              borderRadius: '50%',
+              background: 'radial-gradient(circle, rgba(96, 165, 250, 0.22) 0%, transparent 70%)',
+              filter: 'blur(38px)',
+            }}
+          />
+          <Box
+            sx={{
+              position: 'absolute',
+              top: '38%',
+              right: '14%',
+              width: { xs: 140, sm: 200 },
+              height: { xs: 140, sm: 200 },
+              borderRadius: '50%',
+              background: 'radial-gradient(circle, rgba(253, 224, 71, 0.12) 0%, transparent 72%)',
+              filter: 'blur(26px)',
+            }}
+          />
+          <NewYearStarfield dense />
+        </Box>
+        <NewYearHangingOrnaments preset="guide" />
+
+        {/* Responsive Container: Single-column on Mobile, Centered/Split on Tablet & Desktop */}
         <Box
           sx={{
-            position: isCompactTopMode ? 'sticky' : 'relative',
-            top: isCompactTopMode ? 'env(safe-area-inset-top, 0px)' : 'auto',
-            zIndex: isCompactTopMode ? 10 : 1,
+            position: 'relative',
+            zIndex: 4,
             width: '100%',
-            maxWidth: 480,
+            maxWidth: { xs: 440, sm: 520, md: 940, lg: 1020 },
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', md: '1.05fr 0.95fr' },
+            gap: { xs: 2.5, sm: 3.5, md: 5, lg: 6 },
+            alignItems: 'center',
             mx: 'auto',
-            overflow: 'hidden',
-            pt: isCompactTopMode
-              ? '10px'
-              : { xs: 'calc(env(safe-area-inset-top, 0px) + 12px)', sm: '18px' },
-            pb: isCompactTopMode ? '10px' : 0,
-            backgroundColor: isCompactTopMode ? (isDark ? 'rgba(20,5,7,0.96)' : 'rgba(255,244,248,0.96)') : 'transparent',
-            backdropFilter: isCompactTopMode ? 'blur(12px)' : 'none',
-            borderBottom: isCompactTopMode ? '1px solid rgba(216,15,93,0.14)' : 'none',
-            transition: 'all 0.3s cubic-bezier(0.22, 1, 0.36, 1)',
           }}
         >
-          {/* Top-left Juicy Logo + CHRISTMAS & NEW YEAR */}
+          {/* =====================================================
+              HERO COLUMN (Compact on Mobile, Arch Showcase on Tablet/Desktop)
+              ===================================================== */}
           <Box
             sx={{
-              position: 'relative',
-              zIndex: 3,
-              px: { xs: 2.5, sm: 3 },
+              position: isCompactTopMode ? 'sticky' : 'relative',
+              top: isCompactTopMode ? 'env(safe-area-inset-top, 0px)' : 'auto',
+              zIndex: isCompactTopMode ? 10 : 2,
+              width: '100%',
               display: 'flex',
               flexDirection: 'column',
-              alignItems: isCompactTopMode ? 'center' : 'flex-start',
+              alignItems: 'center',
+              textAlign: 'center',
               animation: isLoaded ? `${subtleFadeIn} 0.55s ease-out forwards` : 'none',
               opacity: isLoaded ? 1 : 0,
-              transition: 'all 0.25s ease',
             }}
           >
-            {/* Official Juicy Logo */}
-            <Box
-              component="img"
-              src={juiceeLogo}
-              alt="Juicy Logo"
-              onLoad={handleLogoLoad}
-              sx={{
-                height: isCompactTopMode ? { xs: 38, sm: 42 } : { xs: 44, sm: 52 },
-                width: 'auto',
-                maxWidth: isCompactTopMode ? 130 : 165,
-                objectFit: 'contain',
-                display: 'block',
-                mb: isCompactTopMode ? 0 : 0.6,
-                filter: 'drop-shadow(0 4px 10px rgba(216, 15, 93, 0.14))',
-                transition: 'all 0.28s ease',
-                userSelect: 'none',
-                WebkitUserDrag: 'none',
-              }}
-            />
-
-            {!isCompactTopMode && (
-              <Typography
-                sx={{
-                  fontSize: { xs: '0.76rem', sm: '0.84rem' },
-                  fontWeight: 800,
-                  letterSpacing: '0.1em',
-                  textTransform: 'uppercase',
-                  color: '#9c144a',
-                  mt: 0.3,
-                }}
-              >
-                CHRISTMAS &amp; NEW YEAR
-              </Typography>
-            )}
-          </Box>
-
-          {/* Hero Scene: Snow-Capped 2027 + Jerry on Sled Illustration (collapses smoothly on mobile field click) */}
-          <Box
-            sx={{
-              position: 'relative',
-              width: '100%',
-              mt: isCompactTopMode ? 0 : { xs: -0.5, sm: -1 },
-              maxHeight: isCompactTopMode ? 0 : 340,
-              opacity: isCompactTopMode ? 0 : (isLoaded ? 1 : 0),
-              overflow: 'hidden',
-              pointerEvents: isCompactTopMode ? 'none' : 'auto',
-              transform: isCompactTopMode ? 'translateY(-16px) scale(0.96)' : 'translateY(0) scale(1)',
-              transition: 'max-height 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease, transform 0.3s ease, margin 0.3s ease',
-              animation: !isCompactTopMode && isLoaded ? `${heroZoomIn} 0.7s ease-out forwards` : 'none',
-            }}
-          >
-            {/* Generated Jerry Sledding Winter Wonderland Banner */}
+            {/* Glowing Lavender Logo Pill for high contrast on midnight indigo */}
             <Box
               sx={{
-                position: 'relative',
-                width: '100%',
-                pt: { xs: '26px', sm: '32px' },
-                '&::before': {
-                  content: '""',
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: 36,
-                  background: 'linear-gradient(180deg, #fff4f8 0%, rgba(255,244,248,0) 100%)',
-                  zIndex: 2,
-                  pointerEvents: 'none',
-                },
-                '&::after': {
-                  content: '""',
-                  position: 'absolute',
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  height: 22,
-                  background: 'linear-gradient(0deg, #fceef3 0%, rgba(252,238,243,0) 100%)',
-                  zIndex: 2,
-                  pointerEvents: 'none',
-                },
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                px: { xs: 2.2, sm: 2.6 },
+                py: { xs: 0.7, sm: 0.85 },
+                borderRadius: '999px',
+                background: 'linear-gradient(135deg, rgba(244, 242, 255, 0.96) 0%, rgba(212, 207, 255, 0.92) 100%)',
+                border: `1.5px solid ${NY.goldBorder}`,
+                boxShadow: '0 8px 26px rgba(10, 12, 34, 0.42), 0 0 18px rgba(155, 146, 240, 0.3)',
+                mb: { xs: 1.4, sm: 1.8, md: 2.4 },
               }}
             >
               <Box
                 component="img"
-                src={jerrySledHero}
-                alt="Jerry sledding in snowy pink winter wonderland"
+                src={juiceeLogo}
+                alt="Juicy Logo"
+                onLoad={handleLogoLoad}
                 sx={{
-                  width: '100%',
-                  height: 'auto',
+                  height: { xs: 36, sm: 44, md: 48 },
+                  width: 'auto',
+                  maxWidth: { xs: 132, sm: 162, md: 176 },
+                  objectFit: 'contain',
                   display: 'block',
-                  objectFit: 'cover',
                   userSelect: 'none',
                   WebkitUserDrag: 'none',
                 }}
               />
             </Box>
 
-            {/* Snow-Capped 2027 SVG Overlay (Left-Center above the slope) */}
+            {/* Mobile & Portrait Tablet Compact Festive 2027 Banner */}
             <Box
               sx={{
-                position: 'absolute',
-                top: { xs: '0px', sm: '2px' },
-                left: { xs: '14px', sm: '20px' },
-                width: { xs: '66%', sm: '64%' },
-                maxWidth: 300,
-                zIndex: 3,
-                pointerEvents: 'none',
+                display: { xs: 'flex', md: 'none' },
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 0.8,
+                animation: isLoaded ? `${heroZoomIn} 0.65s ease-out forwards` : 'none',
               }}
             >
-              <svg viewBox="0 0 360 116" width="100%" style={{ display: 'block', height: 'auto', overflow: 'visible' }}>
-                <defs>
-                  <linearGradient id="signIn2027Pink" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stopColor="#ec1869" />
-                    <stop offset="100%" stopColor="#c80b4f" />
-                  </linearGradient>
-                  <linearGradient id="snowCapGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stopColor="#ffffff" />
-                    <stop offset="100%" stopColor="#f5dbe7" />
-                  </linearGradient>
-                  <filter id="snowCapShadow" x="-10%" y="-10%" width="120%" height="135%">
-                    <feDropShadow dx="0" dy="3" stdDeviation="2.5" floodColor="#9c144a" floodOpacity="0.18" />
-                  </filter>
-                </defs>
-
-                {/* Bold Rounded 2027 Numerals */}
-                <text
-                  x="180"
-                  y="98"
-                  textAnchor="middle"
-                  fontFamily="'Poppins', 'Arial Black', sans-serif"
-                  fontWeight="900"
-                  fontSize="102"
-                  letterSpacing="2"
-                  fill="url(#signIn2027Pink)"
-                  stroke="url(#signIn2027Pink)"
-                  strokeWidth="4"
-                  strokeLinejoin="round"
+              <Box
+                sx={{
+                  px: 2,
+                  py: 0.45,
+                  borderRadius: '999px',
+                  background: 'rgba(212, 207, 255, 0.14)',
+                  border: `1px solid ${NY.goldBorder}`,
+                  backdropFilter: 'blur(10px)',
+                }}
+              >
+                <Typography
+                  sx={{
+                    fontSize: { xs: '0.68rem', sm: '0.76rem' },
+                    fontWeight: 700,
+                    letterSpacing: '0.16em',
+                    textTransform: 'uppercase',
+                    color: NY.gold,
+                  }}
                 >
-                  2027
-                </text>
+                  ✨ Happy New Year 2027 ✨
+                </Typography>
+              </Box>
+              <Typography
+                sx={{
+                  fontFamily: NEW_YEAR_COLORS.serifFont,
+                  fontSize: { xs: '2.9rem', sm: '3.6rem' },
+                  fontWeight: 700,
+                  lineHeight: 0.96,
+                  letterSpacing: '0.03em',
+                  background: 'linear-gradient(180deg, #f4f2ff 0%, #c4c0ff 52%, #9b92f0 100%)',
+                  WebkitBackgroundClip: 'text',
+                  WebkitTextFillColor: 'transparent',
+                  filter: 'drop-shadow(0 6px 22px rgba(132, 128, 240, 0.4))',
+                }}
+              >
+                2027
+              </Typography>
+              <Typography
+                sx={{
+                  fontSize: { xs: '0.82rem', sm: '0.9rem' },
+                  fontWeight: 500,
+                  color: 'rgba(220, 224, 255, 0.82)',
+                  maxWidth: 320,
+                }}
+              >
+                Spark new conversations & celebrate every moment on Juicy.
+              </Typography>
+            </Box>
 
-                {/* Fluffy White Snow Caps on top of 2, 0, 2, 7 */}
-                <g filter="url(#snowCapShadow)">
-                  <path
-                    d="M 27 32 C 26 21, 41 16, 56 17 C 69 17, 81 22, 82 32 C 76 35, 67 31, 58 34 C 48 37, 36 33, 27 32 Z"
-                    fill="url(#snowCapGrad)"
-                  />
-                  <path
-                    d="M 105 30 C 106 19, 121 16, 136 16 C 151 16, 165 20, 165 31 C 158 34, 147 30, 136 33 C 125 36, 113 31, 105 30 Z"
-                    fill="url(#snowCapGrad)"
-                  />
-                  <path
-                    d="M 189 32 C 188 21, 203 16, 218 17 C 231 17, 243 22, 244 32 C 238 35, 229 31, 220 34 C 210 37, 198 33, 189 32 Z"
-                    fill="url(#snowCapGrad)"
-                  />
-                  <path
-                    d="M 270 28 C 269 19, 285 17, 304 17 C 322 17, 336 20, 336 28 C 328 32, 315 28, 303 31 C 291 34, 279 30, 270 28 Z"
-                    fill="url(#snowCapGrad)"
-                  />
-                </g>
-              </svg>
+            {/* Tablet Landscape & Desktop Full New Year 2027 Hero Arch */}
+            <Box
+              sx={{
+                display: { xs: 'none', md: 'flex' },
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 2.2,
+                animation: isLoaded ? `${heroZoomIn} 0.7s ease-out forwards` : 'none',
+              }}
+            >
+              <NewYearHeroArch />
+              <Typography
+                sx={{
+                  fontSize: '0.96rem',
+                  fontWeight: 500,
+                  color: 'rgba(220, 224, 255, 0.84)',
+                  maxWidth: 360,
+                  lineHeight: 1.55,
+                  textShadow: '0 2px 10px rgba(0,0,0,0.35)',
+                }}
+              >
+                ✨ Spark new conversations, play Arcade games & celebrate every moment of 2027 with friends.
+              </Typography>
             </Box>
           </Box>
-        </Box>
 
-        {/* =====================================================
-            MAIN WHITE SIGN-IN CARD (Moves smoothly to top on mobile field click)
-            ===================================================== */}
-        <Container
-          component="main"
-          maxWidth="xs"
-          sx={{
-            position: 'relative',
-            zIndex: 4,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            px: { xs: 2.2, sm: 2.5 },
-            mt: isCompactTopMode ? 1.5 : { xs: -0.5, sm: -1 },
-            maxWidth: '460px !important',
-            transition: 'margin-top 0.3s cubic-bezier(0.22, 1, 0.36, 1)',
-          }}
-        >
-          <Paper
-            ref={cardRef}
-            elevation={0}
+          {/* =====================================================
+              MAIN SIGN-IN CARD (Mobile, Tablet & Desktop Responsive)
+              ===================================================== */}
+          <Container
+            component="main"
+            maxWidth="xs"
             sx={{
-              width: '100%',
-              borderRadius: '26px',
-              padding: isCompactTopMode ? { xs: '20px 18px', sm: '26px 26px' } : { xs: '26px 20px', sm: '32px 30px' },
-              bgcolor: isDark ? '#1e1e1e' : '#ffffff',
-              color: INPUT_TEXT_COLOR,
-              border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(216, 15, 93, 0.14)'}`,
-              boxShadow: isDark
-                ? '0 20px 40px -10px rgba(0,0,0,0.7)'
-                : '0 14px 36px rgba(190, 24, 93, 0.08)',
-              animation: isLoaded ? `${cardEntrance} 0.55s ease-out 0.1s forwards` : 'none',
-              opacity: isLoaded ? 1 : 0,
-              boxSizing: 'border-box',
-              transition: 'padding 0.28s ease, transform 0.3s ease',
+              position: 'relative',
+              zIndex: 4,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              px: 0,
+              maxWidth: { xs: '100% !important', sm: '460px !important', md: '440px !important' },
+              transition: 'margin-top 0.3s cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
-            <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", width: "100%" }}>
-              {/* Card Title & Subtitle */}
-              <Typography
-                component="h1"
-                sx={{
-                  fontWeight: 800,
-                  fontSize: { xs: '1.8rem', sm: '2rem' },
-                  lineHeight: 1.15,
-                  letterSpacing: '-0.03em',
-                  color: '#d80f5d',
-                  mb: 0.6,
-                }}
-              >
-                Welcome back
-              </Typography>
+            <Paper
+              ref={cardRef}
+              elevation={0}
+              sx={{
+                position: 'relative',
+                overflow: 'visible',
+                width: '100%',
+                borderRadius: { xs: '26px', sm: '28px' },
+                padding: isCompactTopMode
+                  ? { xs: '22px 18px', sm: '28px 28px' }
+                  : { xs: '26px 20px', sm: '34px 32px' },
+                bgcolor: WHITE,
+                color: INPUT_TEXT_COLOR,
+                border: `1.5px solid rgba(212, 207, 255, 0.65)`,
+                boxShadow: '0 24px 60px rgba(6, 9, 28, 0.52), 0 0 36px rgba(139, 126, 255, 0.18)',
+                animation: isLoaded ? `${cardEntrance} 0.55s ease-out 0.1s forwards` : 'none',
+                opacity: isLoaded ? 1 : 0,
+                boxSizing: 'border-box',
+                transition: 'padding 0.28s ease, transform 0.3s ease',
+                '&::before': {
+                  content: '""',
+                  position: 'absolute',
+                  top: 0,
+                  left: 20,
+                  right: 20,
+                  height: 4,
+                  borderRadius: '0 0 8px 8px',
+                  background: 'linear-gradient(90deg, #4d4593 0%, #9b92f0 52%, #fde08a 100%)',
+                  pointerEvents: 'none',
+                },
+              }}
+            >
+              {/* Animated 2027 glowing candles perched on top-right corner */}
+              <NewYear2027Candles
+                width={74}
+                style={{ top: -22, right: 20 }}
+              />
 
-              <Typography
-                sx={{
-                  color: '#9c144a',
-                  fontSize: { xs: '0.9rem', sm: '0.94rem' },
-                  fontWeight: 500,
-                  lineHeight: 1.5,
-                  mb: 2.5,
-                }}
-              >
-                Sign in to continue to Juicy
-              </Typography>
+              <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", width: "100%" }}>
+                {/* Card Title & Subtitle */}
+                <Box
+                  sx={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 0.6,
+                    px: 1.3,
+                    py: 0.3,
+                    mb: 1,
+                    borderRadius: '999px',
+                    bgcolor: NY.lavenderSoft,
+                    border: '1px solid rgba(77, 69, 147, 0.18)',
+                  }}
+                >
+                  <Typography sx={{ fontSize: '0.68rem', fontWeight: 700, color: NY.primary, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                    ✨ New Year Edition
+                  </Typography>
+                </Box>
+
+                <Typography
+                  component="h1"
+                  sx={{
+                    fontWeight: 800,
+                    fontSize: { xs: '1.75rem', sm: '2rem' },
+                    lineHeight: 1.15,
+                    letterSpacing: '-0.03em',
+                    color: NY.navyText,
+                    mb: 0.5,
+                  }}
+                >
+                  Welcome back
+                </Typography>
+
+                <Typography
+                  sx={{
+                    color: NY.mutedText,
+                    fontSize: { xs: '0.88rem', sm: '0.94rem' },
+                    fontWeight: 500,
+                    lineHeight: 1.5,
+                    mb: 2.4,
+                  }}
+                >
+                  Sign in to continue to Juicy
+                </Typography>
 
               {/* Form starts here */}
               <Box component="form" onSubmit={handleSubmit} noValidate sx={{ width: '100%' }}>
@@ -1424,82 +1434,82 @@ function SignInPage() {
                 <Typography
                   component="label"
                   htmlFor="email"
-                  sx={{
-                    display: 'block',
-                    color: '#9c144a',
-                    fontWeight: 700,
-                    fontSize: '0.84rem',
-                    mb: 0.7,
-                  }}
-                >
-                  Username or email
-                </Typography>
+                    sx={{
+                      display: 'block',
+                      color: NY.navyText,
+                      fontWeight: 700,
+                      fontSize: '0.84rem',
+                      mb: 0.7,
+                    }}
+                  >
+                    Username or email
+                  </Typography>
 
-                <TextField
-                  required
-                  fullWidth
-                  id="email"
-                  name="email"
-                  placeholder="Enter your username or email"
-                  autoComplete="email"
-                  autoFocus={!isMobileView}
-                  onFocus={handleMobileFieldFocus}
-                  onBlur={handleMobileFieldBlur}
-                  onClick={handleMobileFieldFocus}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <MailOutlineIcon sx={{ color: '#d86c97', fontSize: '1.15rem' }} />
-                      </InputAdornment>
-                    ),
-                  }}
-                  sx={{
-                    mb: 2,
-                    '& .MuiInputBase-root': {
-                      borderRadius: '14px',
-                      backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#ffffff',
-                      transition: 'all 0.2s ease',
-                      height: 50,
-                    },
-                    '& .MuiInputBase-input': {
-                      color: INPUT_TEXT_COLOR,
-                      fontWeight: 500,
-                      fontSize: '0.92rem',
-                      '&::placeholder': {
-                        color: '#9e8b95',
-                        opacity: 1,
-                      },
-                    },
-                    '& .MuiOutlinedInput-root': {
-                      '& fieldset': {
-                        borderColor: isDark ? BORDER_GRAY : '#e6b8cb',
-                        borderWidth: '1.5px',
+                  <TextField
+                    required
+                    fullWidth
+                    id="email"
+                    name="email"
+                    placeholder="Enter your username or email"
+                    autoComplete="email"
+                    autoFocus={!isMobileView}
+                    onFocus={handleMobileFieldFocus}
+                    onBlur={handleMobileFieldBlur}
+                    onClick={handleMobileFieldFocus}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <MailOutlineIcon sx={{ color: NY.primary, fontSize: '1.15rem' }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                    sx={{
+                      mb: 2,
+                      '& .MuiInputBase-root': {
+                        borderRadius: '14px',
+                        backgroundColor: '#ffffff',
                         transition: 'all 0.2s ease',
+                        height: 50,
                       },
-                      '&:hover fieldset': {
-                        borderColor: '#d80f5d',
+                      '& .MuiInputBase-input': {
+                        color: INPUT_TEXT_COLOR,
+                        fontWeight: 500,
+                        fontSize: '0.92rem',
+                        '&::placeholder': {
+                          color: '#8c91b5',
+                          opacity: 1,
+                        },
                       },
-                      '&.Mui-focused fieldset': {
-                        borderColor: '#d80f5d',
-                        borderWidth: '1.8px',
-                        boxShadow: '0 0 0 3px rgba(216, 15, 93, 0.12)',
+                      '& .MuiOutlinedInput-root': {
+                        '& fieldset': {
+                          borderColor: NY.inputBorder,
+                          borderWidth: '1.5px',
+                          transition: 'all 0.2s ease',
+                        },
+                        '&:hover fieldset': {
+                          borderColor: NY.primary,
+                        },
+                        '&.Mui-focused fieldset': {
+                          borderColor: NY.primary,
+                          borderWidth: '1.8px',
+                          boxShadow: '0 0 0 3px rgba(77, 69, 147, 0.14)',
+                        },
                       },
-                    },
-                  }}
-                />
+                    }}
+                  />
 
-                {/* Password label + field */}
-                <Typography
-                  sx={{
-                    display: 'block',
-                    color: '#9c144a',
-                    fontWeight: 700,
-                    fontSize: '0.84rem',
-                    mb: 0.7,
-                  }}
-                >
-                  Password
-                </Typography>
+                  {/* Password label + field */}
+                  <Typography
+                    sx={{
+                      display: 'block',
+                      color: NY.navyText,
+                      fontWeight: 700,
+                      fontSize: '0.84rem',
+                      mb: 0.7,
+                    }}
+                  >
+                    Password
+                  </Typography>
 
                 <Box
                   sx={{ position: "relative" }}
@@ -1533,7 +1543,7 @@ function SignInPage() {
                           height: 50,
                           boxSizing: "border-box",
                           borderRadius: '14px',
-                          backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#ffffff',
+                          backgroundColor: '#ffffff',
                           color: INPUT_TEXT_COLOR,
                           transition: 'all 0.2s ease',
                         },
@@ -1545,24 +1555,24 @@ function SignInPage() {
                         },
                         '& .MuiOutlinedInput-root': {
                           '& fieldset': {
-                            borderColor: isDark ? BORDER_GRAY : '#e6b8cb',
+                            borderColor: NY.inputBorder,
                             borderWidth: '1.5px',
                             transition: 'all 0.2s ease',
                           },
                           '&:hover fieldset': {
-                            borderColor: '#d80f5d',
+                            borderColor: NY.primary,
                           },
                           '&.Mui-focused fieldset': {
-                            borderColor: '#d80f5d',
+                            borderColor: NY.primary,
                             borderWidth: '1.8px',
-                            boxShadow: '0 0 0 3px rgba(216, 15, 93, 0.12)',
+                            boxShadow: '0 0 0 3px rgba(77, 69, 147, 0.14)',
                           },
                         },
                       }}
                       InputProps={{
                         startAdornment: (
                           <InputAdornment position="start">
-                            <LockOutlinedIcon sx={{ color: '#d86c97', fontSize: '1.15rem' }} />
+                            <LockOutlinedIcon sx={{ color: NY.primary, fontSize: '1.15rem' }} />
                           </InputAdornment>
                         ),
                         endAdornment: (
@@ -1573,9 +1583,9 @@ function SignInPage() {
                               edge="end"
                               aria-label="Hide password"
                               sx={{
-                                color: '#8f7d87',
+                                color: NY.mutedText,
                                 transition: 'color 0.2s',
-                                '&:hover': { color: '#d80f5d' },
+                                '&:hover': { color: NY.primary },
                               }}
                             >
                               <VisibilityOff sx={{ fontSize: '1.2rem' }} />
@@ -1597,7 +1607,7 @@ function SignInPage() {
                           readOnly: true,
                           startAdornment: (
                             <InputAdornment position="start">
-                              <LockOutlinedIcon sx={{ color: '#d86c97', fontSize: '1.15rem' }} />
+                              <LockOutlinedIcon sx={{ color: NY.primary, fontSize: '1.15rem' }} />
                             </InputAdornment>
                           ),
                           endAdornment: (
@@ -1608,9 +1618,9 @@ function SignInPage() {
                                 edge="end"
                                 aria-label="Show password"
                                 sx={{
-                                  color: '#8f7d87',
+                                  color: NY.mutedText,
                                   transition: 'color 0.2s',
-                                  '&:hover': { color: '#d80f5d' },
+                                  '&:hover': { color: NY.primary },
                                 }}
                               >
                                 <Visibility sx={{ fontSize: '1.2rem' }} />
@@ -1624,25 +1634,25 @@ function SignInPage() {
                             height: 50,
                             boxSizing: "border-box",
                             borderRadius: '14px',
-                            backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#ffffff',
-                            color: '#8e6277',
-                            boxShadow: hiddenFocused ? '0 0 0 3px rgba(216, 15, 93, 0.12)' : "none",
+                            backgroundColor: '#ffffff',
+                            color: NY.primary,
+                            boxShadow: hiddenFocused ? '0 0 0 3px rgba(77, 69, 147, 0.14)' : "none",
                             transition: 'all 0.2s ease',
                           },
                           '& .MuiInputBase-input': {
                             padding: "13px 14px 13px 0",
-                            color: '#8e6277',
+                            color: NY.primary,
                             letterSpacing: 3,
                             fontSize: '0.88rem',
                             '&::placeholder': {
                               letterSpacing: 'normal',
-                              color: '#9e8b95',
+                              color: '#8c91b5',
                               opacity: 1,
                             },
                           },
                           '& .MuiOutlinedInput-root': {
                             '& fieldset': {
-                              borderColor: hiddenFocused ? '#d80f5d' : (isDark ? BORDER_GRAY : '#e6b8cb'),
+                              borderColor: hiddenFocused ? NY.primary : NY.inputBorder,
                               borderWidth: hiddenFocused ? '1.8px' : '1.5px',
                               transition: 'all 0.2s ease',
                             },
@@ -1694,7 +1704,7 @@ function SignInPage() {
                     variant="body2"
                     onClick={handleForgotOpen}
                     sx={{
-                      color: '#b81456',
+                      color: NY.primary,
                       textDecoration: 'none',
                       fontWeight: 700,
                       fontSize: '0.82rem',
@@ -1717,30 +1727,27 @@ function SignInPage() {
                   disabled={isSubmitting || isGoogleLoading}
                   sx={{
                     mb: 2,
-                    background: isGradient
-                      ? activeTheme.colors.primary
-                      : 'linear-gradient(90deg, #d80f5d 0%, #c40b52 100%)',
+                    background: 'linear-gradient(135deg, #4f4699 0%, #685ec2 58%, #8579e0 100%)',
                     color: '#fff',
                     borderRadius: '9999px',
                     textTransform: "none",
                     fontWeight: 700,
                     height: 48,
                     fontSize: '0.96rem',
-                    boxShadow: '0 8px 20px rgba(216, 15, 93, 0.26)',
+                    border: `1px solid ${NY.goldBorder}`,
+                    boxShadow: '0 8px 22px rgba(77, 69, 147, 0.34)',
                     transition: 'all 0.22s ease',
                     '&:hover': {
-                      background: isGradient
-                        ? activeTheme.colors.primary
-                        : 'linear-gradient(90deg, #c40b52 0%, #a80845 100%)',
+                      background: 'linear-gradient(135deg, #433a88 0%, #5b52a8 60%, #7569d4 100%)',
                       transform: 'translateY(-1px)',
-                      boxShadow: '0 10px 24px rgba(216, 15, 93, 0.34)',
+                      boxShadow: '0 10px 26px rgba(77, 69, 147, 0.44)',
                       cursor: 'pointer',
                     },
                     '&:active': {
                       transform: 'translateY(0) scale(0.99)',
                     },
                     '&.Mui-disabled': {
-                      background: 'linear-gradient(90deg, #e7699a 0%, #d84b83 100%)',
+                      background: 'linear-gradient(135deg, #9892c9 0%, #aba6db 100%)',
                       color: '#fff',
                       opacity: 0.85,
                     },
@@ -1754,17 +1761,17 @@ function SignInPage() {
                       </Typography>
                     </Box>
                   ) : (
-                    "Sign in"
+                    "Sign in ✨"
                   )}
                 </Button>
 
                 {/* --- OR DIVIDER --- */}
                 <Box sx={{ display: 'flex', alignItems: 'center', my: 1.8, width: '100%' }}>
-                  <Divider sx={{ flexGrow: 1, borderColor: '#ebd2dc' }} />
-                  <Typography variant="body2" sx={{ px: 1.8, color: '#8c4a66', fontSize: '0.8rem', fontWeight: 700 }}>
+                  <Divider sx={{ flexGrow: 1, borderColor: 'rgba(29, 44, 107, 0.16)' }} />
+                  <Typography variant="body2" sx={{ px: 1.8, color: NY.mutedText, fontSize: '0.8rem', fontWeight: 700 }}>
                     or
                   </Typography>
-                  <Divider sx={{ flexGrow: 1, borderColor: '#ebd2dc' }} />
+                  <Divider sx={{ flexGrow: 1, borderColor: 'rgba(29, 44, 107, 0.16)' }} />
                 </Box>
 
                 {/* --- GOOGLE SIGN-IN PILL BUTTON --- */}
@@ -1785,7 +1792,7 @@ function SignInPage() {
                     disabled={isGoogleLoading || isSubmitting}
                     startIcon={
                       isGoogleLoading ? (
-                        <CircularProgress size={18} thickness={4} sx={{ color: '#d80f5d' }} />
+                        <CircularProgress size={18} thickness={4} sx={{ color: NY.primary }} />
                       ) : (
                         <svg width="20" height="20" viewBox="0 0 24 24">
                           <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -1801,20 +1808,20 @@ function SignInPage() {
                       textTransform: "none",
                       fontWeight: 700,
                       fontSize: "0.92rem",
-                      color: isDark ? INPUT_TEXT_COLOR : '#b81456',
-                      borderColor: '#c97396',
+                      color: NY.navyText,
+                      borderColor: 'rgba(77, 69, 147, 0.36)',
                       borderWidth: '1.5px',
-                      backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : '#ffffff',
+                      backgroundColor: '#ffffff',
                       transition: "all 0.2s ease",
                       "&:hover": {
-                        backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : "#fff8fb",
-                        borderColor: '#d80f5d',
+                        backgroundColor: NY.lavenderSoft,
+                        borderColor: NY.primary,
                         borderWidth: '1.5px',
                         transform: 'translateY(-1px)',
                       },
                       "&.Mui-disabled": {
-                        borderColor: '#e6b8cb',
-                        color: '#b81456',
+                        borderColor: NY.inputBorder,
+                        color: NY.mutedText,
                         opacity: 0.75,
                       }
                     }}
@@ -1849,16 +1856,16 @@ function SignInPage() {
               </Box>
 
               {/* --- SIGN UP LINK --- */}
-              <Grid container justifyContent="center" sx={{ mt: 2.8 }}>
+              <Grid container justifyContent="center" sx={{ mt: 2.6 }}>
                 <Grid item>
-                  <Typography variant="body2" sx={{ color: '#9c144a', fontSize: '0.84rem', fontWeight: 600 }}>
+                  <Typography variant="body2" sx={{ color: NY.mutedText, fontSize: '0.84rem', fontWeight: 600 }}>
                     Don&apos;t have an account?{" "}
                     <Link
                       component={RouterLink}
                       to="/signup"
                       variant="body2"
                       sx={{
-                        color: '#b81456',
+                        color: NY.primary,
                         fontWeight: 800,
                         fontSize: '0.88rem',
                         textDecoration: 'none',
@@ -1878,6 +1885,7 @@ function SignInPage() {
             </Box>
           </Paper>
         </Container>
+        </Box>
       </Box>
 
       {/* =====================================================

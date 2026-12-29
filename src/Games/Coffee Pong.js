@@ -156,6 +156,27 @@ const previewFlight = (th, startX) => {
   return { pts, land };
 };
 
+// Sends a throw into a cup: swipe angle picks left/right, swipe length picks
+// the row (short = front cup, long = back cups)
+const ASSIST_FRAMES = 46; // flight time; high enough to clear the front cups
+const aimAtCup = (th, cups) => {
+  if (!th) return null;
+  const aimX = CX + (th.vx * AIM_Z) / th.vz; // where the swipe was pointing
+  const aimZ = 0.78 + th.power * 0.12;
+  const dist = (c) => Math.hypot(c.x - aimX, (c.z - aimZ) * 333);
+  const cup = cups.filter((c) => !c.hit).sort((a, b) => dist(a) - dist(b))[0];
+  if (!cup) return th;
+
+  const n = ASSIST_FRAMES;
+  return {
+    ...th,
+    cup,
+    vx: (cup.x - CX) / n,
+    vz: (cup.z - TEE_Z) / (n - 0.5),
+    vh: (CUP_H * persp(cup.z) + (GRAVITY * n * (n - 1)) / 2) / n
+  };
+};
+
 // ============================================================================
 //  AUDIO
 // ============================================================================
@@ -617,7 +638,7 @@ const drawAim = (ctx, s) => {
     return;
   }
 
-  const th = computeThrow(s.drag, s.dragNow);
+  const th = aimAtCup(computeThrow(s.drag, s.dragNow), s.cups);
   ctx.save();
   if (!th) {
     ctx.fillStyle = 'rgba(255,255,255,0.9)';
@@ -631,7 +652,7 @@ const drawAim = (ctx, s) => {
   // Trajectory dots
   const path = previewFlight(th, s.ball.x);
   path.pts.forEach((pt, i) => {
-    if (i % 3 !== 2) return;
+    if (i % 3 !== 2 || (th.cup && pt.z > th.cup.z)) return;
     const t = i / path.pts.length;
     ctx.fillStyle = `rgba(255, 255, 255, ${0.3 + t * 0.5})`;
     ctx.beginPath();
@@ -640,10 +661,10 @@ const drawAim = (ctx, s) => {
   });
 
   // Landing reticle
-  const land = path.land;
+  const land = th.cup || path.land;
   const lz = clamp(land.z, 0, 1.1);
-  const ry = tableY(lz);
   const rs = persp(lz);
+  const ry = tableY(lz) - (th.cup ? CUP_H * rs : 0); // ring sits on the cup mouth
   ctx.strokeStyle = '#f59e0b';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -886,7 +907,7 @@ const CoffeePongEngine = ({
 
       const th =
         shouldThrow && !s.roundOver && !s.ball.flying && !instructionRef.current
-          ? computeThrow(s.drag, s.dragNow)
+          ? aimAtCup(computeThrow(s.drag, s.dragNow), s.cups)
           : null;
       s.drag = null;
       s.dragNow = null;
@@ -1485,71 +1506,75 @@ export const CoffeePongGame = ({
         touchAction: 'none'
       }}
     >
-      {/* Scoreboard header */}
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          width: '100%',
-          px: 1.4,
-          py: 0.9,
-          mb: 1,
-          borderRadius: 3,
-          bgcolor: isDarkTheme ? 'rgba(67, 20, 7, 0.85)' : 'rgba(255, 237, 213, 0.95)',
-          backdropFilter: 'blur(10px)',
-          border: '1px solid',
-          borderColor: isDarkTheme ? 'rgba(251, 146, 60, 0.3)' : 'rgba(234, 88, 12, 0.2)'
-        }}
-      >
-        <Box sx={{ textAlign: 'left' }}>
-          <Typography variant="caption" sx={{ color: '#3b82f6', fontWeight: 800, display: 'block', fontSize: 11 }}>
-            {player1?.username || 'Player 1'}
-          </Typography>
-          <Typography variant="body2" sx={{ fontWeight: 900, color: '#3b82f6' }}>
-            {p1TotalScore} <span style={{ fontSize: 10, fontWeight: 600 }}>pts</span>
-          </Typography>
-        </Box>
-
-        <Box sx={{ textAlign: 'center' }}>
-          <Chip
-            label={`Round ${Math.min(currentRound + 1, TOTAL_ROUNDS)}/${TOTAL_ROUNDS}`}
-            size="small"
-            sx={{ fontWeight: 800, fontSize: 11, bgcolor: 'action.selected', height: 22 }}
-          />
-          <Typography
-            variant="caption"
-            onClick={() => setScoreSetOpen(true)}
+      {!soloMode && (
+        <>
+          {/* Scoreboard header */}
+          <Box
             sx={{
-              display: 'block',
-              fontSize: 10,
-              fontWeight: 700,
-              color: 'primary.main',
-              cursor: 'pointer',
-              textDecoration: 'underline',
-              mt: 0.3
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: '100%',
+              px: 1.4,
+              py: 0.9,
+              mb: 1,
+              borderRadius: 3,
+              bgcolor: isDarkTheme ? 'rgba(67, 20, 7, 0.85)' : 'rgba(255, 237, 213, 0.95)',
+              backdropFilter: 'blur(10px)',
+              border: '1px solid',
+              borderColor: isDarkTheme ? 'rgba(251, 146, 60, 0.3)' : 'rgba(234, 88, 12, 0.2)'
             }}
           >
-            View Scores
-          </Typography>
-        </Box>
+            <Box sx={{ textAlign: 'left' }}>
+              <Typography variant="caption" sx={{ color: '#3b82f6', fontWeight: 800, display: 'block', fontSize: 11 }}>
+                {player1?.username || 'Player 1'}
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 900, color: '#3b82f6' }}>
+                {p1TotalScore} <span style={{ fontSize: 10, fontWeight: 600 }}>pts</span>
+              </Typography>
+            </Box>
 
-        <Box sx={{ textAlign: 'right' }}>
-          <Typography variant="caption" sx={{ color: '#ea580c', fontWeight: 800, display: 'block', fontSize: 11 }}>
-            {player2?.username || 'Player 2'}
-          </Typography>
-          <Typography variant="body2" sx={{ fontWeight: 900, color: '#ea580c' }}>
-            {p2TotalScore} <span style={{ fontSize: 10, fontWeight: 600 }}>pts</span>
-          </Typography>
-        </Box>
-      </Box>
+            <Box sx={{ textAlign: 'center' }}>
+              <Chip
+                label={`Round ${Math.min(currentRound + 1, TOTAL_ROUNDS)}/${TOTAL_ROUNDS}`}
+                size="small"
+                sx={{ fontWeight: 800, fontSize: 11, bgcolor: 'action.selected', height: 22 }}
+              />
+              <Typography
+                variant="caption"
+                onClick={() => setScoreSetOpen(true)}
+                sx={{
+                  display: 'block',
+                  fontSize: 10,
+                  fontWeight: 700,
+                  color: 'primary.main',
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                  mt: 0.3
+                }}
+              >
+                View Scores
+              </Typography>
+            </Box>
 
-      <Typography
-        variant="caption"
-        sx={{ color: banner.color, fontWeight: 800, textAlign: 'center', mb: 1, px: 1, display: 'block' }}
-      >
-        {banner.text}
-      </Typography>
+            <Box sx={{ textAlign: 'right' }}>
+              <Typography variant="caption" sx={{ color: '#ea580c', fontWeight: 800, display: 'block', fontSize: 11 }}>
+                {player2?.username || 'Player 2'}
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 900, color: '#ea580c' }}>
+                {p2TotalScore} <span style={{ fontSize: 10, fontWeight: 600 }}>pts</span>
+              </Typography>
+            </Box>
+          </Box>
+
+          <Typography
+            variant="caption"
+            sx={{ color: banner.color, fontWeight: 800, textAlign: 'center', mb: 1, px: 1, display: 'block' }}
+          >
+            {banner.text}
+          </Typography>
+        </>
+      )}
 
       {showPlayableCanvas && (
         <CoffeePongEngine

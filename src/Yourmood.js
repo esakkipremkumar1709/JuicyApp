@@ -22,6 +22,7 @@ import {
   saveSingleMoodLocally,
   deleteMoodLocally
 } from './db/offlineDb';
+import { isNewYearThemeId } from './pages/ChatPage/festive/NewYearDecor';
 // import { generateUniqueId } from './utils/uniqueIdGenerator';
 
 // 🎅 Santa hat overlay for profile avatars in Christmas theme
@@ -359,6 +360,17 @@ const readIsChristmas = () => {
   return false;
 };
 
+// ✨ Reads whether the New Year 2027 theme is active
+const readIsNewYear = () => {
+  try {
+    const saved = localStorage.getItem('appTheme');
+    if (saved) {
+      return isNewYearThemeId(JSON.parse(saved)?.id);
+    }
+  } catch (e) { }
+  return false;
+};
+
 // Custom hook for drag-down-to-close bottom sheet in mobile view
 const useDragToClose = (isOpen, onClose, isMobile) => {
   const [dragY, setDragY] = useState(0);
@@ -439,10 +451,13 @@ const Yourmood = ({
   const [showMoodDialog, setShowMoodDialog] = useState(false);
   const [isDark, setIsDark] = useState(readIsDark);
   const [isChristmas, setIsChristmas] = useState(readIsChristmas);
+  const [isNewYear, setIsNewYear] = useState(readIsNewYear);
+  const activeIsNewYear = !isChristmas && isNewYear;
   useEffect(() => {
     const onThemeChange = () => {
       setIsDark(readIsDark());
       setIsChristmas(readIsChristmas());
+      setIsNewYear(readIsNewYear());
     };
     window.addEventListener('themeChanged', onThemeChange);
     window.addEventListener('storage', onThemeChange);
@@ -1365,27 +1380,33 @@ const Yourmood = ({
           px: isChristmas ? (isMobile ? 1.6 : 2.2) : { xs: 1.5, sm: 2 },
           py: isChristmas ? 1.3 : 1.1,
           borderRadius: isChristmas ? '22px' : '18px',
-          bgcolor: isChristmas ? '#FFF9EE' : 'transparent',
+          bgcolor: isChristmas ? '#FFF9EE' : activeIsNewYear ? '#ffffff' : 'transparent',
           border: isChristmas
             ? '1px solid rgba(168,24,24,0.15)'
-            : 'none',
+            : activeIsNewYear
+              ? '1.5px solid rgba(29, 44, 107, 0.34)'
+              : 'none',
           boxShadow: isChristmas
             ? '0 6px 18px rgba(139,30,30,0.08), inset 0 1px 0 rgba(255,255,255,0.9)'
-            : 'none',
-          mb: isChristmas ? 1.4 : 0,
+            : activeIsNewYear
+              ? '0 4px 16px rgba(29, 44, 107, 0.09), inset 0 1px 0 rgba(255,255,255,0.95)'
+              : 'none',
+          mb: (isChristmas || activeIsNewYear) ? 1.4 : 0,
           cursor: 'pointer',
           transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
           '&:hover': {
-            bgcolor: isChristmas ? '#FFF9EE' : 'rgba(var(--primary-rgb, 229, 46, 113), 0.05)',
-            transform: isChristmas ? 'translateY(-2px)' : 'none',
-            borderColor: isChristmas ? 'rgba(212,175,55,0.5)' : undefined,
+            bgcolor: isChristmas ? '#FFF9EE' : activeIsNewYear ? '#ffffff' : 'rgba(var(--primary-rgb, 229, 46, 113), 0.05)',
+            transform: (isChristmas || activeIsNewYear) ? 'translateY(-2px)' : 'none',
+            borderColor: isChristmas ? 'rgba(212,175,55,0.5)' : activeIsNewYear ? '#1f2e70' : undefined,
             boxShadow: isChristmas
               ? '0 12px 28px rgba(139,30,30,0.12), inset 0 1px 0 rgba(255,255,255,1)'
-              : undefined
+              : activeIsNewYear
+                ? '0 8px 22px rgba(29, 44, 107, 0.14), inset 0 1px 0 rgba(255,255,255,1)'
+                : undefined
           },
           '&:active': {
-            bgcolor: isChristmas ? '#FFF9EE' : 'rgba(var(--primary-rgb, 229, 46, 113), 0.1)',
-            transform: isChristmas ? 'scale(0.99)' : 'none'
+            bgcolor: isChristmas ? '#FFF9EE' : activeIsNewYear ? '#f4f8ff' : 'rgba(var(--primary-rgb, 229, 46, 113), 0.1)',
+            transform: (isChristmas || activeIsNewYear) ? 'scale(0.99)' : 'none'
           }
         }}
       >
@@ -1443,8 +1464,10 @@ const Yourmood = ({
                 background: active
                   ? isChristmas
                       ? 'linear-gradient(135deg, #A81818 0%, #D4201E 100%)'
-                      : 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #e52e71 100%))'
-                  : isChristmas ? 'linear-gradient(135deg, #A81818 0%, #D4201E 100%)' : '#e2e8f0',
+                      : activeIsNewYear
+                        ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                        : 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #e52e71 100%))'
+                  : isChristmas ? 'linear-gradient(135deg, #A81818 0%, #D4201E 100%)' : activeIsNewYear ? 'linear-gradient(135deg, #c6c3f2 0%, #a5a0e8 100%)' : '#e2e8f0',
                 boxShadow: isChristmas ? '0 4px 12px rgba(168,24,24,0.35)' : 'none'
               }}
             >
@@ -1466,7 +1489,9 @@ const Yourmood = ({
                 width: 22, height: 22, borderRadius: '50%',
                 background: isChristmas
                   ? 'linear-gradient(135deg, #A81818 0%, #D4201E 100%)'
-                  : 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #e52e71 100%))',
+                  : activeIsNewYear
+                    ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                    : 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #e52e71 100%))',
                 border: '2px solid #fff',
                 display: 'flex', alignItems: 'center', justifyContent: 'center'
               }}>
@@ -1479,7 +1504,7 @@ const Yourmood = ({
               <Box sx={{
                 position: 'absolute', bottom: -2, right: -2,
                 width: 22, height: 22, borderRadius: '50%',
-                bgcolor: '#fff', border: isChristmas ? '1.5px solid #D4AF37' : '1.5px solid #fce4ec',
+                bgcolor: '#fff', border: isChristmas ? '1.5px solid #D4AF37' : activeIsNewYear ? '1.5px solid rgba(29, 44, 107, 0.34)' : '1.5px solid #fce4ec',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontSize: 13, lineHeight: 1,
                 boxShadow: '0 2px 6px rgba(0,0,0,0.12)',
@@ -1505,7 +1530,7 @@ const Yourmood = ({
             <Typography sx={{
               fontWeight: 700,
               fontSize: isMobile ? '0.96rem' : '1.04rem',
-              color: isChristmas ? '#111111' : 'var(--text-color, #172033)',
+              color: isChristmas ? '#111111' : activeIsNewYear ? '#191b35' : 'var(--text-color, #172033)',
               lineHeight: 1.25,
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -1516,7 +1541,7 @@ const Yourmood = ({
             </Typography>
             <Typography sx={{
               fontSize: '0.83rem',
-              color: isChristmas ? '#64748b' : isDark ? '#94a3b8' : '#64748b',
+              color: isChristmas ? '#64748b' : activeIsNewYear ? '#626a91' : isDark ? '#94a3b8' : '#64748b',
               mt: 0.25,
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -1553,7 +1578,7 @@ const Yourmood = ({
                   {formatTime(mood.timestamp)}
                 </Typography>
                 {countdown && (
-                  <Typography sx={{ fontSize: '0.7rem', color: 'var(--primary-color, #e52e71)', fontWeight: 650, mt: 0.2 }}>
+                  <Typography sx={{ fontSize: '0.7rem', color: activeIsNewYear ? '#4d4593' : 'var(--primary-color, #e52e71)', fontWeight: 650, mt: 0.2 }}>
                     {countdown}
                   </Typography>
                 )}
@@ -1593,13 +1618,13 @@ const Yourmood = ({
       <Box sx={{
         width: '100%',
         fontFamily: "var(--app-font, Poppins), Poppins, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
-        borderRadius: isChristmas ? 0 : '24px',
-        p: isChristmas ? 0 : { xs: 0.8, sm: 1 },
-        bgcolor: isChristmas ? 'transparent' : isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
-        backdropFilter: isChristmas ? 'none' : 'blur(14px)',
-        WebkitBackdropFilter: isChristmas ? 'none' : 'blur(14px)',
-        border: isChristmas ? 'none' : isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
-        boxShadow: isChristmas
+        borderRadius: (isChristmas || activeIsNewYear) ? 0 : '24px',
+        p: (isChristmas || activeIsNewYear) ? 0 : { xs: 0.8, sm: 1 },
+        bgcolor: (isChristmas || activeIsNewYear) ? 'transparent' : isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
+        backdropFilter: (isChristmas || activeIsNewYear) ? 'none' : 'blur(14px)',
+        WebkitBackdropFilter: (isChristmas || activeIsNewYear) ? 'none' : 'blur(14px)',
+        border: (isChristmas || activeIsNewYear) ? 'none' : isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
+        boxShadow: (isChristmas || activeIsNewYear)
           ? 'none'
           : isDark
             ? '0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.06)'
@@ -1627,10 +1652,10 @@ const Yourmood = ({
         {friendsMoods.length > 0 && (
           <>
             <Typography sx={{
-              px: isChristmas ? 0.5 : { xs: 1.5, sm: 2 },
+              px: (isChristmas || activeIsNewYear) ? 0.5 : { xs: 1.5, sm: 2 },
               pt: isChristmas ? 1.5 : 1.4,
               pb: isChristmas ? 1 : 0.4,
-              color: isChristmas ? '#FAF3E6' : 'var(--primary-color, #e52e71)',
+              color: isChristmas ? '#FAF3E6' : activeIsNewYear ? '#191b35' : 'var(--primary-color, #e52e71)',
               fontWeight: 800,
               fontSize: '0.95rem',
               letterSpacing: '-0.2px',
@@ -1681,7 +1706,7 @@ const Yourmood = ({
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
-            bgcolor: isChristmas ? '#FAF3E6' : 'var(--background-color, #fffafb)',
+            bgcolor: isChristmas ? '#FAF3E6' : activeIsNewYear ? '#f4f8ff' : 'var(--background-color, #fffafb)',
             boxShadow: '0 -10px 40px rgba(30, 41, 59, 0.16)',
             paddingBottom: 'env(safe-area-inset-bottom)'
           } : {
@@ -1692,8 +1717,8 @@ const Yourmood = ({
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
-            bgcolor: isChristmas ? '#FAF3E6' : 'var(--background-color, #fffafb)',
-            border: isChristmas ? '1.5px solid rgba(212,175,55,0.4)' : '1px solid rgba(var(--primary-rgb, 229, 46, 113), 0.12)',
+            bgcolor: isChristmas ? '#FAF3E6' : activeIsNewYear ? '#f4f8ff' : 'var(--background-color, #fffafb)',
+            border: isChristmas ? '1.5px solid rgba(212,175,55,0.4)' : activeIsNewYear ? '1.5px solid rgba(29, 44, 107, 0.34)' : '1px solid rgba(var(--primary-rgb, 229, 46, 113), 0.12)',
             boxShadow: '0 24px 64px rgba(30, 41, 59, 0.18)'
           }
         }}
@@ -1702,7 +1727,7 @@ const Yourmood = ({
         {/* Header */}
         <Box sx={{
           px: 2.5, pt: isMobile ? 2.5 : 2.5, pb: 1.5,
-          background: isChristmas ? 'linear-gradient(135deg, #8B1E1E 0%, #C41E1E 100%)' : 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #e52e71 100%))',
+          background: isChristmas ? 'linear-gradient(135deg, #8B1E1E 0%, #C41E1E 100%)' : activeIsNewYear ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)' : 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #e52e71 100%))',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0,
           position: 'relative'
         }}>
@@ -1810,13 +1835,13 @@ const Yourmood = ({
             sx={{
               borderRadius: '14px',
               py: 1.3,
-              background: 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #e52e71 100%))',
+              background: activeIsNewYear ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)' : 'var(--primary-gradient, linear-gradient(135deg, #ff5c8d 0%, #e52e71 100%))',
               color: '#fff',
               fontWeight: 700,
               fontSize: '0.95rem',
               textTransform: 'none',
-              boxShadow: '0 6px 20px rgba(var(--primary-rgb, 229, 46, 113), 0.35)',
-              '&:hover': { background: 'linear-gradient(135deg, #ff4081 0%, #c2185b 100%)' }
+              boxShadow: activeIsNewYear ? '0 6px 20px rgba(68, 60, 134, 0.35)' : '0 6px 20px rgba(var(--primary-rgb, 229, 46, 113), 0.35)',
+              '&:hover': { background: activeIsNewYear ? 'linear-gradient(135deg, #6258b2 0%, #4d4593 100%)' : 'linear-gradient(135deg, #ff4081 0%, #c2185b 100%)' }
             }}
           >
             + Share Your Mood

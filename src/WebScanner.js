@@ -56,7 +56,7 @@ const createSessionId = () =>
     `juicy-web-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 
 const qrImageUrl = (data) =>
-    `https://api.qrserver.com/v1/create-qr-code/?size=300x300&ecc=H&color=b9105e&bgcolor=ffffff&data=${encodeURIComponent(data)}`;
+    `https://api.qrserver.com/v1/create-qr-code/?size=300x300&ecc=H&color=1d2c6b&bgcolor=ffffff&data=${encodeURIComponent(data)}`;
 
 const postInitQR = async (sid) => {
     try {
@@ -101,7 +101,7 @@ export default function WebScanner() {
             audio.play().catch(() => {
                 // Browser blocked autoplay — play on first user interaction
                 const resume = () => {
-                    audio.play().catch(() => {});
+                    audio.play().catch(() => { });
                     window.removeEventListener('click', resume);
                     window.removeEventListener('keydown', resume);
                     window.removeEventListener('touchstart', resume);
@@ -527,7 +527,7 @@ export default function WebScanner() {
             overflowX: 'hidden',
             overflowY: 'auto',
             WebkitOverflowScrolling: 'touch',
-            background: 'radial-gradient(ellipse 65% 58% at 50% 48%, rgba(255, 246, 250, 0.94) 0%, rgba(255, 215, 234, 0.80) 48%, rgba(255, 188, 219, 0.95) 100%), linear-gradient(135deg, #ffd1e6 0%, #ffe6f2 35%, #ffc7e0 72%, #ffb8da 100%)',
+            background: 'radial-gradient(ellipse 65% 58% at 50% 48%, rgba(244, 248, 255, 0.94) 0%, rgba(216, 228, 252, 0.85) 48%, rgba(186, 206, 246, 0.95) 100%), linear-gradient(135deg, #c7d8fa 0%, #eef3ff 35%, #bdd0f6 72%, #b0c6f4 100%)',
             boxSizing: 'border-box',
             display: 'flex',
             flexDirection: 'column',
@@ -547,7 +547,7 @@ export default function WebScanner() {
                     background: rgba(255, 255, 255, 0.94);
                     border: 1.5px solid rgba(255, 255, 255, 0.98);
                     border-radius: 9999px;
-                    box-shadow: 0 12px 34px rgba(190, 24, 93, 0.12), 0 3px 10px rgba(0, 0, 0, 0.04);
+                    box-shadow: 0 12px 34px rgba(30, 58, 138, 0.14), 0 3px 10px rgba(0, 0, 0, 0.04);
                     transition: all 0.25s ease;
                 }
                 .juicy-logo-img {
@@ -561,7 +561,7 @@ export default function WebScanner() {
                 }
                 .juicy-nav-link {
                     position: relative;
-                    color: #5b1739;
+                    color: #172554;
                     font-weight: 700;
                     font-size: 0.88rem;
                     text-decoration: none;
@@ -574,10 +574,10 @@ export default function WebScanner() {
                     white-space: nowrap;
                 }
                 .juicy-nav-link:hover {
-                    color: #d9166c;
+                    color: #1d4ed8;
                 }
                 .juicy-nav-link-active {
-                    color: #5b1739;
+                    color: #172554;
                 }
                 .juicy-nav-link-active::after {
                     content: '';
@@ -587,7 +587,7 @@ export default function WebScanner() {
                     bottom: 0;
                     height: 2.5px;
                     border-radius: 9999px;
-                    background: linear-gradient(90deg, #e11d74, #f472b6);
+                    background: linear-gradient(90deg, #1e3a8a, #3b82f6);
                 }
                 .juicy-features-group {
                     position: relative;
@@ -613,8 +613,8 @@ export default function WebScanner() {
                     transform: translateX(-50%) translateY(0);
                 }
                 .juicy-dropdown-item:hover {
-                    background-color: #fdf2f8 !important;
-                    color: #db2777 !important;
+                    background-color: #eef3fe !important;
+                    color: #1e3a8a !important;
                     transform: translateX(4px);
                 }
                 .juicy-gplay-pill {
@@ -623,9 +623,9 @@ export default function WebScanner() {
                     gap: 7px;
                     padding: 7px 14px;
                     border-radius: 9999px;
-                    background: linear-gradient(180deg, #fff6fa 0%, #fce7f3 100%);
-                    border: 1px solid rgba(244, 114, 182, 0.35);
-                    color: #4a1530;
+                    background: linear-gradient(180deg, #f4f8ff 0%, #dce8fd 100%);
+                    border: 1px solid rgba(59, 130, 246, 0.35);
+                    color: #172554;
                     font-size: 0.78rem;
                     font-weight: 700;
                     text-decoration: none;
@@ -634,9 +634,9 @@ export default function WebScanner() {
                 }
                 .juicy-gplay-pill:hover {
                     background: #ffffff;
-                    border-color: rgba(219, 39, 119, 0.45);
+                    border-color: rgba(30, 58, 138, 0.45);
                     transform: translateY(-1px);
-                    box-shadow: 0 4px 12px rgba(219, 39, 119, 0.14);
+                    box-shadow: 0 4px 12px rgba(30, 58, 138, 0.16);
                 }
                 .juicy-signin-pill {
                     display: inline-flex;
@@ -644,19 +644,19 @@ export default function WebScanner() {
                     justify-content: center;
                     padding: 8px 20px;
                     border-radius: 9999px;
-                    background: linear-gradient(135deg, #be185d 0%, #70103a 100%);
+                    background: linear-gradient(135deg, #1e3a8a 0%, #0f1b4c 100%);
                     color: #ffffff;
                     font-size: 0.82rem;
                     font-weight: 700;
                     text-decoration: none;
                     white-space: nowrap;
                     cursor: pointer;
-                    box-shadow: 0 6px 16px rgba(131, 24, 67, 0.28);
+                    box-shadow: 0 6px 16px rgba(23, 37, 84, 0.3);
                     transition: all 0.2s ease;
                 }
                 .juicy-signin-pill:hover {
                     transform: translateY(-1px);
-                    box-shadow: 0 8px 22px rgba(131, 24, 67, 0.38);
+                    box-shadow: 0 8px 22px rgba(23, 37, 84, 0.42);
                 }
             `}</style>
 
@@ -671,7 +671,7 @@ export default function WebScanner() {
                     width: { xs: 340, sm: 560, lg: 740 },
                     height: { xs: 340, sm: 520, lg: 640 },
                     borderRadius: '50%',
-                    background: 'radial-gradient(circle, rgba(255,255,255,0.72) 0%, rgba(255,220,238,0.35) 55%, transparent 75%)',
+                    background: 'radial-gradient(circle, rgba(255,255,255,0.72) 0%, rgba(191,219,254,0.38) 55%, transparent 75%)',
                     filter: 'blur(36px)',
                     pointerEvents: 'none',
                     zIndex: 0,
@@ -765,10 +765,10 @@ export default function WebScanner() {
                                     <div className="juicy-features-dropdown">
                                         <div style={{
                                             background: '#ffffff',
-                                            border: '1.5px solid rgba(251, 207, 232, 0.95)',
+                                            border: '1.5px solid rgba(191, 219, 254, 0.95)',
                                             borderRadius: '20px',
                                             padding: '8px',
-                                            boxShadow: '0 20px 50px rgba(219, 39, 119, 0.22), 0 8px 20px rgba(0,0,0,0.08)',
+                                            boxShadow: '0 20px 50px rgba(30, 58, 138, 0.2), 0 8px 20px rgba(0,0,0,0.08)',
                                             display: 'flex',
                                             flexDirection: 'column',
                                             gap: '2px',
@@ -787,7 +787,7 @@ export default function WebScanner() {
                                                         borderRadius: '12px',
                                                         fontSize: '0.8rem',
                                                         fontWeight: 700,
-                                                        color: '#4a1530',
+                                                        color: '#172554',
                                                         textDecoration: 'none',
                                                         transition: 'all 0.2s ease',
                                                     }}
@@ -828,8 +828,8 @@ export default function WebScanner() {
                                             px: 1.7,
                                             py: 0.6,
                                             borderRadius: '9999px',
-                                            background: 'linear-gradient(90deg, #dc1a72 0%, #f472b6 100%)',
-                                            boxShadow: '0 4px 14px rgba(220, 26, 114, 0.30)',
+                                            background: 'linear-gradient(90deg, #1e3a8a 0%, #3b82f6 100%)',
+                                            boxShadow: '0 4px 14px rgba(30, 58, 138, 0.32)',
                                             color: '#ffffff',
                                             whiteSpace: 'nowrap',
                                         }}
@@ -842,9 +842,9 @@ export default function WebScanner() {
 
                         {/* Right: Encrypted label, Google Play, Sign in */}
                         <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: { sm: 1.2, lg: 2 } }}>
-                            <Box sx={{ display: { xs: 'none', lg: 'flex' }, alignItems: 'center', gap: 0.6, color: '#5b1739' }}>
-                                <LockIcon sx={{ fontSize: 14, color: '#5b1739' }} />
-                                <Typography sx={{ fontSize: '0.78rem', fontWeight: 600, color: '#5b1739', whiteSpace: 'nowrap' }}>
+                            <Box sx={{ display: { xs: 'none', lg: 'flex' }, alignItems: 'center', gap: 0.6, color: '#172554' }}>
+                                <LockIcon sx={{ fontSize: 14, color: '#172554' }} />
+                                <Typography sx={{ fontSize: '0.78rem', fontWeight: 600, color: '#172554', whiteSpace: 'nowrap' }}>
                                     End-to-end encrypted
                                 </Typography>
                             </Box>
@@ -882,9 +882,9 @@ export default function WebScanner() {
                                 style={{
                                     padding: '7px',
                                     borderRadius: '9999px',
-                                    background: '#fdf2f8',
-                                    color: '#be185d',
-                                    border: '1px solid #fbcfe8',
+                                    background: '#eef3fe',
+                                    color: '#1e3a8a',
+                                    border: '1px solid #bfdbfe',
                                     cursor: 'pointer',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -905,10 +905,10 @@ export default function WebScanner() {
                         width: '100%',
                         background: 'rgba(255, 255, 255, 0.96)',
                         backdropFilter: 'blur(20px)',
-                        border: '1.5px solid #fbcfe8',
+                        border: '1.5px solid #bfdbfe',
                         borderRadius: '22px',
                         p: 1.8,
-                        boxShadow: '0 14px 34px rgba(190, 24, 93, 0.18)',
+                        boxShadow: '0 14px 34px rgba(30, 58, 138, 0.18)',
                         display: { xs: 'flex', md: 'none' },
                         flexDirection: 'column',
                         gap: 0.8,
@@ -928,8 +928,8 @@ export default function WebScanner() {
                                     borderRadius: '14px',
                                     fontSize: '0.88rem',
                                     fontWeight: 700,
-                                    color: activeTab === item.id ? '#ffffff' : '#5b1739',
-                                    background: activeTab === item.id ? 'linear-gradient(135deg, #e11d74, #be185d)' : '#fdf2f8',
+                                    color: activeTab === item.id ? '#ffffff' : '#172554',
+                                    background: activeTab === item.id ? 'linear-gradient(135deg, #2563eb, #1e3a8a)' : '#eef3fe',
                                     textDecoration: 'none',
                                 }}
                             >
@@ -945,7 +945,7 @@ export default function WebScanner() {
                                 fontSize: '0.88rem',
                                 fontWeight: 700,
                                 color: '#ffffff',
-                                background: 'linear-gradient(135deg, #be185d, #70103a)',
+                                background: 'linear-gradient(135deg, #1e3a8a, #0f1b4c)',
                                 textDecoration: 'none',
                                 textAlign: 'center',
                             }}
@@ -995,12 +995,12 @@ export default function WebScanner() {
                     {/* ══ LEFT: SCAN TO CONNECT CARD ══ */}
                     <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', height: { lg: '100%' }, maxHeight: { lg: 540 } }}>
                         <Box sx={{
-                            background: 'linear-gradient(180deg, rgba(255, 245, 250, 0.88) 0%, rgba(255, 232, 243, 0.80) 100%)',
+                            background: 'linear-gradient(180deg, rgba(244, 248, 255, 0.9) 0%, rgba(220, 232, 253, 0.84) 100%)',
                             backdropFilter: 'blur(24px)',
                             WebkitBackdropFilter: 'blur(24px)',
                             border: '1.5px solid rgba(255, 255, 255, 0.92)',
                             borderRadius: '26px',
-                            boxShadow: '0 22px 54px rgba(190, 24, 93, 0.11), 0 6px 18px rgba(0,0,0,0.04), inset 0 1px 0 rgba(255,255,255,0.95)',
+                            boxShadow: '0 22px 54px rgba(30, 58, 138, 0.14), 0 6px 18px rgba(0,0,0,0.04), inset 0 1px 0 rgba(255,255,255,0.95)',
                             p: { xs: 2.5, sm: 3.2 },
                             boxSizing: 'border-box',
                             width: '100%',
@@ -1011,7 +1011,7 @@ export default function WebScanner() {
                             transition: 'transform 0.25s ease, box-shadow 0.25s ease',
                             '&:hover': {
                                 transform: 'translateY(-3px)',
-                                boxShadow: '0 26px 60px rgba(190, 24, 93, 0.15), 0 8px 22px rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,0.95)',
+                                boxShadow: '0 26px 60px rgba(30, 58, 138, 0.18), 0 8px 22px rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,0.95)',
                             },
                         }}>
                             {/* Card Header */}
@@ -1021,18 +1021,18 @@ export default function WebScanner() {
                                         width: 36,
                                         height: 36,
                                         borderRadius: '50%',
-                                        background: 'rgba(244, 114, 182, 0.18)',
+                                        background: 'rgba(59, 130, 246, 0.16)',
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'center',
                                     }}>
-                                        <QrCodeScannerIcon sx={{ fontSize: 19, color: '#8e1b4d' }} />
+                                        <QrCodeScannerIcon sx={{ fontSize: 19, color: '#1e3a8a' }} />
                                     </Box>
-                                    <Typography sx={{ fontWeight: 800, fontSize: '1.22rem', color: '#4d1130', letterSpacing: '-0.02em' }}>
+                                    <Typography sx={{ fontWeight: 800, fontSize: '1.22rem', color: '#0f1b4c', letterSpacing: '-0.02em' }}>
                                         Scan to connect
                                     </Typography>
                                 </Box>
-                                <Typography sx={{ fontSize: '0.84rem', color: '#6b294a', fontWeight: 500 }}>
+                                <Typography sx={{ fontSize: '0.84rem', color: '#33417a', fontWeight: 500 }}>
                                     Point your phone at this code.
                                 </Typography>
                             </Box>
@@ -1047,7 +1047,7 @@ export default function WebScanner() {
                                     background: '#ffffff',
                                     p: 1.8,
                                     boxSizing: 'border-box',
-                                    boxShadow: '0 10px 30px rgba(190, 24, 93, 0.08), 0 2px 8px rgba(0,0,0,0.04)',
+                                    boxShadow: '0 10px 30px rgba(30, 58, 138, 0.1), 0 2px 8px rgba(0,0,0,0.04)',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
@@ -1077,14 +1077,14 @@ export default function WebScanner() {
                                             display: 'flex',
                                             alignItems: 'center',
                                             justifyContent: 'center',
-                                            boxShadow: '0 2px 8px rgba(185, 16, 94, 0.2)',
+                                            boxShadow: '0 2px 8px rgba(30, 58, 138, 0.25)',
                                             pointerEvents: 'none',
                                         }}>
                                             <Box sx={{
                                                 width: 28,
                                                 height: 28,
                                                 borderRadius: '50%',
-                                                background: 'linear-gradient(145deg, #ff5fa8 0%, #c8105c 100%)',
+                                                background: 'linear-gradient(145deg, #60a5fa 0%, #1e3a8a 100%)',
                                                 display: 'flex',
                                                 alignItems: 'center',
                                                 justifyContent: 'center',
@@ -1113,14 +1113,14 @@ export default function WebScanner() {
                                                 width: 48,
                                                 height: 48,
                                                 borderRadius: '50%',
-                                                background: 'rgba(236,72,153,0.12)',
+                                                background: 'rgba(59, 130, 246, 0.14)',
                                                 display: 'flex',
                                                 alignItems: 'center',
                                                 justifyContent: 'center',
                                             }}>
-                                                <RefreshIcon sx={{ fontSize: 26, color: '#be185d' }} />
+                                                <RefreshIcon sx={{ fontSize: 26, color: '#1e3a8a' }} />
                                             </Box>
-                                            <Typography sx={{ fontWeight: 700, fontSize: '0.88rem', color: '#4d1130', textAlign: 'center' }}>
+                                            <Typography sx={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f1b4c', textAlign: 'center' }}>
                                                 QR Code Expired
                                             </Typography>
                                             <Button
@@ -1129,7 +1129,7 @@ export default function WebScanner() {
                                                 onClick={handleReloadQR}
                                                 startIcon={<RefreshIcon sx={{ fontSize: 15 }} />}
                                                 sx={{
-                                                    background: 'linear-gradient(135deg, #e11d74, #be185d)',
+                                                    background: 'linear-gradient(135deg, #2563eb, #1e3a8a)',
                                                     color: '#fff',
                                                     fontWeight: 700,
                                                     borderRadius: '9999px',
@@ -1137,8 +1137,8 @@ export default function WebScanner() {
                                                     py: 0.7,
                                                     textTransform: 'none',
                                                     fontSize: '0.8rem',
-                                                    boxShadow: '0 4px 16px rgba(190,24,93,0.32)',
-                                                    '&:hover': { background: 'linear-gradient(135deg, #be185d, #9d174d)' },
+                                                    boxShadow: '0 4px 16px rgba(30, 58, 138, 0.34)',
+                                                    '&:hover': { background: 'linear-gradient(135deg, #1d4ed8, #172554)' },
                                                 }}
                                             >
                                                 Refresh Code
@@ -1161,7 +1161,7 @@ export default function WebScanner() {
                                                 width: 24,
                                                 height: 24,
                                                 borderRadius: '50%',
-                                                background: 'linear-gradient(135deg, #f472b6 0%, #db2777 100%)',
+                                                background: 'linear-gradient(135deg, #3b82f6 0%, #1e3a8a 100%)',
                                                 color: '#ffffff',
                                                 display: 'flex',
                                                 justifyContent: 'center',
@@ -1169,11 +1169,11 @@ export default function WebScanner() {
                                                 fontSize: '0.72rem',
                                                 fontWeight: 700,
                                                 flexShrink: 0,
-                                                boxShadow: '0 3px 10px rgba(219, 39, 119, 0.28)',
+                                                boxShadow: '0 3px 10px rgba(30, 58, 138, 0.3)',
                                             }}>
                                                 {step.num}
                                             </Box>
-                                            <Typography sx={{ color: '#5b1739', fontSize: '0.83rem', fontWeight: 500, lineHeight: 1.4 }}>
+                                            <Typography sx={{ color: '#172554', fontSize: '0.83rem', fontWeight: 500, lineHeight: 1.4 }}>
                                                 {step.text}
                                             </Typography>
                                         </Box>
@@ -1182,14 +1182,14 @@ export default function WebScanner() {
                             </Box>
 
                             {/* Subtle Register Link */}
-                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.6, mt: 2, pt: 1, borderTop: '1px solid rgba(236, 72, 153, 0.12)' }}>
-                                <Typography sx={{ color: '#7d3b5c', fontSize: '0.76rem' }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.6, mt: 2, pt: 1, borderTop: '1px solid rgba(30, 58, 138, 0.14)' }}>
+                                <Typography sx={{ color: '#47558e', fontSize: '0.76rem' }}>
                                     Don't have an account?
                                 </Typography>
                                 <Typography
                                     onClick={() => navigate('/signup')}
                                     sx={{
-                                        color: '#be185d',
+                                        color: '#1e3a8a',
                                         fontWeight: 700,
                                         fontSize: '0.76rem',
                                         cursor: 'pointer',
@@ -1223,7 +1223,7 @@ export default function WebScanner() {
                             fontSize: { xs: '1.4rem', sm: '1.65rem', lg: 'clamp(1.45rem, 2.2vw, 1.85rem)' },
                             lineHeight: 1.2,
                             letterSpacing: '-0.02em',
-                            color: '#4d1130',
+                            color: '#0f1b4c',
                             mt: 0.5,
                             mb: 0.6,
                         }}>
@@ -1231,7 +1231,7 @@ export default function WebScanner() {
                         </Typography>
                         <Typography sx={{
                             fontSize: { xs: '0.84rem', sm: '0.9rem' },
-                            color: '#6b294a',
+                            color: '#33417a',
                             fontWeight: 500,
                             lineHeight: 1.45,
                             mb: 1,
@@ -1245,17 +1245,17 @@ export default function WebScanner() {
                         {/* Bottom Cursive Festive Sign-off */}
                         {showXmasDecor && (
                             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.2, mt: 1 }}>
-                                <SnowflakeIcon sx={{ fontSize: 18, color: '#e11d74', opacity: 0.85 }} />
+                                <SnowflakeIcon sx={{ fontSize: 18, color: '#2563eb', opacity: 0.85 }} />
                                 <Typography sx={{
                                     fontFamily: "'Pacifico', cursive",
                                     fontSize: { xs: '1.15rem', sm: '1.3rem' },
-                                    color: '#b91c5c',
+                                    color: '#1e3a8a',
                                     letterSpacing: '0.01em',
                                     lineHeight: 1.3,
                                 }}>
                                     - Merry Christmas! -
                                 </Typography>
-                                <SnowflakeIcon sx={{ fontSize: 18, color: '#e11d74', opacity: 0.85 }} />
+                                <SnowflakeIcon sx={{ fontSize: 18, color: '#2563eb', opacity: 0.85 }} />
                             </Box>
                         )}
                     </Box>
@@ -1263,12 +1263,12 @@ export default function WebScanner() {
                     {/* ══ RIGHT: 5-DIGIT CODE CARD ══ */}
                     <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', height: { lg: '100%' }, maxHeight: { lg: 540 } }}>
                         <Box sx={{
-                            background: 'linear-gradient(180deg, rgba(255, 245, 250, 0.88) 0%, rgba(255, 232, 243, 0.80) 100%)',
+                            background: 'linear-gradient(180deg, rgba(244, 248, 255, 0.9) 0%, rgba(220, 232, 253, 0.84) 100%)',
                             backdropFilter: 'blur(24px)',
                             WebkitBackdropFilter: 'blur(24px)',
                             border: '1.5px solid rgba(255, 255, 255, 0.92)',
                             borderRadius: '26px',
-                            boxShadow: '0 22px 54px rgba(190, 24, 93, 0.11), 0 6px 18px rgba(0,0,0,0.04), inset 0 1px 0 rgba(255,255,255,0.95)',
+                            boxShadow: '0 22px 54px rgba(30, 58, 138, 0.14), 0 6px 18px rgba(0,0,0,0.04), inset 0 1px 0 rgba(255,255,255,0.95)',
                             p: { xs: 2.5, sm: 3.2 },
                             boxSizing: 'border-box',
                             width: '100%',
@@ -1279,7 +1279,7 @@ export default function WebScanner() {
                             transition: 'transform 0.25s ease, box-shadow 0.25s ease',
                             '&:hover': {
                                 transform: 'translateY(-3px)',
-                                boxShadow: '0 26px 60px rgba(190, 24, 93, 0.15), 0 8px 22px rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,0.95)',
+                                boxShadow: '0 26px 60px rgba(30, 58, 138, 0.18), 0 8px 22px rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,0.95)',
                             },
                         }}>
                             <Box>
@@ -1288,20 +1288,20 @@ export default function WebScanner() {
                                     width: 40,
                                     height: 40,
                                     borderRadius: '50%',
-                                    background: 'rgba(244, 114, 182, 0.18)',
+                                    background: 'rgba(59, 130, 246, 0.16)',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                     mb: 2,
                                 }}>
-                                    <LinkIcon sx={{ fontSize: 20, color: '#8e1b4d', transform: 'rotate(-45deg)' }} />
+                                    <LinkIcon sx={{ fontSize: 20, color: '#1e3a8a', transform: 'rotate(-45deg)' }} />
                                 </Box>
 
                                 {/* Heading & Subtitle */}
-                                <Typography sx={{ fontWeight: 800, fontSize: '1.22rem', color: '#4d1130', letterSpacing: '-0.02em', mb: 0.7 }}>
+                                <Typography sx={{ fontWeight: 800, fontSize: '1.22rem', color: '#0f1b4c', letterSpacing: '-0.02em', mb: 0.7 }}>
                                     Link with a 5-digit code
                                 </Typography>
-                                <Typography sx={{ color: '#6b294a', fontSize: '0.84rem', fontWeight: 500, lineHeight: 1.5, mb: 3 }}>
+                                <Typography sx={{ color: '#33417a', fontSize: '0.84rem', fontWeight: 500, lineHeight: 1.5, mb: 3 }}>
                                     Enter the code from the Juicy mobile app.
                                 </Typography>
 
@@ -1327,7 +1327,7 @@ export default function WebScanner() {
                                                     fontSize: '1.45rem',
                                                     fontWeight: 800,
                                                     padding: '13px 0',
-                                                    color: '#4d1130',
+                                                    color: '#0f1b4c',
                                                     fontFamily: "'Poppins', sans-serif",
                                                 },
                                             }}
@@ -1337,19 +1337,19 @@ export default function WebScanner() {
                                                 '& .MuiOutlinedInput-root': {
                                                     borderRadius: '14px',
                                                     bgcolor: '#ffffff',
-                                                    boxShadow: '0 4px 12px rgba(190, 24, 93, 0.06)',
+                                                    boxShadow: '0 4px 12px rgba(30, 58, 138, 0.08)',
                                                     transition: 'all 0.2s ease',
                                                     '& fieldset': {
-                                                        borderColor: digit ? '#e11d74' : 'rgba(236, 72, 153, 0.22)',
+                                                        borderColor: digit ? '#1e3a8a' : 'rgba(30, 58, 138, 0.28)',
                                                         borderWidth: digit ? '2px' : '1.5px',
                                                     },
                                                     '&:hover fieldset': {
-                                                        borderColor: '#e11d74',
+                                                        borderColor: '#1e3a8a',
                                                     },
                                                     '&.Mui-focused fieldset': {
-                                                        borderColor: '#d9166c',
+                                                        borderColor: '#1d4ed8',
                                                         borderWidth: '2px',
-                                                        boxShadow: '0 0 0 4px rgba(225, 29, 116, 0.14)',
+                                                        boxShadow: '0 0 0 4px rgba(37, 99, 235, 0.16)',
                                                     },
                                                 },
                                             }}
@@ -1376,20 +1376,20 @@ export default function WebScanner() {
                                     sx={{
                                         borderRadius: '9999px',
                                         py: 1.45,
-                                        background: 'linear-gradient(135deg, #ec1a75 0%, #b9105e 100%)',
+                                        background: 'linear-gradient(135deg, #2563eb 0%, #1e3a8a 100%)',
                                         color: '#ffffff',
                                         fontWeight: 700,
                                         fontSize: '0.92rem',
                                         textTransform: 'none',
-                                        boxShadow: '0 10px 24px rgba(219, 39, 119, 0.34)',
+                                        boxShadow: '0 10px 24px rgba(30, 58, 138, 0.36)',
                                         transition: 'all 0.22s ease',
                                         '&:hover': {
-                                            background: 'linear-gradient(135deg, #db166c 0%, #9d0b4f 100%)',
-                                            boxShadow: '0 14px 28px rgba(219, 39, 119, 0.44)',
+                                            background: 'linear-gradient(135deg, #1d4ed8 0%, #172554 100%)',
+                                            boxShadow: '0 14px 28px rgba(30, 58, 138, 0.46)',
                                             transform: 'translateY(-1px)',
                                         },
                                         '&.Mui-disabled': {
-                                            background: 'linear-gradient(135deg, #f472b6 0%, #db2777 100%)',
+                                            background: 'linear-gradient(135deg, #60a5fa 0%, #2563eb 100%)',
                                             color: '#ffffff',
                                             opacity: 0.75,
                                         },
@@ -1410,15 +1410,15 @@ export default function WebScanner() {
                                             mt: 2,
                                             borderRadius: '16px',
                                             background: 'rgba(255, 255, 255, 0.75)',
-                                            border: '1px solid rgba(236, 72, 153, 0.22)',
+                                            border: '1px solid rgba(30, 58, 138, 0.24)',
                                         }}>
                                             <Box sx={{ position: 'relative', display: 'inline-flex' }}>
-                                                <CircularProgress size={26} thickness={3.5} sx={{ color: '#db166c' }} />
+                                                <CircularProgress size={26} thickness={3.5} sx={{ color: '#1e3a8a' }} />
                                                 <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                                    <PhoneIcon sx={{ fontSize: 13, color: '#db166c' }} />
+                                                    <PhoneIcon sx={{ fontSize: 13, color: '#1e3a8a' }} />
                                                 </Box>
                                             </Box>
-                                            <Typography sx={{ color: '#5b1739', textAlign: 'center', fontWeight: 600, fontSize: '0.8rem' }}>
+                                            <Typography sx={{ color: '#172554', textAlign: 'center', fontWeight: 600, fontSize: '0.8rem' }}>
                                                 Awaiting confirmation on your phone...
                                             </Typography>
                                         </Box>
@@ -1432,7 +1432,7 @@ export default function WebScanner() {
                                     width: 42,
                                     height: 42,
                                     borderRadius: '50%',
-                                    background: 'rgba(244, 114, 182, 0.16)',
+                                    background: 'rgba(59, 130, 246, 0.16)',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
@@ -1441,7 +1441,7 @@ export default function WebScanner() {
                                     <svg viewBox="0 0 28 32" width="22" height="24">
                                         <path
                                             d="M14 1.5L25 6V15C25 22.2 20.3 28.1 14 30.5C7.7 28.1 3 22.2 3 15V6L14 1.5Z"
-                                            fill="#c8105c"
+                                            fill="#1e3a8a"
                                         />
                                         <rect x="9.5" y="14" width="9" height="7" rx="1.8" fill="#ffffff" />
                                         <path
@@ -1453,7 +1453,7 @@ export default function WebScanner() {
                                         />
                                     </svg>
                                 </Box>
-                                <Typography sx={{ fontSize: '0.84rem', fontWeight: 500, color: '#5b1739', lineHeight: 1.45 }}>
+                                <Typography sx={{ fontSize: '0.84rem', fontWeight: 500, color: '#172554', lineHeight: 1.45 }}>
                                     Your connection is secure and encrypted.
                                 </Typography>
                             </Box>
@@ -1476,7 +1476,7 @@ export default function WebScanner() {
                         background: 'rgba(255,255,255,0.95)',
                         backdropFilter: 'blur(24px)',
                         WebkitBackdropFilter: 'blur(24px)',
-                        boxShadow: '0 32px 80px rgba(131, 24, 67, 0.22)',
+                        boxShadow: '0 32px 80px rgba(23, 37, 84, 0.24)',
                         border: '1.5px solid rgba(255,255,255,0.9)',
                         overflow: 'hidden',
                     },
@@ -1487,20 +1487,20 @@ export default function WebScanner() {
                         width: 76,
                         height: 76,
                         borderRadius: '50%',
-                        background: 'rgba(236,72,153,0.12)',
+                        background: 'rgba(59, 130, 246, 0.14)',
                         display: 'flex',
                         justifyContent: 'center',
                         alignItems: 'center',
                         mb: 2.5,
                     }}>
-                        <ErrorIcon sx={{ fontSize: 38, color: '#d9166c' }} />
+                        <ErrorIcon sx={{ fontSize: 38, color: '#1e3a8a' }} />
                     </Box>
 
-                    <Typography variant="h5" sx={{ fontWeight: 800, color: '#4d1130', mb: 1.2, fontSize: '1.25rem' }}>
+                    <Typography variant="h5" sx={{ fontWeight: 800, color: '#0f1b4c', mb: 1.2, fontSize: '1.25rem' }}>
                         Invalid Code
                     </Typography>
 
-                    <Typography variant="body2" sx={{ color: '#6b294a', mb: 3.5, lineHeight: 1.65, fontSize: '0.88rem', maxWidth: 290 }}>
+                    <Typography variant="body2" sx={{ color: '#33417a', mb: 3.5, lineHeight: 1.65, fontSize: '0.88rem', maxWidth: 290 }}>
                         The 5-digit code you entered is incorrect or has expired. Please check the code on your mobile device and try again.
                     </Typography>
 
@@ -1509,16 +1509,16 @@ export default function WebScanner() {
                         variant="contained"
                         fullWidth
                         sx={{
-                            background: 'linear-gradient(135deg, #ec1a75 0%, #b9105e 100%)',
+                            background: 'linear-gradient(135deg, #2563eb 0%, #1e3a8a 100%)',
                             color: '#fff',
                             py: 1.4,
                             borderRadius: '9999px',
                             textTransform: 'none',
                             fontWeight: 700,
                             fontSize: '0.92rem',
-                            boxShadow: '0 8px 24px rgba(219, 39, 119, 0.30)',
+                            boxShadow: '0 8px 24px rgba(30, 58, 138, 0.32)',
                             '&:hover': {
-                                background: 'linear-gradient(135deg, #db166c 0%, #9d0b4f 100%)',
+                                background: 'linear-gradient(135deg, #1d4ed8 0%, #172554 100%)',
                             },
                         }}
                     >

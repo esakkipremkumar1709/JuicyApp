@@ -12,14 +12,17 @@ import {
   Notifications as NotificationsIcon, CameraAlt as CameraAltIcon
 } from '@mui/icons-material';
 import newJuicyLogo from '../../../logo/juicee2.png';
+import festive2027LogoGif from '../../../logo/juicy-christmas-new-year-2027 (1).gif';
 import { SidebarChatIcon, SidebarPhoneIcon, SidebarMoodIcon, SidebarSettingsIcon } from '../icons/SidebarIcons';
 import { FestiveHollySprig, FestiveChatStarIcon } from '../festive/ChristmasDecor';
 import NewYear2027Logo from '../festive/NewYear2027Logo';
+import { NEW_YEAR_COLORS } from '../festive/NewYearDecor';
 
 const AppTopBar = ({
   isMobile,
   isInChat,
   isChristmasTheme,
+  isNewYearTheme,
   isDarkTheme,
   bottomNav,
   setBottomNav,
@@ -47,23 +50,27 @@ const AppTopBar = ({
         zIndex: 1201,
         background: isChristmasTheme
           ? '#FAF3E6'
-          : (isDarkTheme ? '#120f17' : 'linear-gradient(180deg, var(--background-color, #fffafd) 0%, var(--surface-color, #fff4f8) 100%)'),
+          : (isNewYearTheme
+            ? NEW_YEAR_COLORS.railBg
+            : (isDarkTheme ? '#120f17' : 'linear-gradient(180deg, var(--background-color, #fffafd) 0%, var(--surface-color, #fff4f8) 100%)')),
         pt: 'env(safe-area-inset-top, 24px)',
         display: isMobile && !isInChat ? 'block' : 'none',
-        borderBottom: isChristmasTheme ? '1px solid rgba(0,0,0,0.06)' : 'none'
+        borderBottom: isChristmasTheme ? '1px solid rgba(0,0,0,0.06)' : (isNewYearTheme ? `1px solid ${NEW_YEAR_COLORS.railBorder}` : 'none')
       }}>
         <AppBar
           position="static"
           sx={{
             background: isChristmasTheme
               ? '#FAF3E6'
-              : (isDarkTheme ? 'rgba(26, 20, 36, 0.96)' : 'var(--surface-color, rgba(255, 255, 255, 0.96))'),
+              : (isNewYearTheme
+                ? NEW_YEAR_COLORS.railBg
+                : (isDarkTheme ? 'rgba(26, 20, 36, 0.96)' : 'var(--surface-color, rgba(255, 255, 255, 0.96))')),
             backdropFilter: 'blur(20px)',
             WebkitBackdropFilter: 'blur(20px)',
-            boxShadow: isChristmasTheme
+            boxShadow: (isChristmasTheme || isNewYearTheme)
               ? 'none'
               : (isDarkTheme ? '0 6px 24px rgba(0, 0, 0, 0.3)' : '0 6px 24px rgba(0, 0, 0, 0.06)'),
-            borderBottom: isChristmasTheme
+            borderBottom: (isChristmasTheme || isNewYearTheme)
               ? 'none'
               : (isDarkTheme ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'),
             transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
@@ -116,6 +123,36 @@ const AppTopBar = ({
             >
               {isChristmasTheme ? (
                 <NewYear2027Logo logoSrc={newJuicyLogo} />
+              ) : isNewYearTheme ? (
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 0.5,
+                    px: 1.1,
+                    py: 0.25,
+                    borderRadius: '999px',
+                    background: 'linear-gradient(180deg, #fff6f9 0%, #f1f0fc 100%)',
+                    border: '1.5px solid rgba(186, 190, 255, 0.55)',
+                    boxShadow: '0 4px 12px rgba(10, 12, 34, 0.28)',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <Box
+                    component="img"
+                    src={festive2027LogoGif}
+                    alt="Juicy 2027"
+                    sx={{
+                      height: { xs: 34, sm: 38 },
+                      width: 'auto',
+                      display: 'block',
+                      borderRadius: '999px',
+                      objectFit: 'contain',
+                      WebkitMaskImage: 'radial-gradient(ellipse 96% 92% at center, #000 78%, transparent 100%)',
+                      maskImage: 'radial-gradient(ellipse 96% 92% at center, #000 78%, transparent 100%)',
+                    }}
+                  />
+                </Box>
               ) : (
                 <Box
                   sx={{

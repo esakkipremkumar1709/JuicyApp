@@ -1158,7 +1158,7 @@ const ScoreSetModal = ({
 // ============================================================================
 //  MAIN HIGH STRIKER GAME COMPONENT
 // ============================================================================
-export const HighStrikerGame = ({ gameData, userId, onSendGameMessage, isDarkTheme }) => {
+export const HighStrikerGame = ({ gameData, userId, onSendGameMessage, isDarkTheme, soloMode = false }) => {
   const {
     player1,
     player2,
@@ -1314,96 +1314,100 @@ export const HighStrikerGame = ({ gameData, userId, onSendGameMessage, isDarkThe
         @keyframes hsGlow { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
       `}</style>
 
-      {/* Top Header Card - Gaming HUD */}
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          width: '100%',
-          px: 1.4,
-          py: 0.9,
-          mb: 1,
-          borderRadius: 3,
-          bgcolor: 'rgba(8, 6, 28, 0.85)',
-          backdropFilter: 'blur(10px)',
-          border: '1.5px solid',
-          borderColor: isDarkTheme ? 'rgba(34, 211, 238, 0.55)' : 'rgba(34, 211, 238, 0.4)',
-          boxShadow: '0 0 14px rgba(34, 211, 238, 0.25), inset 0 0 12px rgba(168, 85, 247, 0.12)'
-        }}
-      >
-        <Box sx={{ textAlign: 'left' }}>
-          <Typography variant="caption" sx={{ color: '#fb7185', fontWeight: 800, display: 'block', fontSize: 11, textShadow: '0 0 8px rgba(251, 113, 133, 0.7)' }}>
-            {player1?.username || 'Player 1'}
-          </Typography>
-          <Typography variant="body2" sx={{ fontWeight: 900, color: '#fb7185', textShadow: '0 0 8px rgba(251, 113, 133, 0.6)' }}>
-            {p1SDisplay}% <span style={{ fontSize: 10, fontWeight: 600, color: '#94a3b8' }}>power</span>
-          </Typography>
-        </Box>
-
-        <Box sx={{ textAlign: 'center' }}>
-          <Chip
-            label={`Round ${Math.min(currentRound + 1, TOTAL_ROUNDS)}/${TOTAL_ROUNDS}`}
-            size="small"
+      {!soloMode && (
+        <>
+          {/* Top Header Card - Gaming HUD */}
+          <Box
             sx={{
-              fontWeight: 800,
-              fontSize: 11,
-              height: 22,
-              bgcolor: 'rgba(168, 85, 247, 0.25)',
-              color: '#e9d5ff',
-              border: '1px solid rgba(192, 132, 252, 0.7)',
-              boxShadow: '0 0 10px rgba(168, 85, 247, 0.4)'
-            }}
-          />
-          <Typography
-            variant="caption"
-            onClick={() => setScoreSetOpen(true)}
-            sx={{
-              display: 'block',
-              fontSize: 10,
-              fontWeight: 700,
-              color: '#67e8f9',
-              cursor: 'pointer',
-              textDecoration: 'underline',
-              mt: 0.3
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: '100%',
+              px: 1.4,
+              py: 0.9,
+              mb: 1,
+              borderRadius: 3,
+              bgcolor: 'rgba(8, 6, 28, 0.85)',
+              backdropFilter: 'blur(10px)',
+              border: '1.5px solid',
+              borderColor: isDarkTheme ? 'rgba(34, 211, 238, 0.55)' : 'rgba(34, 211, 238, 0.4)',
+              boxShadow: '0 0 14px rgba(34, 211, 238, 0.25), inset 0 0 12px rgba(168, 85, 247, 0.12)'
             }}
           >
-            View Scores
-          </Typography>
-        </Box>
+            <Box sx={{ textAlign: 'left' }}>
+              <Typography variant="caption" sx={{ color: '#fb7185', fontWeight: 800, display: 'block', fontSize: 11, textShadow: '0 0 8px rgba(251, 113, 133, 0.7)' }}>
+                {player1?.username || 'Player 1'}
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 900, color: '#fb7185', textShadow: '0 0 8px rgba(251, 113, 133, 0.6)' }}>
+                {p1SDisplay}% <span style={{ fontSize: 10, fontWeight: 600, color: '#94a3b8' }}>power</span>
+              </Typography>
+            </Box>
 
-        <Box sx={{ textAlign: 'right' }}>
-          <Typography variant="caption" sx={{ color: '#22d3ee', fontWeight: 800, display: 'block', fontSize: 11, textShadow: '0 0 8px rgba(34, 211, 238, 0.7)' }}>
-            {player2?.username || 'Player 2'}
-          </Typography>
-          <Typography variant="body2" sx={{ fontWeight: 900, color: '#22d3ee', textShadow: '0 0 8px rgba(34, 211, 238, 0.6)' }}>
-            {p2SDisplay}% <span style={{ fontSize: 10, fontWeight: 600, color: '#94a3b8' }}>power</span>
-          </Typography>
-        </Box>
-      </Box>
+            <Box sx={{ textAlign: 'center' }}>
+              <Chip
+                label={`Round ${Math.min(currentRound + 1, TOTAL_ROUNDS)}/${TOTAL_ROUNDS}`}
+                size="small"
+                sx={{
+                  fontWeight: 800,
+                  fontSize: 11,
+                  height: 22,
+                  bgcolor: 'rgba(168, 85, 247, 0.25)',
+                  color: '#e9d5ff',
+                  border: '1px solid rgba(192, 132, 252, 0.7)',
+                  boxShadow: '0 0 10px rgba(168, 85, 247, 0.4)'
+                }}
+              />
+              <Typography
+                variant="caption"
+                onClick={() => setScoreSetOpen(true)}
+                sx={{
+                  display: 'block',
+                  fontSize: 10,
+                  fontWeight: 700,
+                  color: '#67e8f9',
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                  mt: 0.3
+                }}
+              >
+                View Scores
+              </Typography>
+            </Box>
 
-      {/* Status Banner */}
-      <Typography
-        variant="caption"
-        sx={{
-          color: banner.color,
-          fontWeight: 800,
-          textAlign: 'center',
-          mb: 1,
-          px: 1.4,
-          py: 0.4,
-          display: 'block',
-          width: '100%',
-          boxSizing: 'border-box',
-          borderRadius: 2,
-          bgcolor: 'rgba(8, 6, 28, 0.6)',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          textShadow: '0 0 8px currentColor',
-          letterSpacing: 0.3
-        }}
-      >
-        {banner.text}
-      </Typography>
+            <Box sx={{ textAlign: 'right' }}>
+              <Typography variant="caption" sx={{ color: '#22d3ee', fontWeight: 800, display: 'block', fontSize: 11, textShadow: '0 0 8px rgba(34, 211, 238, 0.7)' }}>
+                {player2?.username || 'Player 2'}
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 900, color: '#22d3ee', textShadow: '0 0 8px rgba(34, 211, 238, 0.6)' }}>
+                {p2SDisplay}% <span style={{ fontSize: 10, fontWeight: 600, color: '#94a3b8' }}>power</span>
+              </Typography>
+            </Box>
+          </Box>
+
+          {/* Status Banner */}
+          <Typography
+            variant="caption"
+            sx={{
+              color: banner.color,
+              fontWeight: 800,
+              textAlign: 'center',
+              mb: 1,
+              px: 1.4,
+              py: 0.4,
+              display: 'block',
+              width: '100%',
+              boxSizing: 'border-box',
+              borderRadius: 2,
+              bgcolor: 'rgba(8, 6, 28, 0.6)',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              textShadow: '0 0 8px currentColor',
+              letterSpacing: 0.3
+            }}
+          >
+            {banner.text}
+          </Typography>
+        </>
+      )}
 
       {/* Main Interactive Canvas Engine (When it is your turn) */}
       {showPlayableCanvas && (

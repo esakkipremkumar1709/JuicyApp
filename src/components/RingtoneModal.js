@@ -40,6 +40,7 @@ import {
   getBlobFromIndexedDB,
   receiverAudioFile
 } from '../utils/ringtoneManager';
+import { isNewYearThemeId, NEW_YEAR_COLORS } from '../pages/ChatPage/festive/NewYearDecor';
 
 const formatTime = (seconds) => {
   if (isNaN(seconds) || seconds < 0) seconds = 0;
@@ -52,7 +53,49 @@ const formatTime = (seconds) => {
 const MAX_RECOMMENDED_DURATION = 35; // 35 seconds recommended for incoming ringtone
 const MIN_DURATION = 2; // minimum 2 seconds
 
-const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
+const RingtoneModal = ({ open, onClose, isDark = false, isNewYearTheme: isNewYearProp, onShowSnackbar }) => {
+  const [detectedNewYear, setDetectedNewYear] = useState(() => {
+    try {
+      const saved = localStorage.getItem('appTheme');
+      if (saved) return isNewYearThemeId(JSON.parse(saved).id);
+    } catch (e) {}
+    return false;
+  });
+
+  useEffect(() => {
+    const onThemeChanged = () => {
+      try {
+        const saved = localStorage.getItem('appTheme');
+        if (saved) setDetectedNewYear(isNewYearThemeId(JSON.parse(saved).id));
+      } catch (e) {}
+    };
+    window.addEventListener('themeChanged', onThemeChanged);
+    return () => window.removeEventListener('themeChanged', onThemeChanged);
+  }, []);
+
+  const isNY = typeof isNewYearProp === 'boolean' ? isNewYearProp : detectedNewYear;
+
+  const accent = isNY ? NEW_YEAR_COLORS.accent : '#ff2d6c';
+  const accentGrad = isNY
+    ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+    : 'linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%)';
+  const accentGradBadge = isNY
+    ? 'linear-gradient(135deg, #6258b2 0%, #443c86 100%)'
+    : 'linear-gradient(135deg, #ff2d6c 0%, #ff6b8b 100%)';
+  const accentGradHover = isNY
+    ? 'linear-gradient(135deg, #6258b2 0%, #4d4593 100%)'
+    : 'linear-gradient(135deg, #e0245e 0%, #ff4b80 100%)';
+  const accentShadow = isNY
+    ? '0 4px 14px rgba(68, 60, 134, 0.36)'
+    : '0 4px 14px rgba(255, 45, 108, 0.35)';
+  const accentSoft = isNY ? 'rgba(79, 70, 153, 0.09)' : 'rgba(255, 45, 108, 0.08)';
+  const accentSoftStrong = isNY ? 'rgba(79, 70, 153, 0.14)' : 'rgba(255, 45, 108, 0.12)';
+  const accentBorder = isNY ? 'rgba(79, 70, 153, 0.28)' : 'rgba(255, 45, 108, 0.3)';
+  const accentGlow = isNY ? 'rgba(79, 70, 153, 0.38)' : 'rgba(255, 45, 108, 0.4)';
+  const accentFocusHalo = isNY ? 'rgba(79, 70, 153, 0.2)' : 'rgba(255, 45, 108, 0.2)';
+  const headingColor = isNY ? NEW_YEAR_COLORS.navyText : (isDark ? '#fff' : '#0f172a');
+  const subTextColor = isNY ? NEW_YEAR_COLORS.mutedText : (isDark ? '#94a3b8' : '#64748b');
+
   const [currentSetting, setCurrentSetting] = useState({
     type: 'default',
     name: 'Default',
@@ -431,12 +474,16 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
       PaperProps={{
         sx: {
           borderRadius: '28px',
-          bgcolor: isDark ? 'rgba(24, 18, 34, 0.96)' : 'rgba(255, 255, 255, 0.98)',
+          bgcolor: isNY ? NEW_YEAR_COLORS.listBg : (isDark ? 'rgba(24, 18, 34, 0.96)' : 'rgba(255, 255, 255, 0.98)'),
           backdropFilter: 'blur(20px)',
-          border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(0, 0, 0, 0.08)',
-          boxShadow: isDark
-            ? '0 24px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06)'
-            : '0 24px 48px rgba(255, 45, 108, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.04)',
+          border: isNY
+            ? `1px solid ${NEW_YEAR_COLORS.cardHoverBorder}`
+            : (isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(0, 0, 0, 0.08)'),
+          boxShadow: isNY
+            ? '0 24px 56px rgba(10, 12, 34, 0.48), 0 0 0 1px rgba(168, 174, 255, 0.18)'
+            : (isDark
+              ? '0 24px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06)'
+              : '0 24px 48px rgba(255, 45, 108, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.04)'),
           overflow: 'hidden'
         }
       }}
@@ -457,7 +504,9 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          borderBottom: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(0, 0, 0, 0.06)'
+          borderBottom: isNY
+            ? `1px solid ${NEW_YEAR_COLORS.listBorder}`
+            : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(0, 0, 0, 0.06)')
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -481,12 +530,12 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                 width: 40,
                 height: 40,
                 borderRadius: '14px',
-                background: 'linear-gradient(135deg, #ff2d6c 0%, #ff6b8b 100%)',
+                background: accentGradBadge,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 color: '#fff',
-                boxShadow: '0 4px 12px rgba(255, 45, 108, 0.35)'
+                boxShadow: accentShadow
               }}
             >
               <MusicNoteRoundedIcon sx={{ fontSize: 22 }} />
@@ -499,7 +548,7 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
               sx={{
                 fontWeight: 750,
                 fontSize: { xs: '1.05rem', sm: '1.15rem' },
-                color: isDark ? '#fff' : '#0f172a',
+                color: headingColor,
                 lineHeight: 1.2
               }}
             >
@@ -508,7 +557,7 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
             <Typography
               variant="caption"
               sx={{
-                color: isDark ? '#94a3b8' : '#64748b',
+                color: subTextColor,
                 fontSize: '0.78rem'
               }}
             >
@@ -526,8 +575,9 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
           }}
           size="small"
           sx={{
-            color: isDark ? '#94a3b8' : '#64748b',
-            '&:hover': { color: isDark ? '#fff' : '#0f172a' }
+            bgcolor: isNY ? NEW_YEAR_COLORS.accentSoft : undefined,
+            color: isNY ? '#4d5078' : (isDark ? '#94a3b8' : '#64748b'),
+            '&:hover': { color: isNY ? accent : (isDark ? '#fff' : '#0f172a'), bgcolor: isNY ? '#dcdaf5' : undefined }
           }}
         >
           <CloseRoundedIcon />
@@ -537,7 +587,7 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
       <DialogContent sx={{ p: { xs: 2, sm: 2.5 }, maxHeight: '72vh', overflowY: 'auto' }}>
         {loading ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 6 }}>
-            <CircularProgress size={36} sx={{ color: '#ff2d6c' }} />
+            <CircularProgress size={36} sx={{ color: accent }} />
           </Box>
         ) : trimmerActive ? (
           /* ========================================================== */
@@ -545,7 +595,7 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
           /* ========================================================== */
           decoding ? (
             <Box sx={{ textAlign: 'center', py: 6 }}>
-              <CircularProgress size={42} sx={{ color: '#ff2d6c', mb: 2 }} />
+              <CircularProgress size={42} sx={{ color: accent, mb: 2 }} />
               <Typography sx={{ fontWeight: 650, color: isDark ? '#f1f5f9' : '#1e293b' }}>
                 Analyzing & Decoding Audio...
               </Typography>
@@ -569,7 +619,7 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                 }}
               >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, minWidth: 0 }}>
-                  <GraphicEqRoundedIcon sx={{ color: '#ff2d6c', fontSize: 24, flexShrink: 0 }} />
+                  <GraphicEqRoundedIcon sx={{ color: accent, fontSize: 24, flexShrink: 0 }} />
                   <Box sx={{ minWidth: 0 }}>
                     <Typography
                       noWrap
@@ -595,7 +645,7 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                     textTransform: 'none',
                     fontSize: '0.75rem',
                     fontWeight: 600,
-                    color: '#ff2d6c',
+                    color: accent,
                     borderRadius: '10px'
                   }}
                 >
@@ -608,9 +658,9 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                 sx={{
                   p: 2,
                   borderRadius: '20px',
-                  bgcolor: isDark ? 'rgba(15, 11, 22, 0.85)' : '#fff0f4',
+                  bgcolor: isNY ? '#ecebfb' : (isDark ? 'rgba(15, 11, 22, 0.85)' : '#fff0f4'),
                   border: '1px solid',
-                  borderColor: isDark ? 'rgba(255, 45, 108, 0.2)' : 'rgba(255, 45, 108, 0.15)',
+                  borderColor: accentBorder,
                   boxShadow: 'inset 0 2px 8px rgba(0, 0, 0, 0.05)',
                   mb: 2.5
                 }}
@@ -640,12 +690,12 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                           borderRadius: '3px',
                           transition: 'all 0.15s ease',
                           bgcolor: isInsideCrop
-                            ? '#ff2d6c'
+                            ? accent
                             : isDark
                             ? 'rgba(255, 255, 255, 0.18)'
                             : 'rgba(0, 0, 0, 0.15)',
                           boxShadow: isInsideCrop
-                            ? '0 0 6px rgba(255, 45, 108, 0.4)'
+                            ? `0 0 6px ${accentGlow}`
                             : 'none'
                         }}
                       />
@@ -662,7 +712,7 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                         left: `${(previewCurrentTime / audioData.duration) * 100}%`,
                         width: '2.5px',
                         bgcolor: '#ffffff',
-                        boxShadow: '0 0 8px #ff2d6c, 0 0 4px #ffffff',
+                        boxShadow: `0 0 8px ${accent}, 0 0 4px #ffffff`,
                         zIndex: 2,
                         borderRadius: '2px',
                         pointerEvents: 'none'
@@ -681,10 +731,10 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                     step={0.1}
                     valueLabelDisplay="off"
                     sx={{
-                      color: '#ff2d6c',
+                      color: accent,
                       height: 6,
                       '& .MuiSlider-track': {
-                        bgcolor: '#ff2d6c',
+                        bgcolor: accent,
                         border: 'none'
                       },
                       '& .MuiSlider-rail': {
@@ -695,10 +745,10 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                         width: 18,
                         height: 18,
                         bgcolor: '#ffffff',
-                        border: '3px solid #ff2d6c',
+                        border: `3px solid ${accent}`,
                         boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
                         '&:hover, &.Mui-focusVisible': {
-                          boxShadow: '0 0 0 8px rgba(255, 45, 108, 0.2)'
+                          boxShadow: `0 0 0 8px ${accentFocusHalo}`
                         }
                       }
                     }}
@@ -750,15 +800,15 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                 {/* Duration Badge */}
                 <Box sx={{ textAlign: 'center' }}>
                   <Chip
-                    icon={<TuneRoundedIcon style={{ fontSize: 14, color: '#ff2d6c' }} />}
+                    icon={<TuneRoundedIcon style={{ fontSize: 14, color: accent }} />}
                     label={`Length: ${selectedDuration}s`}
                     sx={{
                       fontWeight: 700,
                       fontSize: '0.8rem',
                       height: 28,
-                      bgcolor: isDark ? 'rgba(255, 45, 108, 0.18)' : 'rgba(255, 45, 108, 0.1)',
-                      color: '#ff2d6c',
-                      border: '1px solid rgba(255, 45, 108, 0.3)'
+                      bgcolor: isDark ? 'rgba(255, 45, 108, 0.18)' : accentSoftStrong,
+                      color: accent,
+                      border: `1px solid ${accentBorder}`
                     }}
                   />
                   {selectedDuration > MAX_RECOMMENDED_DURATION && (
@@ -815,15 +865,15 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                   startIcon={trimmerPlaying ? <PauseRoundedIcon /> : <PlayArrowRoundedIcon />}
                   sx={{
                     borderRadius: '14px',
-                    borderColor: '#ff2d6c',
-                    color: '#ff2d6c',
+                    borderColor: accent,
+                    color: accent,
                     fontWeight: 700,
                     textTransform: 'none',
                     px: 3,
                     py: 1,
                     '&:hover': {
-                      borderColor: '#ff2d6c',
-                      bgcolor: 'rgba(255, 45, 108, 0.08)'
+                      borderColor: accent,
+                      bgcolor: accentSoft
                     }
                   }}
                 >
@@ -851,27 +901,31 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                   currentSetting.type === 'default'
                     ? isDark
                       ? 'rgba(255, 45, 108, 0.15)'
-                      : 'rgba(255, 45, 108, 0.08)'
+                      : accentSoft
+                    : isNY
+                    ? '#ffffff'
                     : isDark
                     ? 'rgba(255, 255, 255, 0.03)'
                     : 'rgba(0, 0, 0, 0.02)',
                 border: '2px solid',
                 borderColor:
                   currentSetting.type === 'default'
-                    ? '#ff2d6c'
+                    ? accent
+                    : isNY
+                    ? NEW_YEAR_COLORS.cardBorder
                     : isDark
                     ? 'rgba(255, 255, 255, 0.08)'
                     : 'rgba(0, 0, 0, 0.06)',
                 transition: 'all 0.25s ease',
                 '&:hover': {
-                  borderColor: '#ff2d6c',
+                  borderColor: accent,
                   transform: 'translateY(-1px)'
                 }
               }}
             >
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flex: 1, minWidth: 0 }}>
                 {currentSetting.type === 'default' ? (
-                  <CheckCircleRoundedIcon sx={{ color: '#ff2d6c', fontSize: 24, flexShrink: 0 }} />
+                  <CheckCircleRoundedIcon sx={{ color: accent, fontSize: 24, flexShrink: 0 }} />
                 ) : (
                   <RadioButtonUncheckedRoundedIcon
                     sx={{ color: isDark ? '#64748b' : '#94a3b8', fontSize: 24, flexShrink: 0 }}
@@ -884,7 +938,7 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                       sx={{
                         fontWeight: 700,
                         fontSize: '0.96rem',
-                        color: isDark ? '#f8fafc' : '#0f172a'
+                        color: isNY ? NEW_YEAR_COLORS.navyText : (isDark ? '#f8fafc' : '#0f172a')
                       }}
                     >
                       Default Ringtone
@@ -892,7 +946,7 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                   </Box>
                   <Typography
                     variant="caption"
-                    sx={{ color: isDark ? '#94a3b8' : '#64748b', fontSize: '0.8rem' }}
+                    sx={{ color: subTextColor, fontSize: '0.8rem' }}
                   >
                     Original Juicy incoming call ringtone
                   </Typography>
@@ -906,11 +960,11 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                   handleTogglePlayList('default');
                 }}
                 sx={{
-                  bgcolor: playingTrack === 'default' ? '#ff2d6c' : isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
-                  color: playingTrack === 'default' ? '#fff' : '#ff2d6c',
-                  boxShadow: playingTrack === 'default' ? '0 4px 12px rgba(255, 45, 108, 0.35)' : 'none',
+                  bgcolor: playingTrack === 'default' ? accent : isNY ? NEW_YEAR_COLORS.accentSoft : isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
+                  color: playingTrack === 'default' ? '#fff' : accent,
+                  boxShadow: playingTrack === 'default' ? accentShadow : 'none',
                   '&:hover': {
-                    bgcolor: '#ff2d6c',
+                    bgcolor: accent,
                     color: '#fff'
                   }
                 }}
@@ -933,27 +987,31 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                   currentSetting.type === 'custom'
                     ? isDark
                       ? 'rgba(255, 45, 108, 0.15)'
-                      : 'rgba(255, 45, 108, 0.08)'
+                      : accentSoft
+                    : isNY
+                    ? '#ffffff'
                     : isDark
                     ? 'rgba(255, 255, 255, 0.03)'
                     : 'rgba(0, 0, 0, 0.02)',
                 border: '2px solid',
                 borderColor:
                   currentSetting.type === 'custom'
-                    ? '#ff2d6c'
+                    ? accent
+                    : isNY
+                    ? NEW_YEAR_COLORS.cardBorder
                     : isDark
                     ? 'rgba(255, 255, 255, 0.08)'
                     : 'rgba(0, 0, 0, 0.06)',
                 transition: 'all 0.25s ease',
                 '&:hover': {
-                  borderColor: '#ff2d6c',
+                  borderColor: accent,
                   transform: 'translateY(-1px)'
                 }
               }}
             >
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flex: 1, minWidth: 0 }}>
                 {currentSetting.type === 'custom' ? (
-                  <CheckCircleRoundedIcon sx={{ color: '#ff2d6c', fontSize: 24, flexShrink: 0 }} />
+                  <CheckCircleRoundedIcon sx={{ color: accent, fontSize: 24, flexShrink: 0 }} />
                 ) : (
                   <RadioButtonUncheckedRoundedIcon
                     sx={{ color: isDark ? '#64748b' : '#94a3b8', fontSize: 24, flexShrink: 0 }}
@@ -966,7 +1024,7 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                       sx={{
                         fontWeight: 700,
                         fontSize: '0.96rem',
-                        color: isDark ? '#f8fafc' : '#0f172a'
+                        color: isNY ? NEW_YEAR_COLORS.navyText : (isDark ? '#f8fafc' : '#0f172a')
                       }}
                     >
                       Custom Ringtone
@@ -980,8 +1038,8 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                           fontWeight: 700,
                           height: 20,
                           borderRadius: '6px',
-                          bgcolor: 'rgba(255, 45, 108, 0.12)',
-                          color: '#ff2d6c'
+                          bgcolor: accentSoftStrong,
+                          color: accent
                         }}
                       />
                     )}
@@ -990,7 +1048,7 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                     variant="caption"
                     noWrap
                     display="block"
-                    sx={{ color: isDark ? '#94a3b8' : '#64748b', fontSize: '0.8rem' }}
+                    sx={{ color: subTextColor, fontSize: '0.8rem' }}
                   >
                     {currentSetting.customAudio
                       ? currentSetting.customAudio.title || currentSetting.customAudio.fileName
@@ -1011,17 +1069,19 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                       sx={{
                         bgcolor:
                           playingTrack === 'custom'
-                            ? '#ff2d6c'
+                            ? accent
+                            : isNY
+                            ? NEW_YEAR_COLORS.accentSoft
                             : isDark
                             ? 'rgba(255, 255, 255, 0.08)'
                             : 'rgba(0, 0, 0, 0.05)',
-                        color: playingTrack === 'custom' ? '#fff' : '#ff2d6c',
+                        color: playingTrack === 'custom' ? '#fff' : accent,
                         boxShadow:
                           playingTrack === 'custom'
-                            ? '0 4px 12px rgba(255, 45, 108, 0.35)'
+                            ? accentShadow
                             : 'none',
                         '&:hover': {
-                          bgcolor: '#ff2d6c',
+                          bgcolor: accent,
                           color: '#fff'
                         }
                       }}
@@ -1054,12 +1114,15 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                     startIcon={<ContentCutRoundedIcon sx={{ fontSize: 16 }} />}
                     sx={{
                       borderRadius: '12px',
-                      background: 'linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%)',
+                      background: accentGrad,
                       color: '#ffffff',
                       textTransform: 'none',
                       fontWeight: 700,
                       fontSize: '0.8rem',
-                      boxShadow: '0 4px 12px rgba(255, 45, 108, 0.3)'
+                      boxShadow: accentShadow,
+                      '&:hover': {
+                        background: accentGradHover
+                      }
                     }}
                   >
                     Select & Crop
@@ -1077,7 +1140,7 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
                   sx={{
                     textTransform: 'none',
                     fontWeight: 700,
-                    color: '#ff2d6c',
+                    color: accent,
                     borderRadius: '14px',
                     fontSize: '0.86rem'
                   }}
@@ -1095,7 +1158,9 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
         sx={{
           p: { xs: 2, sm: 2.5 },
           pt: 1.5,
-          borderTop: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(0, 0, 0, 0.06)',
+          borderTop: isNY
+            ? `1px solid ${NEW_YEAR_COLORS.listBorder}`
+            : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(0, 0, 0, 0.06)'),
           display: 'flex',
           justifyContent: trimmerActive ? 'space-between' : 'flex-end'
         }}
@@ -1109,7 +1174,7 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
               }}
               sx={{
                 borderRadius: '14px',
-                color: isDark ? '#94a3b8' : '#64748b',
+                color: subTextColor,
                 textTransform: 'none',
                 fontWeight: 650
               }}
@@ -1124,13 +1189,13 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
               startIcon={savingCrop ? <CircularProgress size={16} color="inherit" /> : <ContentCutRoundedIcon />}
               sx={{
                 borderRadius: '14px',
-                background: 'linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%)',
-                boxShadow: '0 4px 14px rgba(255, 45, 108, 0.35)',
+                background: accentGrad,
+                boxShadow: accentShadow,
                 fontWeight: 700,
                 textTransform: 'none',
                 px: 3,
                 '&:hover': {
-                  background: 'linear-gradient(135deg, #e0245e 0%, #ff4b80 100%)'
+                  background: accentGradHover
                 }
               }}
             >
@@ -1146,11 +1211,14 @@ const RingtoneModal = ({ open, onClose, isDark = false, onShowSnackbar }) => {
             }}
             sx={{
               borderRadius: '14px',
-              background: 'linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%)',
+              background: accentGrad,
               fontWeight: 700,
               textTransform: 'none',
               px: 3.5,
-              boxShadow: '0 4px 14px rgba(255, 45, 108, 0.3)'
+              boxShadow: accentShadow,
+              '&:hover': {
+                background: accentGradHover
+              }
             }}
           >
             Done

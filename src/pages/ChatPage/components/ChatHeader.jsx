@@ -2,16 +2,18 @@ import React from 'react';
 import { Box, IconButton, Avatar, Typography } from '@mui/material';
 import {
   ArrowBack as ArrowBackIcon,
-  PhoneInTalk as PhoneInTalkIcon,
-  VideoCall as VideoCallIcon
+  Phone as PhoneIcon,
+  Videocam as VideocamIcon
 } from '@mui/icons-material';
 import { SantaHat } from '../festive/ChristmasDecor';
+import { NEW_YEAR_COLORS } from '../festive/NewYearDecor';
 import { formatLastSeen } from '../utils/timeFormat';
 
 const ChatHeader = ({
   headerRef,
   isMobile,
   isChristmasTheme,
+  isNewYearTheme,
   isDarkTheme,
   selectedUser,
   handleBackToList,
@@ -57,11 +59,11 @@ const ChatHeader = ({
                 } : {
                   display: 'flex',
                   alignItems: 'center',
-                  bgcolor: isChristmasTheme ? '#FAF3E6' : (isDarkTheme ? 'rgba(28, 22, 32, 0.92)' : 'rgba(255, 255, 255, 0.92)'),
+                  bgcolor: isChristmasTheme ? '#FAF3E6' : (isNewYearTheme ? 'rgba(20, 23, 51, 0.92)' : (isDarkTheme ? 'rgba(28, 22, 32, 0.92)' : 'rgba(255, 255, 255, 0.92)')),
                   backdropFilter: 'blur(20px)',
                   WebkitBackdropFilter: 'blur(20px)',
-                  borderBottom: isChristmasTheme ? '1px solid rgba(168,24,24,0.2)' : (isDarkTheme ? '1px solid rgba(255, 92, 141, 0.15)' : '1px solid rgba(255, 92, 141, 0.14)'),
-                  boxShadow: isChristmasTheme ? '0 4px 20px rgba(139,30,30,0.1)' : '0 4px 20px rgba(255, 45, 108, 0.06)',
+                  borderBottom: isChristmasTheme ? '1px solid rgba(168,24,24,0.2)' : (isNewYearTheme ? `1px solid ${NEW_YEAR_COLORS.paneBorder}` : (isDarkTheme ? '1px solid rgba(255, 92, 141, 0.15)' : '1px solid rgba(255, 92, 141, 0.14)')),
+                  boxShadow: isChristmasTheme ? '0 4px 20px rgba(139,30,30,0.1)' : (isNewYearTheme ? '0 4px 20px rgba(10, 12, 34, 0.3)' : '0 4px 20px rgba(255, 45, 108, 0.06)'),
                   justifyContent: 'space-between',
                   px: 2,
                   position: 'sticky !important',
@@ -226,26 +228,27 @@ const ChatHeader = ({
                           sx={{
                             background: isChristmasTheme
                               ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
-                              : 'transparent',
+                              : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
                             border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
-                            boxShadow: isChristmasTheme ? '0 2px 6px rgba(139,30,30,0.2)' : 'none',
-                            color: isChristmasTheme ? '#8B1E1E !important' : '#34c759 !important',
+                            boxShadow: isChristmasTheme ? '0 2px 6px rgba(139,30,30,0.2)' : '0 4px 12px rgba(16, 185, 129, 0.35)',
+                            color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff !important',
                             width: 36,
                             height: 36,
                             borderRadius: '50%',
-                            transition: 'all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                            transition: 'all 0.22s cubic-bezier(0.4, 0, 0.2, 1)',
                             '&:hover': {
                               background: isChristmasTheme
                                 ? 'radial-gradient(circle at 35% 35%, #fff6bd 0%, #ecc466 45%, #c79728 100%) !important'
-                                : 'rgba(52, 199, 89, 0.12)',
-                              transform: 'scale(1.1)'
+                                : 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                              boxShadow: isChristmasTheme ? '0 2px 6px rgba(139,30,30,0.2)' : '0 6px 16px rgba(16, 185, 129, 0.5)',
+                              transform: 'scale(1.12)'
                             },
                             '&:active': {
-                              transform: 'scale(0.92)'
+                              transform: 'scale(0.95)'
                             }
                           }}
                         >
-                          <PhoneInTalkIcon sx={{ fontSize: 18 }} />
+                          <PhoneIcon sx={{ fontSize: 18 }} />
                         </IconButton>
                         <IconButton
                           key="video-call-btn"
@@ -255,26 +258,32 @@ const ChatHeader = ({
                           sx={{
                             background: isChristmasTheme
                               ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
-                              : 'transparent',
+                              : (isNewYearTheme
+                                ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                                : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))'),
                             border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
-                            boxShadow: isChristmasTheme ? '0 2px 6px rgba(139,30,30,0.2)' : 'none',
-                            color: isChristmasTheme ? '#8B1E1E !important' : '#ff2d6c !important',
+                            boxShadow: isChristmasTheme ? '0 2px 6px rgba(139,30,30,0.2)' : '0 4px 12px rgba(0, 0, 0, 0.18)',
+                            color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff !important',
                             width: 36,
                             height: 36,
                             borderRadius: '50%',
-                            transition: 'all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                            transition: 'all 0.22s cubic-bezier(0.4, 0, 0.2, 1)',
                             '&:hover': {
                               background: isChristmasTheme
                                 ? 'radial-gradient(circle at 35% 35%, #fff6bd 0%, #ecc466 45%, #c79728 100%) !important'
-                                : 'rgba(255, 45, 108, 0.12)',
-                              transform: 'scale(1.1)'
+                                : (isNewYearTheme
+                                  ? 'linear-gradient(135deg, #6258b2 0%, #4d4593 100%)'
+                                  : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))'),
+                              ...(isChristmasTheme ? {} : { filter: 'brightness(1.08)' }),
+                              boxShadow: isChristmasTheme ? '0 2px 6px rgba(139,30,30,0.2)' : '0 6px 16px rgba(0, 0, 0, 0.25)',
+                              transform: 'scale(1.12)'
                             },
                             '&:active': {
-                              transform: 'scale(0.92)'
+                              transform: 'scale(0.95)'
                             }
                           }}
                         >
-                          <VideoCallIcon sx={{ fontSize: 20 }} />
+                          <VideocamIcon sx={{ fontSize: 18 }} />
                         </IconButton>
                       </Box>
                     )}
@@ -291,7 +300,7 @@ const ChatHeader = ({
                           '&:hover': { bgcolor: isChristmasTheme ? 'rgba(168, 24, 24, 0.08)' : 'rgba(255, 77, 134, 0.08)' }
                         }}
                       >
-                        <ArrowBackIcon sx={{ color: isChristmasTheme ? '#8B1E1E' : 'var(--text-color, #000)' }} />
+                        <ArrowBackIcon sx={{ color: isChristmasTheme ? '#8B1E1E' : (isNewYearTheme ? '#d4d8f5' : 'var(--text-color, #000)') }} />
                       </IconButton>
                       <Box
                         sx={{ position: 'relative', mr: 1.5, cursor: 'pointer' }}
@@ -336,7 +345,7 @@ const ChatHeader = ({
                         />
                       </Box>
                       <Box>
-                        <Typography sx={{ fontWeight: 700, color: isChristmasTheme ? '#8B1E1E' : 'var(--text-color, #000)', fontSize: '1rem' }}>
+                        <Typography sx={{ fontWeight: 700, color: isChristmasTheme ? '#8B1E1E' : (isNewYearTheme ? '#f4f5ff' : 'var(--text-color, #000)'), fontSize: '1rem' }}>
                           {selectedUser.username || selectedUser.name}
                         </Typography>
                         {(() => {
@@ -364,63 +373,72 @@ const ChatHeader = ({
                       <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
                         <IconButton
                           key="audio-call-btn"
+                          size="small"
                           disabled={videoCall.switchingCamera}
                           onClick={() => {
                             handleInitiateCall(selectedUser._id, 'audio');
                           }}
                           title="Audio call"
                           sx={{
+                            color: isChristmasTheme ? '#8B1E1E' : '#ffffff',
                             background: isChristmasTheme
                               ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
-                              : 'linear-gradient(135deg, rgba(76, 217, 100, 0.1), rgba(52, 199, 89, 0.18))',
-                            border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : '1px solid rgba(52, 199, 89, 0.3)',
-                            borderRadius: '14px',
-                            p: 1.1,
-                            transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                              : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                            border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
+                            boxShadow: isChristmasTheme ? '0 4px 14px rgba(139,30,30,0.2)' : '0 4px 12px rgba(16, 185, 129, 0.35)',
+                            borderRadius: '50%',
+                            p: 1,
+                            transition: 'all 0.22s cubic-bezier(0.4, 0, 0.2, 1)',
                             '&:hover': {
                               background: isChristmasTheme
                                 ? 'radial-gradient(circle at 35% 35%, #fff6bd 0%, #ecc466 45%, #c79728 100%) !important'
-                                : 'linear-gradient(135deg, rgba(76, 217, 100, 0.2), rgba(52, 199, 89, 0.3))',
-                              transform: 'translateY(-2px) scale(1.08)',
-                              boxShadow: isChristmasTheme ? '0 4px 14px rgba(139,30,30,0.25)' : '0 4px 14px rgba(52, 199, 89, 0.25)',
-                              borderColor: isChristmasTheme ? '#8B1E1E' : 'rgba(52, 199, 89, 0.5)',
+                                : 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                              transform: 'scale(1.12)',
+                              boxShadow: isChristmasTheme ? '0 4px 14px rgba(139,30,30,0.25)' : '0 6px 16px rgba(16, 185, 129, 0.5)',
                             },
                             '&:active': {
-                              transform: 'translateY(0) scale(0.95)',
+                              transform: 'scale(0.96)',
                             }
                           }}
                         >
-                          <PhoneInTalkIcon sx={{ color: isChristmasTheme ? '#8B1E1E' : '#34c759', fontSize: 20 }} />
+                          <PhoneIcon sx={{ fontSize: 20 }} />
                         </IconButton>
                         <IconButton
                           key="video-call-btn"
+                          size="small"
                           disabled={videoCall.switchingCamera}
                           onClick={() => {
                             handleInitiateCall(selectedUser._id, 'video');
                           }}
                           title="Video call"
                           sx={{
+                            color: isChristmasTheme ? '#8B1E1E' : '#ffffff',
                             background: isChristmasTheme
                               ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
-                              : 'linear-gradient(135deg, rgba(255, 92, 141, 0.12), rgba(255, 45, 108, 0.2))',
-                            border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : '1px solid rgba(255, 92, 141, 0.3)',
-                            borderRadius: '14px',
-                            p: 1.1,
-                            transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                              : (isNewYearTheme
+                                ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                                : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))'),
+                            border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
+                            boxShadow: isChristmasTheme ? '0 4px 14px rgba(139, 30, 30, 0.2)' : '0 4px 12px rgba(0, 0, 0, 0.15)',
+                            borderRadius: '50%',
+                            p: 1,
+                            transition: 'all 0.22s cubic-bezier(0.4, 0, 0.2, 1)',
                             '&:hover': {
                               background: isChristmasTheme
                                 ? 'radial-gradient(circle at 35% 35%, #fff6bd 0%, #ecc466 45%, #c79728 100%) !important'
-                                : 'linear-gradient(135deg, rgba(255, 92, 141, 0.22), rgba(255, 45, 108, 0.32))',
-                              transform: 'translateY(-2px) scale(1.08)',
-                              boxShadow: isChristmasTheme ? '0 4px 14px rgba(139, 30, 30, 0.25)' : '0 4px 14px rgba(255, 45, 108, 0.25)',
-                              borderColor: isChristmasTheme ? '#8B1E1E' : 'rgba(255, 45, 108, 0.5)',
+                                : (isNewYearTheme
+                                  ? 'linear-gradient(135deg, #6258b2 0%, #4d4593 100%)'
+                                  : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))'),
+                              ...(isChristmasTheme ? {} : { filter: 'brightness(1.08)' }),
+                              transform: 'scale(1.12)',
+                              boxShadow: isChristmasTheme ? '0 4px 14px rgba(139, 30, 30, 0.25)' : '0 6px 16px rgba(0, 0, 0, 0.25)',
                             },
                             '&:active': {
-                              transform: 'translateY(0) scale(0.95)',
+                              transform: 'scale(0.96)',
                             }
                           }}
                         >
-                          <VideoCallIcon sx={{ color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)', fontSize: 22 }} />
+                          <VideocamIcon sx={{ fontSize: 20 }} />
                         </IconButton>
                       </Box>
                     )}

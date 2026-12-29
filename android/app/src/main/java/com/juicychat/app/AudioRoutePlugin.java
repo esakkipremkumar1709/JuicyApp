@@ -295,6 +295,7 @@ public class AudioRoutePlugin extends Plugin {
                 // Ensure proximity screen-off lock is released when call audio resets
                 internalReleaseProximityLock();
                 MainActivity.setCallLockScreenMode(false);
+                MainActivity.setCallVolumeControlActive(false);
 
                 // ✅ [FixGhostRinging] Stop any looping caller/receiver ringtone and clear notifications
                 caller.stop(context);
@@ -1033,6 +1034,78 @@ public class AudioRoutePlugin extends Plugin {
             call.resolve(ret);
         } catch (Exception e) {
             Log.e("AudioRoute", "Error moving to background: " + e.getMessage());
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void setVolumeControlActive(PluginCall call) {
+        try {
+            boolean active = Boolean.TRUE.equals(call.getBoolean("active", false));
+            MainActivity.setCallVolumeControlActive(active);
+            JSObject ret = new JSObject();
+            ret.put("success", true);
+            ret.put("active", active);
+            call.resolve(ret);
+        } catch (Exception e) {
+            Log.e("AudioRoute", "Error toggling call volume control: " + e.getMessage());
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void getCallVolume(PluginCall call) {
+        try {
+            Context context = getContext();
+            AudioManager audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            if (audioManager == null) {
+                call.reject("AudioManager not available");
+                return;
+            }
+            JSObject ret = MainActivity.buildCallVolumePayload(audioManager, 0, "sync");
+            call.resolve(ret);
+        } catch (Exception e) {
+            Log.e("AudioRoute", "Error reading call volume: " + e.getMessage());
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void setCallVolume(PluginCall call) {
+        try {
+            Context context = getContext();
+            AudioManager audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            if (audioManager == null) {
+                call.reject("AudioManager not available");
+                return;
+            }
+            int streamType = AudioManager.STREAM_VOICE_CALL;
+            int max = Math.max(1, audioManager.getStreamMaxVolume(streamType));
+            int min = 0;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                try {
+                    min = Math.max(0, audioManager.getStreamMinVolume(streamType));
+                } catch (Exception ignored) {
+                    min = 0;
+                }
+            }
+            int previous = audioManager.getStreamVolume(streamType);
+            int target;
+            if (call.hasOption("percent")) {
+                int percent = Math.max(0, Math.min(100, call.getInt("percent", 75)));
+                target = Math.round(((float) percent / 100f) * (float) max);
+            } else {
+                target = call.getInt("volume", previous);
+            }
+            target = Math.max(min, Math.min(max, target));
+            audioManager.setStreamVolume(streamType, target, 0);
+            int dir = Integer.compare(target, previous);
+            JSObject ret = MainActivity.buildCallVolumePayload(audioManager, dir, "ui");
+            MainActivity.setLastEmittedCallVolume(ret.getInteger("volume"));
+            MainActivity.emitCallVolumeToWebView(ret);
+            call.resolve(ret);
+        } catch (Exception e) {
+            Log.e("AudioRoute", "Error setting call volume: " + e.getMessage());
             call.reject(e.getMessage());
         }
     }

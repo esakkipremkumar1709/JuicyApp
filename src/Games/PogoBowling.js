@@ -1491,7 +1491,7 @@ const BowlingScoreSetDialog = ({
 // ============================================================================
 //  MAIN POGO BOWLING GAME COMPONENT (PRESERVES ALL INTERFACES & LOGIC)
 // ============================================================================
-export const PogoBowlingGame = ({ gameData, userId, onSendGameMessage, isDarkTheme, onScoreUpdate }) => {
+export const PogoBowlingGame = ({ gameData, userId, onSendGameMessage, isDarkTheme, onScoreUpdate, soloMode = false }) => {
   const {
     player1,
     player2,
@@ -1633,88 +1633,92 @@ export const PogoBowlingGame = ({ gameData, userId, onSendGameMessage, isDarkThe
         userSelect: 'none'
       }}
     >
-      {/* Top Header Card */}
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          width: '100%',
-          px: 1.5,
-          py: 1,
-          mb: 1.2,
-          borderRadius: 3,
-          bgcolor: isDarkTheme ? 'rgba(15, 23, 42, 0.85)' : 'rgba(241, 245, 249, 0.95)',
-          backdropFilter: 'blur(10px)',
-          border: '1px solid',
-          borderColor: isDarkTheme ? 'rgba(236, 72, 153, 0.3)' : 'rgba(236, 72, 153, 0.25)',
-          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.2)'
-        }}
-      >
-        <Box sx={{ textAlign: 'left' }}>
-          <Typography variant="caption" sx={{ color: '#ec4899', fontWeight: 900, display: 'block', fontSize: 11 }}>
-            {player1?.username || 'Player 1'}
-          </Typography>
-          <Typography variant="body2" sx={{ fontWeight: 900, color: '#ec4899' }}>
-            {p1TotalScore} <span style={{ fontSize: 10, fontWeight: 700 }}>pts</span>
-          </Typography>
-        </Box>
-
-        <Box sx={{ textAlign: 'center' }}>
-          <Chip
-            label={`Round ${Math.min(currentRound + 1, TOTAL_ROUNDS)}/${TOTAL_ROUNDS} • 15s`}
-            size="small"
+      {!soloMode && (
+        <>
+          {/* Top Header Card */}
+          <Box
             sx={{
-              fontWeight: 800,
-              fontSize: 10.5,
-              bgcolor: 'rgba(236, 72, 153, 0.15)',
-              color: '#ec4899',
-              border: '1px solid rgba(236, 72, 153, 0.35)',
-              height: 22
-            }}
-          />
-          <Typography
-            variant="caption"
-            onClick={() => setScoreSetOpen(true)}
-            sx={{
-              display: 'block',
-              fontSize: 10,
-              fontWeight: 700,
-              color: '#38bdf8',
-              cursor: 'pointer',
-              textDecoration: 'underline',
-              mt: 0.3
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: '100%',
+              px: 1.5,
+              py: 1,
+              mb: 1.2,
+              borderRadius: 3,
+              bgcolor: isDarkTheme ? 'rgba(15, 23, 42, 0.85)' : 'rgba(241, 245, 249, 0.95)',
+              backdropFilter: 'blur(10px)',
+              border: '1px solid',
+              borderColor: isDarkTheme ? 'rgba(236, 72, 153, 0.3)' : 'rgba(236, 72, 153, 0.25)',
+              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.2)'
             }}
           >
-            View Scores
-          </Typography>
-        </Box>
+            <Box sx={{ textAlign: 'left' }}>
+              <Typography variant="caption" sx={{ color: '#ec4899', fontWeight: 900, display: 'block', fontSize: 11 }}>
+                {player1?.username || 'Player 1'}
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 900, color: '#ec4899' }}>
+                {p1TotalScore} <span style={{ fontSize: 10, fontWeight: 700 }}>pts</span>
+              </Typography>
+            </Box>
 
-        <Box sx={{ textAlign: 'right' }}>
-          <Typography variant="caption" sx={{ color: '#0ea5e9', fontWeight: 900, display: 'block', fontSize: 11 }}>
-            {player2?.username || 'Player 2'}
-          </Typography>
-          <Typography variant="body2" sx={{ fontWeight: 900, color: '#0ea5e9' }}>
-            {p2TotalScore} <span style={{ fontSize: 10, fontWeight: 700 }}>pts</span>
-          </Typography>
-        </Box>
-      </Box>
+            <Box sx={{ textAlign: 'center' }}>
+              <Chip
+                label={`Round ${Math.min(currentRound + 1, TOTAL_ROUNDS)}/${TOTAL_ROUNDS} • 15s`}
+                size="small"
+                sx={{
+                  fontWeight: 800,
+                  fontSize: 10.5,
+                  bgcolor: 'rgba(236, 72, 153, 0.15)',
+                  color: '#ec4899',
+                  border: '1px solid rgba(236, 72, 153, 0.35)',
+                  height: 22
+                }}
+              />
+              <Typography
+                variant="caption"
+                onClick={() => setScoreSetOpen(true)}
+                sx={{
+                  display: 'block',
+                  fontSize: 10,
+                  fontWeight: 700,
+                  color: '#38bdf8',
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                  mt: 0.3
+                }}
+              >
+                View Scores
+              </Typography>
+            </Box>
 
-      {/* Status Banner */}
-      <Typography
-        variant="caption"
-        sx={{
-          color: banner.color,
-          fontWeight: 800,
-          textAlign: 'center',
-          mb: 1,
-          px: 1,
-          display: 'block',
-          letterSpacing: 0.3
-        }}
-      >
-        {banner.text}
-      </Typography>
+            <Box sx={{ textAlign: 'right' }}>
+              <Typography variant="caption" sx={{ color: '#0ea5e9', fontWeight: 900, display: 'block', fontSize: 11 }}>
+                {player2?.username || 'Player 2'}
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 900, color: '#0ea5e9' }}>
+                {p2TotalScore} <span style={{ fontSize: 10, fontWeight: 700 }}>pts</span>
+              </Typography>
+            </Box>
+          </Box>
+
+          {/* Status Banner */}
+          <Typography
+            variant="caption"
+            sx={{
+              color: banner.color,
+              fontWeight: 800,
+              textAlign: 'center',
+              mb: 1,
+              px: 1,
+              display: 'block',
+              letterSpacing: 0.3
+            }}
+          >
+            {banner.text}
+          </Typography>
+        </>
+      )}
 
       {/* Main Interactive Canvas Engine (When it is your turn) */}
       {showPlayableCanvas && (

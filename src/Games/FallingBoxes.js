@@ -1199,7 +1199,7 @@ const ScoreSetModal = ({
 // ============================================================================
 //  MAIN FALLING BOXES GAME COMPONENT
 // ============================================================================
-export const FallingBoxesGame = ({ gameData, userId, onSendGameMessage, isDarkTheme, onScoreUpdate }) => {
+export const FallingBoxesGame = ({ gameData, userId, onSendGameMessage, isDarkTheme, onScoreUpdate, soloMode = false }) => {
   const {
     player1,
     player2,
@@ -1348,79 +1348,83 @@ export const FallingBoxesGame = ({ gameData, userId, onSendGameMessage, isDarkTh
         userSelect: 'none'
       }}
     >
-      {/* Top Header Card */}
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          width: '100%',
-          px: 1.4,
-          py: 0.9,
-          mb: 1,
-          borderRadius: 3,
-          bgcolor: isDarkTheme ? 'rgba(15, 23, 42, 0.8)' : 'rgba(241, 245, 249, 0.9)',
-          backdropFilter: 'blur(10px)',
-          border: '1px solid',
-          borderColor: isDarkTheme ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'
-        }}
-      >
-        <Box sx={{ textAlign: 'left' }}>
-          <Typography variant="caption" sx={{ color: '#ef4444', fontWeight: 800, display: 'block', fontSize: 11 }}>
-            {player1?.username || 'Player 1'}
-          </Typography>
-          <Typography variant="body2" sx={{ fontWeight: 900, color: '#ef4444' }}>
-            {p1SDisplay} <span style={{ fontSize: 10, fontWeight: 600 }}>crates</span>
-          </Typography>
-        </Box>
-
-        <Box sx={{ textAlign: 'center' }}>
-          <Chip
-            label={`Round ${Math.min(currentRound + 1, TOTAL_ROUNDS)}/${TOTAL_ROUNDS}`}
-            size="small"
-            sx={{ fontWeight: 800, fontSize: 11, bgcolor: 'action.selected', height: 22 }}
-          />
-          <Typography
-            variant="caption"
-            onClick={() => setScoreSetOpen(true)}
+      {!soloMode && (
+        <>
+          {/* Top Header Card */}
+          <Box
             sx={{
-              display: 'block',
-              fontSize: 10,
-              fontWeight: 700,
-              color: 'primary.main',
-              cursor: 'pointer',
-              textDecoration: 'underline',
-              mt: 0.3
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: '100%',
+              px: 1.4,
+              py: 0.9,
+              mb: 1,
+              borderRadius: 3,
+              bgcolor: isDarkTheme ? 'rgba(15, 23, 42, 0.8)' : 'rgba(241, 245, 249, 0.9)',
+              backdropFilter: 'blur(10px)',
+              border: '1px solid',
+              borderColor: isDarkTheme ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'
             }}
           >
-            View Scores
-          </Typography>
-        </Box>
+            <Box sx={{ textAlign: 'left' }}>
+              <Typography variant="caption" sx={{ color: '#ef4444', fontWeight: 800, display: 'block', fontSize: 11 }}>
+                {player1?.username || 'Player 1'}
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 900, color: '#ef4444' }}>
+                {p1SDisplay} <span style={{ fontSize: 10, fontWeight: 600 }}>crates</span>
+              </Typography>
+            </Box>
 
-        <Box sx={{ textAlign: 'right' }}>
-          <Typography variant="caption" sx={{ color: '#0ea5e9', fontWeight: 800, display: 'block', fontSize: 11 }}>
-            {player2?.username || 'Player 2'}
-          </Typography>
-          <Typography variant="body2" sx={{ fontWeight: 900, color: '#0ea5e9' }}>
-            {p2SDisplay} <span style={{ fontSize: 10, fontWeight: 600 }}>crates</span>
-          </Typography>
-        </Box>
-      </Box>
+            <Box sx={{ textAlign: 'center' }}>
+              <Chip
+                label={`Round ${Math.min(currentRound + 1, TOTAL_ROUNDS)}/${TOTAL_ROUNDS}`}
+                size="small"
+                sx={{ fontWeight: 800, fontSize: 11, bgcolor: 'action.selected', height: 22 }}
+              />
+              <Typography
+                variant="caption"
+                onClick={() => setScoreSetOpen(true)}
+                sx={{
+                  display: 'block',
+                  fontSize: 10,
+                  fontWeight: 700,
+                  color: 'primary.main',
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                  mt: 0.3
+                }}
+              >
+                View Scores
+              </Typography>
+            </Box>
 
-      {/* Status Banner */}
-      <Typography
-        variant="caption"
-        sx={{
-          color: banner.color,
-          fontWeight: 800,
-          textAlign: 'center',
-          mb: 1,
-          px: 1,
-          display: 'block'
-        }}
-      >
-        {banner.text}
-      </Typography>
+            <Box sx={{ textAlign: 'right' }}>
+              <Typography variant="caption" sx={{ color: '#0ea5e9', fontWeight: 800, display: 'block', fontSize: 11 }}>
+                {player2?.username || 'Player 2'}
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 900, color: '#0ea5e9' }}>
+                {p2SDisplay} <span style={{ fontSize: 10, fontWeight: 600 }}>crates</span>
+              </Typography>
+            </Box>
+          </Box>
+
+          {/* Status Banner */}
+          <Typography
+            variant="caption"
+            sx={{
+              color: banner.color,
+              fontWeight: 800,
+              textAlign: 'center',
+              mb: 1,
+              px: 1,
+              display: 'block'
+            }}
+          >
+            {banner.text}
+          </Typography>
+        </>
+      )}
 
       {/* Main Interactive Canvas Engine (When it is your turn) */}
       {showPlayableCanvas && (

@@ -34,12 +34,14 @@ const CANVAS_W = 320;
 const CANVAS_H = 480;
 const GROUND_H = 54;
 const GROUND_Y = CANVAS_H - GROUND_H;
-const PIPE_W = 54;
-const PIPE_LIP_W = 62;
-const PIPE_LIP_H = 26;
+const PIPE_W = 26; // gate thickness
+const PIPE_LIP_W = 34;
+const PIPE_LIP_H = 14;
 const PIPE_GAP = 128;
 const PIPE_BASE_SPEED = 2.1;
-const PIPE_SPAWN_DIST = 185;
+const PIPE_SPAWN_DIST = 175; // vertical space between gates
+const DRIFT_SPEED = 1.8; // bird glides left/right by itself
+const CAMERA_Y = 250; // view scrolls up when the bird climbs above this
 const GRAVITY = 0.32;
 const JUMP_IMPULSE = -6.2;
 
@@ -194,8 +196,8 @@ const FluffyJumpEngine = ({
     gameState: 'idle',
     score: 0,
     bird: {
-      x: 80,
-      y: 210,
+      x: CANVAS_W / 2,
+      y: 270,
       vy: 0,
       radius: 14,
       rotation: 0,
@@ -225,9 +227,9 @@ const FluffyJumpEngine = ({
     const s = stateRef.current;
     for (let i = 0; i < 4; i++) {
       s.particles.push({
-        x: bx - 10 + (Math.random() * 8 - 4),
+        x: bx - 10 * (s.dir || 1) + (Math.random() * 8 - 4),
         y: by + (Math.random() * 8 - 4),
-        vx: -(1.2 + Math.random() * 1.8),
+        vx: -(s.dir || 1) * (1.2 + Math.random() * 1.8),
         vy: (Math.random() - 0.5) * 2.2,
         radius: 2 + Math.random() * 2.5,
         alpha: 1.0,
@@ -301,22 +303,17 @@ const FluffyJumpEngine = ({
       gameState: 'idle',
       score: 0,
       bird: {
-        x: 80,
-        y: 210,
+        x: CANVAS_W / 2,
+        y: 270,
         vy: 0,
         radius: 14,
         rotation: 0,
         wingTimer: 0,
         wingFrame: 0
       },
-      pipes: [
-        {
-          x: CANVAS_W + 40,
-          topH: 140,
-          bottomY: 140 + PIPE_GAP,
-          passed: false
-        }
-      ],
+      pipes: [{ y: 60, gapX: (CANVAS_W - PIPE_GAP) / 2, passed: false }],
+      dir: 1,
+      climbed: 0,
       particles: [],
       floatingScores: [],
       groundOffset: 0,
@@ -342,7 +339,16 @@ const FluffyJumpEngine = ({
       skyGrad.addColorStop(0.85, '#bae6fd');
       skyGrad.addColorStop(1, '#e0f2fe'); // Soft glow baseline
       ctx.fillStyle = skyGrad;
-      ctx.fillRect(0, 0, CANVAS_W, GROUND_Y);
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+      // Higher = darker sky with stars
+      const night = Math.min(1, s.climbed / 3500);
+      ctx.fillStyle = `rgba(30, 27, 75, ${night * 0.85})`;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      ctx.fillStyle = `rgba(255, 255, 255, ${night})`;
+      for (let i = 0; i < 40; i++) {
+        ctx.fillRect((i * 83) % CANVAS_W, (i * 137 + s.climbed * 0.08) % CANVAS_H, 2, 2);
+      }
 
       // Distant retro sun / warm glow
       const sunGrad = ctx.createRadialGradient(250, 75, 4, 250, 75, 45);
@@ -361,7 +367,7 @@ const FluffyJumpEngine = ({
       const renderCloud = (baseX, baseY, scale, alpha = 0.9) => {
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.translate(baseX - s.cloudOffset, baseY);
+        ctx.translate(baseX - s.cloudOffset, ((baseY + s.climbed * 0.3) % (CANVAS_H + 60)) - 30);
         if (baseX - s.cloudOffset < -140) {
           ctx.translate(CANVAS_W + 140, 0);
         }
@@ -385,6 +391,8 @@ const FluffyJumpEngine = ({
       renderCloud(390, 65, 1.0, 0.95);
 
       // Distant City Skyline
+      ctx.save();
+      ctx.translate(0, s.climbed * 0.7);
       const cityY = GROUND_Y - 58;
       ctx.fillStyle = '#64748b';
       const cityBuildings = [
@@ -425,6 +433,7 @@ const FluffyJumpEngine = ({
       ctx.arc(104, GROUND_Y - 4, 40, Math.PI * 1.15, Math.PI * 1.85);
       ctx.arc(252, GROUND_Y - 5, 42, Math.PI * 1.15, Math.PI * 1.85);
       ctx.fill();
+      ctx.restore();
     };
 
     // 2. Draw Pipe with Metallic Specular Highlight & Shaded 3D Lips
@@ -529,18 +538,8 @@ const FluffyJumpEngine = ({
     const drawBird = (bird) => {
       ctx.save();
       ctx.translate(bird.x, bird.y);
+      ctx.scale(stateRef.current.dir, 1);
       ctx.rotate(bird.rotation);
-
-      // Soft ground drop shadow if flying near bottom
-      if (bird.y > GROUND_Y - 90) {
-        const shadowScale = Math.max(0.3, (GROUND_Y - bird.y) / 90);
-        ctx.save();
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
-        ctx.beginPath();
-        ctx.ellipse(0, GROUND_Y - bird.y - 2, 16 * shadowScale, 4 * shadowScale, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
 
       // Tail Feather
       ctx.fillStyle = '#d97706';
@@ -696,7 +695,7 @@ const FluffyJumpEngine = ({
       // STATE: IDLE (Gentle hover float)
       if (s.gameState === 'idle') {
         s.groundOffset += PIPE_BASE_SPEED * timeScale;
-        s.bird.y = 205 + Math.sin(time / 220) * 8;
+        s.bird.y = 270 + Math.sin(time / 220) * 8;
         s.bird.rotation = 0;
       }
 
@@ -708,47 +707,55 @@ const FluffyJumpEngine = ({
         s.bird.vy += GRAVITY * timeScale;
         s.bird.y += s.bird.vy * timeScale;
 
-        // Dynamic Rotation based on velocity
-        if (s.bird.vy < 0) {
-          s.bird.rotation = Math.max(-0.42, s.bird.rotation - 0.08 * timeScale);
-        } else {
-          s.bird.rotation = Math.min(1.25, s.bird.rotation + 0.07 * timeScale);
+        // Tilt with vertical speed
+        s.bird.rotation = Math.max(-0.42, Math.min(0.6, s.bird.vy * 0.07));
+
+        // Glide sideways and bounce off the walls
+        s.bird.x += s.dir * DRIFT_SPEED * timeScale;
+        if (s.bird.x > CANVAS_W - 18) {
+          s.bird.x = CANVAS_W - 18;
+          s.dir = -1;
+        } else if (s.bird.x < 18) {
+          s.bird.x = 18;
+          s.dir = 1;
         }
 
-        // Move Pipes
-        s.pipes.forEach((p) => {
-          p.x -= PIPE_BASE_SPEED * timeScale;
-        });
+        // Camera follows the climb
+        if (s.bird.y < CAMERA_Y) {
+          const shift = CAMERA_Y - s.bird.y;
+          s.bird.y = CAMERA_Y;
+          s.climbed += shift;
+          [s.pipes, s.particles, s.floatingScores].forEach((list) =>
+            list.forEach((o) => {
+              o.y += shift;
+            })
+          );
+        }
 
-        // Spawn New Pipe
-        const lastPipe = s.pipes[s.pipes.length - 1];
-        if (!lastPipe || lastPipe.x < CANVAS_W - PIPE_SPAWN_DIST) {
-          const minH = 50;
-          const maxH = GROUND_Y - PIPE_GAP - minH;
-          const topH = Math.floor(minH + Math.random() * (maxH - minH));
+        // Spawn new gates above
+        while (s.pipes[s.pipes.length - 1].y > -PIPE_W) {
           s.pipes.push({
-            x: CANVAS_W + 10,
-            topH,
-            bottomY: topH + PIPE_GAP,
+            y: s.pipes[s.pipes.length - 1].y - PIPE_SPAWN_DIST,
+            gapX: Math.floor(16 + Math.random() * (CANVAS_W - PIPE_GAP - 32)),
             passed: false
           });
         }
 
-        // Remove offscreen pipes
-        if (s.pipes.length > 0 && s.pipes[0].x < -PIPE_LIP_W - 20) {
+        // Remove gates far below
+        if (s.pipes.length > 1 && s.pipes[0].y > CANVAS_H + 40) {
           s.pipes.shift();
         }
 
         // Check Score Passing
         s.pipes.forEach((p) => {
-          if (!p.passed && p.x + PIPE_W < s.bird.x) {
+          if (!p.passed && s.bird.y + s.bird.radius < p.y) {
             p.passed = true;
             s.score += 1;
             setScore(s.score);
             audio.playScore();
 
             // Spawn Sparkles & +1 Tag
-            spawnScoreSparkles(s.bird.x + 10, s.bird.y);
+            spawnScoreSparkles(s.bird.x, s.bird.y);
             s.floatingScores.push({
               x: s.bird.x,
               y: s.bird.y - 18,
@@ -763,62 +770,33 @@ const FluffyJumpEngine = ({
           }
         });
 
-        // Ground Collision
-        if (s.bird.y + s.bird.radius >= GROUND_Y) {
-          s.bird.y = GROUND_Y - s.bird.radius;
+        // Gate hit (with 3.5px leeway) or fall to the ground / off screen
+        const br = s.bird.radius - 3.5;
+        const hitGate = s.pipes.some(
+          (p) =>
+            s.bird.y + br > p.y &&
+            s.bird.y - br < p.y + PIPE_W &&
+            (s.bird.x - br < p.gapX || s.bird.x + br > p.gapX + PIPE_GAP)
+        );
+        const fell = s.bird.y + s.bird.radius >= Math.min(GROUND_Y + s.climbed, CANVAS_H);
+
+        if (hitGate || fell) {
           s.gameState = 'crashed';
           s.flashAlpha = 0.65;
           audio.playHit();
           audio.playDie();
         }
-
-        // Ceiling Clamp
-        if (s.bird.y - s.bird.radius <= 0) {
-          s.bird.y = s.bird.radius;
-          s.bird.vy = 0;
-        }
-
-        // Pipe Collision (With fair 3px leeway for forgiving arcade feel)
-        const bx = s.bird.x;
-        const by = s.bird.y;
-        const br = s.bird.radius - 3.5;
-
-        for (const p of s.pipes) {
-          // Top pipe collision
-          if (
-            bx + br > p.x &&
-            bx - br < p.x + PIPE_W &&
-            by - br < p.topH
-          ) {
-            s.gameState = 'crashed';
-            s.flashAlpha = 0.65;
-            audio.playHit();
-            audio.playDie();
-            break;
-          }
-          // Bottom pipe collision
-          if (
-            bx + br > p.x &&
-            bx - br < p.x + PIPE_W &&
-            by + br > p.bottomY
-          ) {
-            s.gameState = 'crashed';
-            s.flashAlpha = 0.65;
-            audio.playHit();
-            audio.playDie();
-            break;
-          }
-        }
       }
 
       // STATE: CRASHED (Tumble down, then report score via ref safely)
       if (s.gameState === 'crashed') {
-        if (s.bird.y + s.bird.radius < GROUND_Y) {
+        const floor = Math.min(GROUND_Y + s.climbed, CANVAS_H + 30);
+        if (s.bird.y + s.bird.radius < floor) {
           s.bird.vy += GRAVITY * 1.6 * timeScale;
           s.bird.y += s.bird.vy * timeScale;
           s.bird.rotation = Math.min(1.5, s.bird.rotation + 0.12 * timeScale);
         } else {
-          s.bird.y = GROUND_Y - s.bird.radius;
+          s.bird.y = floor - s.bird.radius;
           if (!s.hasSentScore) {
             s.hasSentScore = true;
             setGameState('crashed');
@@ -862,12 +840,19 @@ const FluffyJumpEngine = ({
 
       // Pipes
       s.pipes.forEach((p) => {
-        drawPipe(p.x, 0, PIPE_W, p.topH, true);
-        drawPipe(p.x, p.bottomY, PIPE_W, GROUND_Y - p.bottomY, false);
+        ctx.save();
+        ctx.translate(0, p.y + PIPE_W);
+        ctx.rotate(-Math.PI / 2);
+        drawPipe(0, 0, PIPE_W, p.gapX, true);
+        drawPipe(0, p.gapX + PIPE_GAP, PIPE_W, CANVAS_W - p.gapX - PIPE_GAP, false);
+        ctx.restore();
       });
 
-      // Ground
+      // Ground (drops out of view as you climb)
+      ctx.save();
+      ctx.translate(0, s.climbed);
       drawGround(s.groundOffset);
+      ctx.restore();
 
       // Particles & Floating Scores
       drawParticles(s.particles);
@@ -1220,7 +1205,7 @@ const FluffyScoreSetDialog = ({
 // ============================================================================
 //  MAIN FLUFFY JUMP GAME COMPONENT
 // ============================================================================
-export const FluffyJumpGame = ({ gameData, userId, onSendGameMessage, isDarkTheme, onScoreUpdate }) => {
+export const FluffyJumpGame = ({ gameData, userId, onSendGameMessage, isDarkTheme, onScoreUpdate, soloMode = false }) => {
   const {
     player1,
     player2,
@@ -1361,79 +1346,83 @@ export const FluffyJumpGame = ({ gameData, userId, onSendGameMessage, isDarkThem
         userSelect: 'none'
       }}
     >
-      {/* Top Header Card */}
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          width: '100%',
-          px: 1.4,
-          py: 0.9,
-          mb: 1,
-          borderRadius: 3,
-          bgcolor: isDarkTheme ? 'rgba(15, 23, 42, 0.8)' : 'rgba(241, 245, 249, 0.9)',
-          backdropFilter: 'blur(10px)',
-          border: '1px solid',
-          borderColor: isDarkTheme ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'
-        }}
-      >
-        <Box sx={{ textAlign: 'left' }}>
-          <Typography variant="caption" sx={{ color: '#10b981', fontWeight: 800, display: 'block', fontSize: 11 }}>
-            {player1?.username || 'Player 1'}
-          </Typography>
-          <Typography variant="body2" sx={{ fontWeight: 900, color: '#10b981' }}>
-            {p1TotalScore} <span style={{ fontSize: 10, fontWeight: 600 }}>pipes</span>
-          </Typography>
-        </Box>
-
-        <Box sx={{ textAlign: 'center' }}>
-          <Chip
-            label={`Round ${Math.min(currentRound + 1, TOTAL_ROUNDS)}/${TOTAL_ROUNDS}`}
-            size="small"
-            sx={{ fontWeight: 800, fontSize: 11, bgcolor: 'action.selected', height: 22 }}
-          />
-          <Typography
-            variant="caption"
-            onClick={() => setScoreSetOpen(true)}
+      {!soloMode && (
+        <>
+          {/* Top Header Card */}
+          <Box
             sx={{
-              display: 'block',
-              fontSize: 10,
-              fontWeight: 700,
-              color: 'primary.main',
-              cursor: 'pointer',
-              textDecoration: 'underline',
-              mt: 0.3
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: '100%',
+              px: 1.4,
+              py: 0.9,
+              mb: 1,
+              borderRadius: 3,
+              bgcolor: isDarkTheme ? 'rgba(15, 23, 42, 0.8)' : 'rgba(241, 245, 249, 0.9)',
+              backdropFilter: 'blur(10px)',
+              border: '1px solid',
+              borderColor: isDarkTheme ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'
             }}
           >
-            View Scores
-          </Typography>
-        </Box>
+            <Box sx={{ textAlign: 'left' }}>
+              <Typography variant="caption" sx={{ color: '#10b981', fontWeight: 800, display: 'block', fontSize: 11 }}>
+                {player1?.username || 'Player 1'}
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 900, color: '#10b981' }}>
+                {p1TotalScore} <span style={{ fontSize: 10, fontWeight: 600 }}>pipes</span>
+              </Typography>
+            </Box>
 
-        <Box sx={{ textAlign: 'right' }}>
-          <Typography variant="caption" sx={{ color: '#0ea5e9', fontWeight: 800, display: 'block', fontSize: 11 }}>
-            {player2?.username || 'Player 2'}
-          </Typography>
-          <Typography variant="body2" sx={{ fontWeight: 900, color: '#0ea5e9' }}>
-            {p2TotalScore} <span style={{ fontSize: 10, fontWeight: 600 }}>pipes</span>
-          </Typography>
-        </Box>
-      </Box>
+            <Box sx={{ textAlign: 'center' }}>
+              <Chip
+                label={`Round ${Math.min(currentRound + 1, TOTAL_ROUNDS)}/${TOTAL_ROUNDS}`}
+                size="small"
+                sx={{ fontWeight: 800, fontSize: 11, bgcolor: 'action.selected', height: 22 }}
+              />
+              <Typography
+                variant="caption"
+                onClick={() => setScoreSetOpen(true)}
+                sx={{
+                  display: 'block',
+                  fontSize: 10,
+                  fontWeight: 700,
+                  color: 'primary.main',
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                  mt: 0.3
+                }}
+              >
+                View Scores
+              </Typography>
+            </Box>
 
-      {/* Status Banner */}
-      <Typography
-        variant="caption"
-        sx={{
-          color: banner.color,
-          fontWeight: 800,
-          textAlign: 'center',
-          mb: 1,
-          px: 1,
-          display: 'block'
-        }}
-      >
-        {banner.text}
-      </Typography>
+            <Box sx={{ textAlign: 'right' }}>
+              <Typography variant="caption" sx={{ color: '#0ea5e9', fontWeight: 800, display: 'block', fontSize: 11 }}>
+                {player2?.username || 'Player 2'}
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 900, color: '#0ea5e9' }}>
+                {p2TotalScore} <span style={{ fontSize: 10, fontWeight: 600 }}>pipes</span>
+              </Typography>
+            </Box>
+          </Box>
+
+          {/* Status Banner */}
+          <Typography
+            variant="caption"
+            sx={{
+              color: banner.color,
+              fontWeight: 800,
+              textAlign: 'center',
+              mb: 1,
+              px: 1,
+              display: 'block'
+            }}
+          >
+            {banner.text}
+          </Typography>
+        </>
+      )}
 
       {/* Main Interactive Canvas Engine (When it is your turn) */}
       {showPlayableCanvas && (

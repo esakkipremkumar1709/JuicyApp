@@ -4,6 +4,7 @@ import { Box, Typography } from '@mui/material';
 import { keyframes } from '@emotion/react';
 import juicyLogo from './logo/juicee2.png';
 import API_BASE_URL from './config/apiConfig';
+import { DEFAULT_NEW_YEAR_THEME } from './pages/ChatPage/festive/NewYearDecor';
 
 // ============================================================
 // KEYFRAMES (ANIMATIC MOTION)
@@ -116,15 +117,15 @@ const loadingShine = keyframes`
 // ============================================================
 
 const CHRISTMAS_PALETTE = {
-  red: '#d32f2f',
-  deepRed: '#b71c1c',
-  brightRed: '#ff1744',
-  green: '#1b5e20',
-  emerald: '#2e7d32',
-  gold: '#ffd54f',
+  red: '#1e3a8a',
+  deepRed: '#172554',
+  brightRed: '#2563eb',
+  green: '#1e40af',
+  emerald: '#2563eb',
+  gold: '#93c5fd',
   snowWhite: '#ffffff',
   bgGradient:
-    'radial-gradient(ellipse 68% 60% at 50% 48%, #fff3f8 0%, #ffd9ea 52%, #ffbedc 100%), linear-gradient(135deg, #ffcce4 0%, #ffe6f2 50%, #ffc2df 100%)',
+    'radial-gradient(ellipse 68% 60% at 50% 48%, #f4f8ff 0%, #dce8fd 52%, #c2d4f8 100%), linear-gradient(135deg, #c7d8fa 0%, #eef3ff 50%, #bdd0f6 100%)',
 };
 
 const CHRISTMAS_THEME = {
@@ -194,33 +195,33 @@ const TopGarlandAndBaubles = ({ isLoaded }) => {
       <svg viewBox="0 0 110 145" width="100%" height="100%">
         <defs>
           <radialGradient id={`startBauble-${side}`} cx="34%" cy="30%" r="68%">
-            <stop offset="0%" stopColor="#ff8fc7" />
-            <stop offset="42%" stopColor="#e21370" />
-            <stop offset="82%" stopColor="#a0074c" />
-            <stop offset="100%" stopColor="#6a0431" />
+            <stop offset="0%" stopColor="#93c5fd" />
+            <stop offset="42%" stopColor="#2563eb" />
+            <stop offset="82%" stopColor="#1e3a8a" />
+            <stop offset="100%" stopColor="#0f1b4c" />
           </radialGradient>
           <filter id={`baubleShadow-${side}`} x="-20%" y="-15%" width="140%" height="145%">
-            <feDropShadow dx="0" dy="10" stdDeviation="6" floodColor="#831843" floodOpacity="0.28" />
+            <feDropShadow dx="0" dy="10" stdDeviation="6" floodColor="#16245e" floodOpacity="0.28" />
           </filter>
         </defs>
 
         {/* Hanging cord */}
-        <line x1="55" y1="0" x2="55" y2="30" stroke="#c59457" strokeWidth="2.2" />
+        <line x1="55" y1="0" x2="55" y2="30" stroke="#7c96d6" strokeWidth="2.2" />
 
-        {/* Satin Pink Bow */}
+        {/* Satin Blue Bow */}
         <g transform="translate(55, 22)">
-          <path d="M-2,0 C-18,-14 -26,2 -14,9 C-8,12 -3,5 -2,0 Z" fill="#f43f8e" stroke="#fbcfe8" strokeWidth="0.8" />
-          <path d="M2,0 C18,-14 26,2 14,9 C8,12 3,5 2,0 Z" fill="#ec1a75" stroke="#fbcfe8" strokeWidth="0.8" />
-          <path d="M-2,3 L-11,22 L-4,20 Z" fill="#db166c" />
-          <path d="M2,3 L11,22 L4,20 Z" fill="#be185d" />
-          <circle cx="0" cy="2" r="4.2" fill="#f9a8d4" />
+          <path d="M-2,0 C-18,-14 -26,2 -14,9 C-8,12 -3,5 -2,0 Z" fill="#3b82f6" stroke="#bfdbfe" strokeWidth="0.8" />
+          <path d="M2,0 C18,-14 26,2 14,9 C8,12 3,5 2,0 Z" fill="#2563eb" stroke="#bfdbfe" strokeWidth="0.8" />
+          <path d="M-2,3 L-11,22 L-4,20 Z" fill="#1d4ed8" />
+          <path d="M2,3 L11,22 L4,20 Z" fill="#1e3a8a" />
+          <circle cx="0" cy="2" r="4.2" fill="#93c5fd" />
         </g>
 
         {/* Gold Cap */}
         <rect x="46" y="34" width="18" height="10" rx="3" fill="#e5b36d" stroke="#fff3d6" strokeWidth="0.8" />
         <circle cx="55" cy="31" r="4" fill="none" stroke="#e5b36d" strokeWidth="2" />
 
-        {/* Glossy 3D Pink Bauble */}
+        {/* Glossy 3D Dark Blue Bauble */}
         <circle
           cx="55"
           cy="86"
@@ -229,7 +230,7 @@ const TopGarlandAndBaubles = ({ isLoaded }) => {
           filter={`url(#baubleShadow-${side})`}
         />
         {/* Inner Rim Reflection */}
-        <circle cx="55" cy="86" r="40" fill="none" stroke="rgba(255,205,230,0.35)" strokeWidth="1.5" />
+        <circle cx="55" cy="86" r="40" fill="none" stroke="rgba(191,219,254,0.38)" strokeWidth="1.5" />
         {/* Window Specular Gloss */}
         <ellipse
           cx="39"
@@ -244,7 +245,7 @@ const TopGarlandAndBaubles = ({ isLoaded }) => {
         <path
           d="M 32 114 Q 55 126 78 114"
           fill="none"
-          stroke="rgba(255, 190, 224, 0.45)"
+          stroke="rgba(147, 197, 253, 0.45)"
           strokeWidth="3"
           strokeLinecap="round"
         />
@@ -280,9 +281,9 @@ const TopGarlandAndBaubles = ({ isLoaded }) => {
               <stop offset="100%" stopColor="#f5c98b" />
             </radialGradient>
             <radialGradient id="bulbPink" cx="35%" cy="30%" r="70%">
-              <stop offset="0%" stopColor="#ff99cb" />
-              <stop offset="55%" stopColor="#e11d74" />
-              <stop offset="100%" stopColor="#831843" />
+              <stop offset="0%" stopColor="#93c5fd" />
+              <stop offset="55%" stopColor="#2563eb" />
+              <stop offset="100%" stopColor="#1e3a8a" />
             </radialGradient>
             <filter id="bulbGlow" x="-60%" y="-60%" width="220%" height="220%">
               <feGaussianBlur stdDeviation="4" result="blur" />
@@ -297,7 +298,7 @@ const TopGarlandAndBaubles = ({ isLoaded }) => {
           <path
             d="M -10,6 Q 115,44 235,6 Q 405,56 575,8 Q 715,52 865,10 Q 1045,56 1270,8 Q 1340,34 1410,12"
             fill="none"
-            stroke="#c58f65"
+            stroke="#5a72b8"
             strokeWidth="2.2"
           />
 
@@ -310,7 +311,7 @@ const TopGarlandAndBaubles = ({ isLoaded }) => {
                 animation: `${twinkle} 2s ease-in-out infinite ${b.delay}`,
               }}
             >
-              <line x1={b.cx} y1={b.cy - 4} x2={b.cx} y2={b.cy + 5} stroke="#c58f65" strokeWidth="1.5" />
+              <line x1={b.cx} y1={b.cy - 4} x2={b.cx} y2={b.cy + 5} stroke="#5a72b8" strokeWidth="1.5" />
               <rect x={b.cx - 2.5} y={b.cy + 4} width="5" height="3.5" rx="1" fill="#d9a566" />
               <circle
                 cx={b.cx}
@@ -397,7 +398,7 @@ const AmbientSnowflakesAndSparkles = ({ isLoaded }) => {
             width: sf.size,
             height: sf.size,
             animation: isLoaded ? `${snowflakeDrift} 4.5s ease-in-out infinite ${sf.delay}` : 'none',
-            filter: 'drop-shadow(0 3px 6px rgba(190, 24, 93, 0.16))',
+            filter: 'drop-shadow(0 3px 6px rgba(30, 58, 138, 0.18))',
           }}
         >
           <svg viewBox="0 0 40 40" width="100%" height="100%">
@@ -457,9 +458,9 @@ const Metallic2027WithFireworks = ({ isLoaded }) => {
       <svg viewBox="0 0 140 140" width="100%" height="100%">
         <defs>
           <linearGradient id={`fwGrad-${side}`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#e59b5c" />
-            <stop offset="50%" stopColor="#ec4899" />
-            <stop offset="100%" stopColor="#f9a8d4" stopOpacity="0.25" />
+            <stop offset="0%" stopColor="#93c5fd" />
+            <stop offset="50%" stopColor="#2563eb" />
+            <stop offset="100%" stopColor="#1e3a8a" stopOpacity="0.25" />
           </linearGradient>
         </defs>
         <g transform="translate(70, 70)">
@@ -482,12 +483,12 @@ const Metallic2027WithFireworks = ({ isLoaded }) => {
                   cx="0"
                   cy={-rOuter - 4}
                   r={idx % 2 === 0 ? '2.2' : '1.4'}
-                  fill={idx % 3 === 0 ? '#e11d74' : '#e5a45f'}
+                  fill={idx % 3 === 0 ? '#1d4ed8' : '#60a5fa'}
                 />
               </g>
             );
           })}
-          <circle cx="0" cy="0" r="3.5" fill="#fde68a" />
+          <circle cx="0" cy="0" r="3.5" fill="#bfdbfe" />
         </g>
       </svg>
     </Box>
@@ -524,16 +525,16 @@ const Metallic2027WithFireworks = ({ isLoaded }) => {
         <svg viewBox="0 0 540 165" width="100%" style={{ display: 'block', height: 'auto', overflow: 'visible' }}>
           <defs>
             <linearGradient id="startGoldRim" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#fff4dc" />
-              <stop offset="35%" stopColor="#e8b878" />
-              <stop offset="72%" stopColor="#aa6b33" />
-              <stop offset="100%" stopColor="#f8d8a4" />
+              <stop offset="0%" stopColor="#eef4ff" />
+              <stop offset="35%" stopColor="#93b4f5" />
+              <stop offset="72%" stopColor="#1e3a8a" />
+              <stop offset="100%" stopColor="#c7d8fa" />
             </linearGradient>
             <linearGradient id="startPinkFace" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#ff76b9" />
-              <stop offset="36%" stopColor="#eb1773" />
-              <stop offset="76%" stopColor="#b80b56" />
-              <stop offset="100%" stopColor="#85053c" />
+              <stop offset="0%" stopColor="#60a5fa" />
+              <stop offset="36%" stopColor="#2563eb" />
+              <stop offset="76%" stopColor="#1e3a8a" />
+              <stop offset="100%" stopColor="#0f1b4c" />
             </linearGradient>
             <linearGradient id="startPinkGloss" x1="0%" y1="0%" x2="0%" y2="100%">
               <stop offset="0%" stopColor="#ffffff" stopOpacity="0.72" />
@@ -541,7 +542,7 @@ const Metallic2027WithFireworks = ({ isLoaded }) => {
               <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
             </linearGradient>
             <filter id="start2027Shadow" x="-15%" y="-15%" width="130%" height="145%">
-              <feDropShadow dx="0" dy="10" stdDeviation="8" floodColor="#831843" floodOpacity="0.28" />
+              <feDropShadow dx="0" dy="10" stdDeviation="8" floodColor="#0f1b4c" floodOpacity="0.3" />
             </filter>
           </defs>
 
@@ -554,8 +555,8 @@ const Metallic2027WithFireworks = ({ isLoaded }) => {
             fontWeight="900"
             fontSize="140"
             letterSpacing="6"
-            fill="#5e1334"
-            stroke="#5e1334"
+            fill="#0d1538"
+            stroke="#0d1538"
             strokeWidth="12"
             strokeLinejoin="round"
             filter="url(#start2027Shadow)"
@@ -623,23 +624,23 @@ const StartPage = () => {
   const navigate = useNavigate();
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Apply the Christmas theme (stored + CSS variables + meta theme-color).
+  // Apply the New Year 2027 theme (stored + CSS variables + meta theme-color).
   useEffect(() => {
     try {
-      localStorage.setItem('appTheme', JSON.stringify(CHRISTMAS_THEME));
+      localStorage.setItem('appTheme', JSON.stringify(DEFAULT_NEW_YEAR_THEME));
     } catch (e) {
       // Ignore storage write issues
     }
 
     const root = document.documentElement;
-    root.style.setProperty('--primary-color', CHRISTMAS_THEME.colors.primary);
-    root.style.setProperty('--background-color', CHRISTMAS_THEME.colors.background);
-    root.style.setProperty('--surface-color', CHRISTMAS_THEME.colors.surface);
-    root.style.setProperty('--text-color', CHRISTMAS_THEME.colors.text);
+    root.style.setProperty('--primary-color', '#1e3a8a');
+    root.style.setProperty('--background-color', DEFAULT_NEW_YEAR_THEME.colors.background);
+    root.style.setProperty('--surface-color', DEFAULT_NEW_YEAR_THEME.colors.surface);
+    root.style.setProperty('--text-color', DEFAULT_NEW_YEAR_THEME.colors.text);
 
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
     if (metaThemeColor) {
-      metaThemeColor.setAttribute('content', CHRISTMAS_THEME.colors.primary);
+      metaThemeColor.setAttribute('content', '#1e3a8a');
     }
   }, []);
 
@@ -807,7 +808,7 @@ const StartPage = () => {
               ? `${logoTumbleIn} 0.85s cubic-bezier(0.18, 0.8, 0.22, 1) forwards, ${logoFloat} 4s ease-in-out 0.9s infinite`
               : 'none',
             opacity: isLoaded ? 1 : 0,
-            filter: 'drop-shadow(0 12px 18px rgba(183, 28, 72, 0.16))',
+            filter: 'drop-shadow(0 12px 18px rgba(30, 58, 138, 0.2))',
             overflow: 'hidden',
           }}
         >
@@ -847,7 +848,7 @@ const StartPage = () => {
             fontWeight: 800,
             letterSpacing: { xs: '0.13em', sm: '0.22em' },
             textTransform: 'uppercase',
-            color: '#a11152',
+            color: '#1e3a8a',
             mt: { xs: 0.2, sm: 0.4 },
             animation: isLoaded ? `${slideUpFade} 0.6s ease-out 0.15s both` : 'none',
             opacity: isLoaded ? 1 : 0,
@@ -864,7 +865,7 @@ const StartPage = () => {
           sx={{
             fontSize: { xs: '1.05rem', sm: '1.3rem', md: '1.48rem' },
             fontWeight: 800,
-            color: '#4d1130',
+            color: '#0f1b4c',
             letterSpacing: '-0.015em',
             lineHeight: 1.25,
             mt: { xs: 0.2, sm: 0.5 },
@@ -882,7 +883,7 @@ const StartPage = () => {
             fontWeight: 700,
             letterSpacing: { xs: '0.16em', sm: '0.22em' },
             textTransform: 'uppercase',
-            color: '#6b294a',
+            color: '#33417a',
             mt: { xs: -0.4, sm: -0.5 },
             animation: isLoaded ? `${slideUpFade} 0.6s ease-out 0.35s both` : 'none',
             opacity: isLoaded ? 1 : 0,
@@ -910,7 +911,7 @@ const StartPage = () => {
               maxWidth: 280,
               height: 8,
               borderRadius: '9999px',
-              backgroundColor: 'rgba(219, 39, 119, 0.16)',
+              backgroundColor: 'rgba(30, 58, 138, 0.18)',
               overflow: 'hidden',
               position: 'relative',
             }}
@@ -920,8 +921,8 @@ const StartPage = () => {
                 position: 'relative',
                 height: '100%',
                 borderRadius: '9999px',
-                background: 'linear-gradient(90deg, #d9166c 0%, #f43f8e 100%)',
-                boxShadow: '0 0 12px rgba(217, 22, 108, 0.45)',
+                background: 'linear-gradient(90deg, #1e3a8a 0%, #3b82f6 100%)',
+                boxShadow: '0 0 12px rgba(30, 58, 138, 0.45)',
                 animation: isLoaded ? `${progressFill} 1.65s cubic-bezier(0.25, 0.8, 0.25, 1) forwards` : 'none',
                 width: '8%',
                 overflow: 'hidden',
@@ -945,7 +946,7 @@ const StartPage = () => {
             sx={{
               fontSize: { xs: '0.74rem', sm: '0.8rem' },
               fontWeight: 600,
-              color: '#7a3357',
+              color: '#2c3d7a',
               letterSpacing: '0.02em',
             }}
           >

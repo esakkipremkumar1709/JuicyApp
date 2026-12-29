@@ -972,7 +972,7 @@ const extractGameScore = (newData) => {
   return 0;
 };
 
-const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, onClose, onScoreUpdate, onOpenLeaderboard, arenaCloseRef, t }) => {
+const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, onClose, onScoreUpdate, onOpenLeaderboard, arenaCloseRef, swipeBlockUntilRef, arenaIsPlayingRef, t }) => {
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [arenaKey, setArenaKey] = useState(0);
   const [gameData, setGameData] = useState(() => createSoloInitialData(game, userId, username, profilePic));
@@ -983,6 +983,7 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
   const isGameOverRef = useRef(false);
   const isClosedEarlyRef = useRef(false);
   const liveScoreRef = useRef(0);
+  const gameStageRef = useRef(null);
 
   const GameComponent = game.Component;
 
@@ -1066,8 +1067,118 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
     };
   }, [arenaCloseRef, menuAnchor, handleRequestClose]);
 
+  // Keep parent back-guard aware of active gameplay & prevent left-to-right drag from going back
+  useEffect(() => {
+    if (arenaIsPlayingRef) {
+      arenaIsPlayingRef.current = !isGameOver;
+    }
+    try {
+      window.GameGestureBridge?.setEnabled?.(!isGameOver);
+    } catch { }
+    return () => {
+      if (arenaIsPlayingRef) {
+        arenaIsPlayingRef.current = false;
+      }
+      try {
+        window.GameGestureBridge?.setEnabled?.(false);
+      } catch { }
+    };
+  }, [isGameOver, arenaIsPlayingRef]);
+
+  useEffect(() => {
+    const stageEl = gameStageRef.current;
+    if (!stageEl || isGameOver) return;
+
+    let startX = 0;
+    let startY = 0;
+    let isTouching = false;
+    let isEdgeStart = false;
+    let isLeftToRightDrag = false;
+
+    const blockBackFor = (ms) => {
+      if (!swipeBlockUntilRef) return;
+      const until = Date.now() + ms;
+      if (until > swipeBlockUntilRef.current) {
+        swipeBlockUntilRef.current = until;
+      }
+    };
+
+    const onTouchStart = (e) => {
+      const touch = e.touches && e.touches[0];
+      if (!touch) return;
+      startX = touch.clientX;
+      startY = touch.clientY;
+      isTouching = true;
+      isEdgeStart = startX <= 48;
+      isLeftToRightDrag = false;
+      if (isEdgeStart) {
+        blockBackFor(600);
+      }
+    };
+
+    const onTouchMove = (e) => {
+      if (!isTouching) return;
+      const touch = e.touches && e.touches[0];
+      if (!touch) return;
+      const dx = touch.clientX - startX;
+      const dy = Math.abs(touch.clientY - startY);
+      if (dx > 10 && dx > dy) {
+        isLeftToRightDrag = true;
+        blockBackFor(600);
+        if (e.cancelable) e.preventDefault();
+      } else if (isEdgeStart && e.cancelable) {
+        blockBackFor(600);
+        e.preventDefault();
+      }
+    };
+
+    const onTouchEnd = () => {
+      if (isEdgeStart || isLeftToRightDrag) {
+        blockBackFor(350);
+      }
+      isTouching = false;
+      isEdgeStart = false;
+      isLeftToRightDrag = false;
+    };
+
+    const onTouchCancel = () => {
+      if (isTouching || isEdgeStart || isLeftToRightDrag) {
+        blockBackFor(900);
+      }
+      isTouching = false;
+      isEdgeStart = false;
+      isLeftToRightDrag = false;
+    };
+
+    stageEl.addEventListener('touchstart', onTouchStart, { passive: true });
+    stageEl.addEventListener('touchmove', onTouchMove, { passive: false });
+    stageEl.addEventListener('touchend', onTouchEnd, { passive: true });
+    stageEl.addEventListener('touchcancel', onTouchCancel, { passive: true });
+
+    return () => {
+      stageEl.removeEventListener('touchstart', onTouchStart);
+      stageEl.removeEventListener('touchmove', onTouchMove);
+      stageEl.removeEventListener('touchend', onTouchEnd);
+      stageEl.removeEventListener('touchcancel', onTouchCancel);
+    };
+  }, [isGameOver, swipeBlockUntilRef]);
+
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', background: '#0a0a0a', overflow: 'hidden', position: 'relative' }}>
+    <Box
+      data-juicy-game-active={!isGameOver ? 'true' : undefined}
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%',
+        width: '100%',
+        background: '#0a0a0a',
+        overflow: 'hidden',
+        position: 'relative',
+        overscrollBehavior: 'none',
+        overscrollBehaviorX: 'none',
+        overscrollBehaviorY: 'none'
+      }}
+    >
       {/* Top Bar - Juicy primary gradient */}
       <Box sx={{
         flexShrink: 0,
@@ -1139,16 +1250,25 @@ const GameArena = ({ game, user, userId, username, profilePic, myBestScore = 0, 
       </Box>
 
       {/* Main Game Area */}
-      <Box sx={{
-        flex: 1,
-        minHeight: 0,
-        overflow: 'hidden',
-        position: 'relative',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        pb: SAFE_BOTTOM
-      }}>
+      <Box
+        ref={gameStageRef}
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          overflow: 'hidden',
+          position: 'relative',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          pb: SAFE_BOTTOM,
+          overscrollBehavior: 'none',
+          overscrollBehaviorX: 'none',
+          overscrollBehaviorY: 'none',
+          WebkitOverflowScrolling: 'auto',
+          userSelect: 'none',
+          WebkitUserSelect: 'none'
+        }}
+      >
         {!isGameOver && (GameComponent ? (
           <GameComponent
             key={`${game.id}-${arenaKey}`}
@@ -1417,6 +1537,8 @@ const JuicyGameHub = ({ open, onClose, user, isDarkTheme, initialView }) => {
   const t = React.useMemo(() => getHubTheme(!!isDarkTheme, isChristmasTheme), [isDarkTheme, isChristmasTheme]);
   const openTimeRef = useRef(Date.now());
   const arenaCloseRef = useRef(null);
+  const swipeBlockUntilRef = useRef(0);
+  const arenaIsPlayingRef = useRef(false);
 
   useEffect(() => {
     if (open) {
@@ -1515,10 +1637,22 @@ const JuicyGameHub = ({ open, onClose, user, isDarkTheme, initialView }) => {
     const handleHardwareBack = (e) => {
       if (e.detail?.handled) return;
       if (e.detail) e.detail.handled = true;
+      // Ignore left-to-right drag / edge-swipe gestures while actively playing a game
+      if (view === 'arena' && arenaIsPlayingRef.current && Date.now() < swipeBlockUntilRef.current) {
+        return;
+      }
       handleHubBack();
     };
 
-    const handlePopState = () => {
+    const handlePopState = (e) => {
+      if (view === 'arena') {
+        e.stopImmediatePropagation?.();
+      }
+      // Ignore left-to-right drag / edge-swipe navigation while actively playing a game
+      if (view === 'arena' && arenaIsPlayingRef.current && Date.now() < swipeBlockUntilRef.current) {
+        window.history.pushState({ juicyGameHub: true }, '');
+        return;
+      }
       const result = handleHubBack();
       if (result === 'grid' || result === 'menu' || result === 'gameover') {
         window.history.pushState({ juicyGameHub: true }, '');
@@ -1526,10 +1660,10 @@ const JuicyGameHub = ({ open, onClose, user, isDarkTheme, initialView }) => {
     };
 
     window.addEventListener('hardwareBack', handleHardwareBack);
-    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('popstate', handlePopState, { capture: true });
     return () => {
       window.removeEventListener('hardwareBack', handleHardwareBack);
-      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('popstate', handlePopState, { capture: true });
     };
   }, [open, view, menuAnchor, handleBackToGrid, onClose]);
 
@@ -1638,6 +1772,8 @@ const JuicyGameHub = ({ open, onClose, user, isDarkTheme, initialView }) => {
             onScoreUpdate={handleScoreUpdate}
             onOpenLeaderboard={() => handleOpenLeaderboard(activeGame)}
             arenaCloseRef={arenaCloseRef}
+            swipeBlockUntilRef={swipeBlockUntilRef}
+            arenaIsPlayingRef={arenaIsPlayingRef}
             t={t}
           />
         )}

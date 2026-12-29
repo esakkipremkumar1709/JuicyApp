@@ -6,6 +6,7 @@ import Settings from '../../../Settings';
 import Yourmood from '../../../Yourmood';
 import UserProfile from '../../../UserProfile';
 import DesktopSplash from './DesktopSplash';
+import { NewYearHangingOrnaments } from '../festive/NewYearDecor';
 
 const DesktopTabPages = ({
   isMobile,
@@ -15,6 +16,7 @@ const DesktopTabPages = ({
   handleInitiateCall,
   handleSelectUser,
   isChristmasTheme,
+  isNewYearTheme,
   isDarkTheme,
   user,
   dbFriends,
@@ -26,7 +28,8 @@ const DesktopTabPages = ({
   pendingIncomingRequests,
   handleAcceptFriend,
   fetchBlockedStatus,
-  isNotificationView
+  isNotificationView,
+  onStartChat
 }) => {
   if (isMobile) return null;
 
@@ -39,8 +42,10 @@ const DesktopTabPages = ({
           flexDirection: 'column',
           height: '100%',
           overflow: 'hidden',
-          bgcolor: 'var(--background-color, #fff6f8)',
-          borderLeft: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(241,220,220,0.5)',
+          bgcolor: isNewYearTheme && !isChristmasTheme ? '#dce5f7' : 'var(--background-color, #fff6f8)',
+          borderLeft: isNewYearTheme && !isChristmasTheme
+            ? '1.5px solid rgba(29, 44, 107, 0.28)'
+            : isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(241,220,220,0.5)',
         }}
       >
         <Call callLogs={callLogs} onInitiateCall={handleInitiateCall} onSelectUser={handleSelectUser} />
@@ -53,8 +58,10 @@ const DesktopTabPages = ({
           flexDirection: 'column',
           height: '100%',
           overflow: 'hidden',
-          bgcolor: 'var(--background-color, #fff6f8)',
-          borderLeft: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(241,220,220,0.5)',
+          bgcolor: isNewYearTheme && !isChristmasTheme ? '#dce5f7' : 'var(--background-color, #fff6f8)',
+          borderLeft: isNewYearTheme && !isChristmasTheme
+            ? '1.5px solid rgba(29, 44, 107, 0.28)'
+            : isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(241,220,220,0.5)',
         }}
       >
         <SearchPage onMessageUser={handleSelectUser} />
@@ -67,8 +74,9 @@ const DesktopTabPages = ({
           flexDirection: 'column',
           height: '100%',
           overflow: 'hidden',
-          bgcolor: isChristmasTheme ? '#A81818' : 'var(--background-color, #fff6f8)',
-          borderLeft: isChristmasTheme ? '1px solid rgba(168,24,24,0.15)' : isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(241,220,220,0.5)',
+          bgcolor: isChristmasTheme ? '#A81818' : (isNewYearTheme ? '#dce5f7' : 'var(--background-color, #fff6f8)'),
+          backgroundImage: isNewYearTheme && !isChristmasTheme ? 'linear-gradient(180deg, #e1e9fa 0%, #d4dff6 100%)' : 'none',
+          borderLeft: isChristmasTheme ? '1px solid rgba(168,24,24,0.15)' : (isNewYearTheme ? '1.5px solid rgba(29, 44, 107, 0.28)' : isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(241,220,220,0.5)'),
         }}
       >
         <Settings onBack={() => setBottomNav(0)} />
@@ -81,17 +89,20 @@ const DesktopTabPages = ({
           flexDirection: 'column',
           height: '100%',
           overflow: 'hidden',
-          bgcolor: isChristmasTheme ? '#A81818' : 'var(--background-color, #fff6f8)',
+          bgcolor: isChristmasTheme ? '#A81818' : (isNewYearTheme ? '#dce5f7' : 'var(--background-color, #fff6f8)'),
           backgroundImage: isChristmasTheme
             ? 'radial-gradient(circle at 20% 20%, #C41E1E 0%, #8C1010 60%, #6B0D0D 100%)'
-            : 'none',
+            : (isNewYearTheme ? 'linear-gradient(180deg, #e1e9fa 0%, #d4dff6 100%)' : 'none'),
           borderLeft: isChristmasTheme
             ? '1px solid rgba(168,24,24,0.15)'
+            : isNewYearTheme ? '1.5px solid rgba(29, 44, 107, 0.28)'
             : isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(241,220,220,0.5)',
           p: 3,
           position: 'relative'
         }}
       >
+        {/* ✨ New Year 2027 Animated Hanging Ornaments */}
+        {isNewYearTheme && !isChristmasTheme && <NewYearHangingOrnaments preset="mood" />}
         {/* Christmas Sparkles on desktop */}
         {isChristmasTheme && (
           <Box sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 0 }}>
@@ -127,10 +138,12 @@ const DesktopTabPages = ({
               fontWeight: 800,
               background: isChristmasTheme
                 ? 'linear-gradient(135deg, #8B1E1E 0%, #C41E1E 100%)'
-                : 'inherit',
-              WebkitBackgroundClip: isChristmasTheme ? 'text' : 'unset',
-              WebkitTextFillColor: isChristmasTheme ? 'transparent' : 'inherit',
-              color: isChristmasTheme ? 'transparent' : 'var(--text-color, #1e293b)'
+                : isNewYearTheme
+                  ? 'linear-gradient(135deg, #191b35 0%, #4d4593 100%)'
+                  : 'inherit',
+              WebkitBackgroundClip: (isChristmasTheme || isNewYearTheme) ? 'text' : 'unset',
+              WebkitTextFillColor: (isChristmasTheme || isNewYearTheme) ? 'transparent' : 'inherit',
+              color: (isChristmasTheme || isNewYearTheme) ? 'transparent' : 'var(--text-color, #1e293b)'
             }}
           >
             Daily Moods & Notes
@@ -176,6 +189,8 @@ const DesktopTabPages = ({
           bottomNav={bottomNav}
           isDarkTheme={isDarkTheme}
           isChristmasTheme={isChristmasTheme}
+          isNewYearTheme={isNewYearTheme}
+          onStartChat={onStartChat}
         />
       </>
     )

@@ -28,6 +28,7 @@ import {
 import SearchIcon from '@mui/icons-material/Search';
 import CloseIcon from '@mui/icons-material/Close';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
+import { isNewYearThemeId, NewYearHangingOrnaments } from './pages/ChatPage/festive/NewYearDecor';
 import PersonRemoveIcon from '@mui/icons-material/PersonRemove';
 import SyncIcon from '@mui/icons-material/Sync';
 import PermContactCalendarIcon from '@mui/icons-material/PermContactCalendar';
@@ -209,7 +210,20 @@ const SearchPage = ({ onMessageUser }) => {
     return false;
   };
 
+  const readIsNewYear = () => {
+    try {
+      const saved = localStorage.getItem('appTheme');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return isNewYearThemeId(parsed?.id);
+      }
+    } catch (e) { }
+    return false;
+  };
+
   const [isChristmasTheme, setIsChristmasTheme] = useState(readIsChristmas);
+  const [isNewYearTheme, setIsNewYearTheme] = useState(readIsNewYear);
+  const activeIsNewYear = !isChristmasTheme && isNewYearTheme;
 
   const [currentIsDark, setCurrentIsDark] = useState(() => {
     try {
@@ -233,6 +247,7 @@ const SearchPage = ({ onMessageUser }) => {
   useEffect(() => {
     const handleThemeChange = () => {
       setIsChristmasTheme(readIsChristmas());
+      setIsNewYearTheme(readIsNewYear());
       try {
         const saved = localStorage.getItem('appTheme');
         if (saved) {
@@ -1183,7 +1198,9 @@ const SearchPage = ({ onMessageUser }) => {
           borderRadius: '50%',
           background: isChristmasTheme
             ? 'linear-gradient(135deg, #A81818, #8C1010)'
-            : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff8da1 100%))',
+            : activeIsNewYear
+              ? 'linear-gradient(135deg, #c6c3f2 0%, #564da0 100%)'
+              : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff8da1 100%))',
           boxShadow: isChristmasTheme ? '0 4px 12px rgba(139, 30, 30, 0.35)' : '0 4px 12px rgba(0, 0, 0, 0.15)',
           display: 'inline-flex'
         }}
@@ -1205,7 +1222,9 @@ const SearchPage = ({ onMessageUser }) => {
               height: size,
               background: isChristmasTheme
                 ? 'linear-gradient(135deg, #A81818 0%, #8C1010 100%)'
-                : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                : activeIsNewYear
+                  ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                  : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
               color: '#ffffff',
               fontWeight: 700,
               fontSize: size > 50 ? '1.15rem' : '0.95rem',
@@ -1232,12 +1251,12 @@ const SearchPage = ({ onMessageUser }) => {
             handleMessageUser(user);
           }}
           sx={{
-            color: isChristmasTheme ? '#8B1E1E !important' : 'var(--primary-color, #ec4899)',
-            bgcolor: isChristmasTheme ? undefined : (isDark ? 'rgba(236, 72, 153, 0.14)' : 'rgba(236, 72, 153, 0.08)'),
+            color: isChristmasTheme ? '#8B1E1E !important' : activeIsNewYear ? '#4d4593' : 'var(--primary-color, #ec4899)',
+            bgcolor: isChristmasTheme ? undefined : activeIsNewYear ? '#e8e7f9' : (isDark ? 'rgba(236, 72, 153, 0.14)' : 'rgba(236, 72, 153, 0.08)'),
             background: isChristmasTheme
               ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
               : undefined,
-            border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
+            border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : activeIsNewYear ? '1px solid rgba(29, 44, 107, 0.25)' : 'none',
             width: isMobile ? 32 : 36,
             height: isMobile ? 32 : 36,
             borderRadius: '12px',
@@ -1245,7 +1264,7 @@ const SearchPage = ({ onMessageUser }) => {
             transition: 'all 0.2s ease',
             flexShrink: 0,
             '&:hover': {
-              bgcolor: isChristmasTheme ? undefined : 'rgba(236, 72, 153, 0.2)',
+              bgcolor: isChristmasTheme ? undefined : activeIsNewYear ? '#dcdaf5' : 'rgba(236, 72, 153, 0.2)',
               background: isChristmasTheme
                 ? 'radial-gradient(circle at 35% 35%, #fff7be 0%, #e6c46a 45%, #c99718 100%) !important'
                 : undefined,
@@ -1271,7 +1290,7 @@ const SearchPage = ({ onMessageUser }) => {
         overflow: 'hidden',
         p: 0,
         m: 0,
-        bgcolor: isChristmasTheme ? '#8C1010' : (isDark ? '#120f17' : 'var(--background-color, #fff7f9)'),
+        bgcolor: isChristmasTheme ? '#8C1010' : activeIsNewYear ? '#dce5f7' : (isDark ? '#120f17' : 'var(--background-color, #fff7f9)'),
         backgroundImage: isChristmasTheme
           ? `radial-gradient(2px 2px at 30px 40px, rgba(255,255,255,0.65), transparent),
              radial-gradient(2px 2px at 110px 120px, rgba(255,215,0,0.55), transparent),
@@ -1279,15 +1298,19 @@ const SearchPage = ({ onMessageUser }) => {
              radial-gradient(2px 2px at 260px 180px, rgba(255,255,255,0.5), transparent),
              radial-gradient(1.5px 1.5px at 320px 90px, rgba(255,215,0,0.55), transparent),
              linear-gradient(180deg, #A81818 0%, #8C1010 100%)`
-          : (isDark
-            ? 'radial-gradient(circle at 85% 10%, rgba(255, 255, 255, 0.05) 0%, transparent 40%), radial-gradient(circle at 15% 70%, rgba(255, 255, 255, 0.03) 0%, transparent 45%)'
-            : 'radial-gradient(circle at 90% 8%, rgba(0, 0, 0, 0.03) 0%, transparent 40%), radial-gradient(circle at 10% 65%, rgba(0, 0, 0, 0.02) 0%, transparent 45%)'),
+          : activeIsNewYear
+            ? 'linear-gradient(180deg, #e1e9fa 0%, #d4dff6 100%)'
+            : (isDark
+              ? 'radial-gradient(circle at 85% 10%, rgba(255, 255, 255, 0.05) 0%, transparent 40%), radial-gradient(circle at 15% 70%, rgba(255, 255, 255, 0.03) 0%, transparent 45%)'
+              : 'radial-gradient(circle at 90% 8%, rgba(0, 0, 0, 0.03) 0%, transparent 40%), radial-gradient(circle at 10% 65%, rgba(0, 0, 0, 0.02) 0%, transparent 45%)'),
         backgroundSize: isChristmasTheme ? '340px 240px, 340px 240px, 340px 240px, 340px 240px, 340px 240px, 100% 100%' : 'auto',
-        color: isChristmasTheme ? '#FAF3E6' : 'var(--text-color, #000000)',
+        color: isChristmasTheme ? '#FAF3E6' : activeIsNewYear ? '#191b35' : 'var(--text-color, #000000)',
         fontFamily: 'Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
         position: 'relative'
       }}
     >
+      {/* ✨ New Year 2027 Animated Hanging Ornaments */}
+      {activeIsNewYear && <NewYearHangingOrnaments preset="search" />}
       {/* 🎄 Christmas Floating Sparkles */}
       {isChristmasTheme && (
         <Box sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 0 }}>
@@ -1342,12 +1365,14 @@ const SearchPage = ({ onMessageUser }) => {
                 borderRadius: '16px',
                 background: isChristmasTheme
                   ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
-                  : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                  : activeIsNewYear
+                    ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                    : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                 color: isChristmasTheme ? '#8B1E1E' : '#ffffff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: isChristmasTheme ? '0 6px 18px rgba(139, 30, 30, 0.35)' : '0 6px 18px rgba(0, 0, 0, 0.2)',
+                boxShadow: isChristmasTheme ? '0 6px 18px rgba(139, 30, 30, 0.35)' : activeIsNewYear ? '0 6px 18px rgba(68, 60, 134, 0.32)' : '0 6px 18px rgba(0, 0, 0, 0.2)',
                 border: isChristmasTheme ? '2px solid #8B1E1E' : '1px solid rgba(255, 255, 255, 0.25)'
               }}
             >
@@ -1360,9 +1385,11 @@ const SearchPage = ({ onMessageUser }) => {
                   fontWeight: 800,
                   background: isChristmasTheme
                     ? 'none'
-                    : (isDark
-                      ? 'linear-gradient(135deg, #ffffff 0%, var(--primary-color, #fda4af) 100%)'
-                      : 'linear-gradient(135deg, #1e1b2e 0%, var(--primary-color, #ff2d6c) 100%)'),
+                    : activeIsNewYear
+                      ? 'linear-gradient(135deg, #191b35 0%, #4d4593 100%)'
+                      : (isDark
+                        ? 'linear-gradient(135deg, #ffffff 0%, var(--primary-color, #fda4af) 100%)'
+                        : 'linear-gradient(135deg, #1e1b2e 0%, var(--primary-color, #ff2d6c) 100%)'),
                   color: isChristmasTheme ? '#FAF3E6' : 'inherit',
                   WebkitBackgroundClip: isChristmasTheme ? 'unset' : 'text',
                   WebkitTextFillColor: isChristmasTheme ? '#FAF3E6' : 'transparent',
@@ -1373,7 +1400,7 @@ const SearchPage = ({ onMessageUser }) => {
               >
                 Search & Connect
               </Typography>
-              <Typography variant="caption" sx={{ color: isChristmasTheme ? 'rgba(250, 243, 230, 0.85)' : (isDark ? '#94a3b8' : '#64748b'), fontWeight: 500 }}>
+              <Typography variant="caption" sx={{ color: isChristmasTheme ? 'rgba(250, 243, 230, 0.85)' : activeIsNewYear ? '#626a91' : (isDark ? '#94a3b8' : '#64748b'), fontWeight: 500 }}>
                 Find people, sync contacts & manage friends
               </Typography>
             </Box>
@@ -1403,20 +1430,20 @@ const SearchPage = ({ onMessageUser }) => {
               display: 'flex',
               alignItems: 'center',
               borderRadius: '24px',
-              bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(255, 255, 255, 0.05)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))'),
+              bgcolor: isChristmasTheme ? '#FAF3E6' : activeIsNewYear ? '#ffffff' : (isDark ? 'rgba(255, 255, 255, 0.05)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))'),
               backdropFilter: 'blur(12px)',
-              border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(125, 125, 125, 0.18)'),
-              boxShadow: isChristmasTheme ? '0 4px 18px rgba(0, 0, 0, 0.18)' : (isDark ? '0 4px 18px rgba(0,0,0,0.25)' : '0 4px 18px rgba(0, 0, 0, 0.06)'),
+              border: isChristmasTheme ? '1.5px solid #8B1E1E' : activeIsNewYear ? '1.5px solid rgba(29, 44, 107, 0.4)' : (isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(125, 125, 125, 0.18)'),
+              boxShadow: isChristmasTheme ? '0 4px 18px rgba(0, 0, 0, 0.18)' : activeIsNewYear ? '0 4px 14px rgba(29, 44, 107, 0.08)' : (isDark ? '0 4px 18px rgba(0,0,0,0.25)' : '0 4px 18px rgba(0, 0, 0, 0.06)'),
               transition: 'all 0.25s ease',
               '&:focus-within': {
-                borderColor: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
-                boxShadow: isChristmasTheme ? '0 6px 22px rgba(139, 30, 30, 0.3)' : '0 6px 22px rgba(0, 0, 0, 0.15)',
+                borderColor: isChristmasTheme ? '#8B1E1E' : activeIsNewYear ? '#1f2e70' : 'var(--primary-color, #ff2d6c)',
+                boxShadow: isChristmasTheme ? '0 6px 22px rgba(139, 30, 30, 0.3)' : activeIsNewYear ? '0 4px 16px rgba(29, 44, 107, 0.2)' : '0 6px 22px rgba(0, 0, 0, 0.15)',
               },
               mb: 3
             }}
           >
             <InputAdornment position="start" sx={{ pl: 1 }}>
-              <SearchIcon sx={{ color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)' }} />
+              <SearchIcon sx={{ color: isChristmasTheme ? '#8B1E1E' : activeIsNewYear ? '#4d4593' : 'var(--primary-color, #ff2d6c)' }} />
             </InputAdornment>
             <TextField
               value={search}
@@ -1427,7 +1454,7 @@ const SearchPage = ({ onMessageUser }) => {
               InputProps={{
                 disableUnderline: true,
                 sx: {
-                  color: isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)',
+                  color: isChristmasTheme ? '#1a1a1a' : activeIsNewYear ? '#191b35' : 'var(--text-color, #000000)',
                   px: 1,
                   py: 0.8,
                   fontSize: '0.95rem',
@@ -1435,7 +1462,7 @@ const SearchPage = ({ onMessageUser }) => {
               }}
             />
             {search && (
-              <IconButton onClick={() => setSearch('')} size="small" sx={{ mr: 1, color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)', opacity: 0.8 }}>
+              <IconButton onClick={() => setSearch('')} size="small" sx={{ mr: 1, color: isChristmasTheme ? '#8B1E1E' : activeIsNewYear ? '#4d4593' : 'var(--primary-color, #ff2d6c)', opacity: 0.8 }}>
                 <CloseIcon fontSize="small" />
               </IconButton>
             )}
@@ -1470,12 +1497,12 @@ const SearchPage = ({ onMessageUser }) => {
                 <Paper
                   elevation={0}
                   sx={{
-                    bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))'),
+                    bgcolor: isChristmasTheme ? '#FAF3E6' : activeIsNewYear ? '#ffffff' : (isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))'),
                     backdropFilter: 'blur(14px)',
                     borderRadius: '24px',
                     p: 1.2,
-                    border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'),
-                    boxShadow: isChristmasTheme ? '0 8px 24px rgba(0, 0, 0, 0.22)' : (isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)')
+                    border: isChristmasTheme ? '1.5px solid #8B1E1E' : activeIsNewYear ? '1.5px solid rgba(29, 44, 107, 0.34)' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'),
+                    boxShadow: isChristmasTheme ? '0 8px 24px rgba(0, 0, 0, 0.22)' : activeIsNewYear ? '0 4px 16px rgba(29, 44, 107, 0.09)' : (isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)')
                   }}
                 >
                   <List disablePadding>
@@ -1619,13 +1646,15 @@ const SearchPage = ({ onMessageUser }) => {
               {/* Your Friends Section */}
               {userFriends.length > 0 && (
                 <Box sx={{ width: '100%', mb: 3.5 }}>
-                  <Typography variant="subtitle2" sx={{ mb: 1.5, color: isChristmasTheme ? '#FAF3E6' : (isDark ? '#f8fafc' : '#0f172a'), fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Typography variant="subtitle2" sx={{ mb: 1.5, color: isChristmasTheme ? '#FAF3E6' : activeIsNewYear ? '#191b35' : (isDark ? '#f8fafc' : '#0f172a'), fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Box sx={{
                       p: 0.6,
                       borderRadius: '50%',
                       background: isChristmasTheme
                         ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
-                        : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                        : activeIsNewYear
+                          ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                          : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                       color: isChristmasTheme ? '#8B1E1E' : '#fff',
                       border: isChristmasTheme ? '1px solid #8B1E1E' : 'none',
                       display: 'flex'
@@ -1637,12 +1666,12 @@ const SearchPage = ({ onMessageUser }) => {
                   <Paper
                     elevation={0}
                     sx={{
-                      bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))'),
+                      bgcolor: isChristmasTheme ? '#FAF3E6' : activeIsNewYear ? '#ffffff' : (isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))'),
                       backdropFilter: 'blur(14px)',
                       borderRadius: '24px',
                       p: 1.2,
-                      border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'),
-                      boxShadow: isChristmasTheme ? '0 8px 24px rgba(0, 0, 0, 0.22)' : (isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)')
+                      border: isChristmasTheme ? '1.5px solid #8B1E1E' : activeIsNewYear ? '1.5px solid rgba(29, 44, 107, 0.34)' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'),
+                      boxShadow: isChristmasTheme ? '0 8px 24px rgba(0, 0, 0, 0.22)' : activeIsNewYear ? '0 4px 16px rgba(29, 44, 107, 0.09)' : (isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)')
                     }}
                   >
                     <List disablePadding>
@@ -1712,13 +1741,15 @@ const SearchPage = ({ onMessageUser }) => {
               {/* Synced Contacts Section */}
               {syncedUsers.length > 0 && (
                 <Box sx={{ width: '100%', mb: 3.5 }}>
-                  <Typography variant="subtitle2" sx={{ mb: 1.5, color: isChristmasTheme ? '#FAF3E6' : (isDark ? '#f8fafc' : '#0f172a'), fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Typography variant="subtitle2" sx={{ mb: 1.5, color: isChristmasTheme ? '#FAF3E6' : activeIsNewYear ? '#191b35' : (isDark ? '#f8fafc' : '#0f172a'), fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Box sx={{
                       p: 0.6,
                       borderRadius: '50%',
                       background: isChristmasTheme
                         ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
-                        : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                        : activeIsNewYear
+                          ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                          : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                       color: isChristmasTheme ? '#8B1E1E' : '#fff',
                       border: isChristmasTheme ? '1px solid #8B1E1E' : 'none',
                       display: 'flex'
@@ -1730,12 +1761,12 @@ const SearchPage = ({ onMessageUser }) => {
                   <Paper
                     elevation={0}
                     sx={{
-                      bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))'),
+                      bgcolor: isChristmasTheme ? '#FAF3E6' : activeIsNewYear ? '#ffffff' : (isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))'),
                       backdropFilter: 'blur(14px)',
                       borderRadius: '24px',
                       p: 1.2,
-                      border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'),
-                      boxShadow: isChristmasTheme ? '0 8px 24px rgba(0, 0, 0, 0.22)' : (isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)')
+                      border: isChristmasTheme ? '1.5px solid #8B1E1E' : activeIsNewYear ? '1.5px solid rgba(29, 44, 107, 0.34)' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'),
+                      boxShadow: isChristmasTheme ? '0 8px 24px rgba(0, 0, 0, 0.22)' : activeIsNewYear ? '0 4px 16px rgba(29, 44, 107, 0.09)' : (isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)')
                     }}
                   >
                     <List disablePadding>
@@ -1837,13 +1868,15 @@ const SearchPage = ({ onMessageUser }) => {
               {/* Recent Searches Section */}
               {recentSearches.length > 0 && (
                 <Box sx={{ width: '100%', mb: 3.5 }}>
-                  <Typography variant="subtitle2" sx={{ mb: 1.5, color: isChristmasTheme ? '#FAF3E6' : (isDark ? '#f8fafc' : '#0f172a'), fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Typography variant="subtitle2" sx={{ mb: 1.5, color: isChristmasTheme ? '#FAF3E6' : activeIsNewYear ? '#191b35' : (isDark ? '#f8fafc' : '#0f172a'), fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Box sx={{
                       p: 0.6,
                       borderRadius: '50%',
                       background: isChristmasTheme
                         ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
-                        : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                        : activeIsNewYear
+                          ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                          : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                       color: isChristmasTheme ? '#8B1E1E' : '#fff',
                       border: isChristmasTheme ? '1px solid #8B1E1E' : 'none',
                       display: 'flex'
@@ -1855,12 +1888,12 @@ const SearchPage = ({ onMessageUser }) => {
                   <Paper
                     elevation={0}
                     sx={{
-                      bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))'),
+                      bgcolor: isChristmasTheme ? '#FAF3E6' : activeIsNewYear ? '#ffffff' : (isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))'),
                       backdropFilter: 'blur(14px)',
                       borderRadius: '24px',
                       p: 1.2,
-                      border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'),
-                      boxShadow: isChristmasTheme ? '0 8px 24px rgba(0, 0, 0, 0.22)' : (isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)')
+                      border: isChristmasTheme ? '1.5px solid #8B1E1E' : activeIsNewYear ? '1.5px solid rgba(29, 44, 107, 0.34)' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'),
+                      boxShadow: isChristmasTheme ? '0 8px 24px rgba(0, 0, 0, 0.22)' : activeIsNewYear ? '0 4px 16px rgba(29, 44, 107, 0.09)' : (isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)')
                     }}
                   >
                     <List disablePadding>
@@ -1925,13 +1958,15 @@ const SearchPage = ({ onMessageUser }) => {
               {/* Suggested Users Section */}
               {filteredSuggestions.length > 0 && (
                 <Box sx={{ width: '100%', mb: 3.5 }}>
-                  <Typography variant="subtitle2" sx={{ mb: 2, color: isChristmasTheme ? '#FAF3E6' : (isDark ? '#f8fafc' : '#0f172a'), fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Typography variant="subtitle2" sx={{ mb: 2, color: isChristmasTheme ? '#FAF3E6' : activeIsNewYear ? '#191b35' : (isDark ? '#f8fafc' : '#0f172a'), fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Box sx={{
                       p: 0.6,
                       borderRadius: '50%',
                       background: isChristmasTheme
                         ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
-                        : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                        : activeIsNewYear
+                          ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                          : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                       color: isChristmasTheme ? '#8B1E1E' : '#fff',
                       border: isChristmasTheme ? '1px solid #8B1E1E' : 'none',
                       display: 'flex'
@@ -1959,20 +1994,20 @@ const SearchPage = ({ onMessageUser }) => {
                           display: 'flex',
                           flexDirection: 'column',
                           alignItems: 'center',
-                          bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))'),
+                          bgcolor: isChristmasTheme ? '#FAF3E6' : activeIsNewYear ? '#ffffff' : (isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.82))'),
                           backdropFilter: 'blur(14px)',
                           borderRadius: '24px',
                           p: 2.2,
                           cursor: 'pointer',
-                          border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'),
-                          boxShadow: isChristmasTheme ? '0 6px 18px rgba(0, 0, 0, 0.18)' : (isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)'),
+                          border: isChristmasTheme ? '1.5px solid #8B1E1E' : activeIsNewYear ? '1.5px solid rgba(29, 44, 107, 0.34)' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(125, 125, 125, 0.15)'),
+                          boxShadow: isChristmasTheme ? '0 6px 18px rgba(0, 0, 0, 0.18)' : activeIsNewYear ? '0 4px 16px rgba(29, 44, 107, 0.09)' : (isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 24px rgba(0, 0, 0, 0.06)'),
                           transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                           overflow: 'hidden',   // ✅ prevent card from stretching due to long names
                           minWidth: 0,          // ✅ allow flex children to shrink below content size
                           '&:hover': {
                             transform: 'translateY(-4px)',
-                            boxShadow: isChristmasTheme ? '0 12px 28px rgba(139, 30, 30, 0.3)' : (isDark ? '0 14px 32px rgba(0,0,0,0.45)' : '0 14px 32px rgba(0, 0, 0, 0.12)'),
-                            borderColor: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
+                            boxShadow: isChristmasTheme ? '0 12px 28px rgba(139, 30, 30, 0.3)' : activeIsNewYear ? '0 10px 24px rgba(29, 44, 107, 0.16)' : (isDark ? '0 14px 32px rgba(0,0,0,0.45)' : '0 14px 32px rgba(0, 0, 0, 0.12)'),
+                            borderColor: isChristmasTheme ? '#8B1E1E' : activeIsNewYear ? '#1f2e70' : 'var(--primary-color, #ff2d6c)',
                             bgcolor: isChristmasTheme ? '#FFF9EE' : undefined
                           }
                         }}
@@ -2024,7 +2059,9 @@ const SearchPage = ({ onMessageUser }) => {
                             sx={{
                               background: isChristmasTheme
                                 ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
-                                : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                                : activeIsNewYear
+                                  ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                                  : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                               color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
                               border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
                               '&:hover': {
@@ -2091,11 +2128,11 @@ const SearchPage = ({ onMessageUser }) => {
         PaperProps={{
           sx: {
             borderRadius: '28px',
-            bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? 'rgba(26, 20, 36, 0.95)' : 'var(--surface-color, rgba(255, 255, 255, 0.96))'),
+            bgcolor: isChristmasTheme ? '#FAF3E6' : activeIsNewYear ? '#f4f8ff' : (isDark ? 'rgba(26, 20, 36, 0.95)' : 'var(--surface-color, rgba(255, 255, 255, 0.96))'),
             backdropFilter: 'blur(20px)',
-            color: isChristmasTheme ? '#1a1a1a' : 'var(--text-color, #000000)',
-            boxShadow: isChristmasTheme ? '0 24px 60px rgba(0, 0, 0, 0.35)' : (isDark ? '0 24px 60px rgba(0,0,0,0.5)' : '0 24px 60px rgba(0, 0, 0, 0.18)'),
-            border: isChristmasTheme ? '2px solid #8B1E1E' : (isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(125, 125, 125, 0.2)'),
+            color: isChristmasTheme ? '#1a1a1a' : activeIsNewYear ? '#191b35' : 'var(--text-color, #000000)',
+            boxShadow: isChristmasTheme ? '0 24px 60px rgba(0, 0, 0, 0.35)' : activeIsNewYear ? '0 24px 60px rgba(29, 44, 107, 0.22)' : (isDark ? '0 24px 60px rgba(0,0,0,0.5)' : '0 24px 60px rgba(0, 0, 0, 0.18)'),
+            border: isChristmasTheme ? '2px solid #8B1E1E' : activeIsNewYear ? '1.5px solid rgba(29, 44, 107, 0.34)' : (isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(125, 125, 125, 0.2)'),
             p: 1.5
           }
         }}
@@ -2208,7 +2245,9 @@ const SearchPage = ({ onMessageUser }) => {
                       sx={{
                         background: isChristmasTheme
                           ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
-                          : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                          : activeIsNewYear
+                            ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                            : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                         color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
                         border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
                         '&:hover': {
@@ -2259,7 +2298,9 @@ const SearchPage = ({ onMessageUser }) => {
                       sx={{
                         background: isChristmasTheme
                           ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
-                          : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                          : activeIsNewYear
+                            ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                            : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                         color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
                         border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
                         '&:hover': {
@@ -2313,9 +2354,9 @@ const SearchPage = ({ onMessageUser }) => {
           sx={{
             width: '100%',
             borderRadius: '18px',
-            bgcolor: isDark ? '#1a1424' : 'var(--surface-color, #ffffff)',
-            color: 'var(--text-color, #000000)',
-            border: '1.5px solid var(--primary-color, #ff2d6c)',
+            bgcolor: activeIsNewYear ? '#ffffff' : isDark ? '#1a1424' : 'var(--surface-color, #ffffff)',
+            color: activeIsNewYear ? '#191b35' : 'var(--text-color, #000000)',
+            border: activeIsNewYear ? '1.5px solid rgba(29, 44, 107, 0.34)' : '1.5px solid var(--primary-color, #ff2d6c)',
             boxShadow: '0 12px 30px rgba(0, 0, 0, 0.25)'
           }}
         >

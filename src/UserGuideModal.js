@@ -41,6 +41,13 @@ import TipsAndUpdatesIcon from '@mui/icons-material/TipsAndUpdates';
 import PhoneInTalkIcon from '@mui/icons-material/PhoneInTalk';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import { ChristmasSnowfall } from './pages/ChatPage/festive/ChristmasDecor';
+import {
+  isNewYearThemeActive,
+  NEW_YEAR_COLORS,
+  NewYearGuideBackdrop,
+  NewYearHangingOrnaments,
+  NewYear2027Candles
+} from './pages/ChatPage/festive/NewYearDecor';
 
 // Import tutorial images from Tuto folder
 import image1 from './Tuto/1.png';
@@ -63,27 +70,29 @@ import image18 from './Tuto/18.png';
 import image19 from './Tuto/19.png';
 import image20 from './Tuto/20.png';
 import image21 from './Tuto/21.png';
-// 🎄 Christmas theme (same detection as the Arcade: Christmas is the default theme)
-const isChristmasThemeActive = () => {
+// ✨ New Year 2027 default theme detection (still respects Christmas & custom themes)
+const getActiveGuideTheme = () => {
   try {
     const saved = localStorage.getItem('appTheme');
     if (saved) {
       const id = (JSON.parse(saved).id || '').toLowerCase();
-      return id.includes('christmas') || id.includes('xmas');
+      if (isNewYearThemeActive()) return 'newyear';
+      if (id.includes('christmas') || id.includes('xmas')) return 'christmas';
+      return 'default';
     }
   } catch (e) { }
-  return true;
+  return 'newyear';
 };
-const useChristmasTheme = () => {
-  const [xmas, setXmas] = useState(isChristmasThemeActive);
+const useGuideTheme = () => {
+  const [guideTheme, setGuideTheme] = useState(getActiveGuideTheme);
   useEffect(() => {
-    const onChange = () => setXmas(isChristmasThemeActive());
+    const onChange = () => setGuideTheme(getActiveGuideTheme());
     window.addEventListener('themeChanged', onChange);
     return () => window.removeEventListener('themeChanged', onChange);
   }, []);
-  return xmas;
+  return guideTheme;
 };
-// Default palette === the original light-theme colours, so non-Christmas themes look exactly as before.
+// Default palette === the original light-theme colours, so non-festive themes look exactly as before.
 const GUIDE_PALETTE_DEFAULT = {
   paper: '#fffafb', content: '#fffafb', bg: '#fffafb', bg2: '#fffafc', surface: '#ffffff',
   border: '#f1e5eb', tint: '#fff0f5', text: '#172033', muted: '#718096',
@@ -95,13 +104,58 @@ const GUIDE_PALETTE_XMAS = {
   border: 'rgba(212,175,55,0.6)', tint: '#FFEFC2', text: '#3a1a1a', muted: 'rgba(58,26,26,0.62)',
   acc: '#C8102E', accDark: '#8B1E1E', accRgb: '200,16,46', shRgb: '60,0,0', bar: '#D4AF37'
 };
-const getGuidePalette = (xmas) => (xmas ? GUIDE_PALETTE_XMAS : GUIDE_PALETTE_DEFAULT);
+const GUIDE_PALETTE_NEWYEAR = {
+  paper: NEW_YEAR_COLORS.paneGradient,
+  content: 'transparent',
+  bg: '#dce5f7',
+  bg2: '#e8e7f9',
+  surface: '#f5f6fc',
+  headerBg: NEW_YEAR_COLORS.railBg,
+  headerText: '#f4f2ff',
+  headerMuted: 'rgba(212,207,255,0.74)',
+  headerBorder: 'rgba(170,178,255,0.16)',
+  headerBtnBg: 'rgba(212,207,255,0.14)',
+  headerBtnBorder: 'rgba(170,178,255,0.28)',
+  headerAcc: '#d4cfff',
+  border: 'rgba(29,44,107,0.24)',
+  tint: '#e8e7f9',
+  text: '#191b35',
+  muted: '#5d648b',
+  acc: NEW_YEAR_COLORS.accent,
+  accDark: '#36306e',
+  accRgb: '77,69,147',
+  shRgb: '17,21,48',
+  bar: 'linear-gradient(90deg, #685ec2 0%, #9b92f0 55%, #fde08a 100%)',
+  btnBorder: '1px solid rgba(212,207,255,0.52)',
+  heroBg: 'linear-gradient(135deg, rgba(25,29,66,0.94) 0%, rgba(46,42,110,0.92) 55%, rgba(76,68,146,0.88) 100%)',
+  heroBorder: 'rgba(212,207,255,0.34)',
+  heroText: '#f4f2ff',
+  heroMuted: 'rgba(220,224,255,0.82)'
+};
+const getGuidePalette = (guideTheme) => {
+  if (guideTheme === 'newyear') return GUIDE_PALETTE_NEWYEAR;
+  if (guideTheme === 'christmas') return GUIDE_PALETTE_XMAS;
+  return GUIDE_PALETTE_DEFAULT;
+};
 // Falling snow behind the dialog content (Christmas only)
 const XmasSnowLayer = () => (
   <Box aria-hidden="true" sx={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', overflow: 'hidden' }}>
     <ChristmasSnowfall />
   </Box>
 );
+// Festive background layer helper
+const GuideFestiveLayer = ({ guideTheme }) => {
+  if (guideTheme === 'newyear') {
+    return (
+      <>
+        <NewYearGuideBackdrop />
+        <NewYearHangingOrnaments preset="guide" />
+      </>
+    );
+  }
+  if (guideTheme === 'christmas') return <XmasSnowLayer />;
+  return null;
+};
 
 // Key for LocalStorage
 export const USER_GUIDE_STORAGE_KEY = 'juicy_has_seen_user_guide';
@@ -343,7 +397,8 @@ const STEP_DETAIL_DATA = [
 
 /** Renders the image + instruction list for a given step index inline */
 const CatalogStepContent = ({ stepIndex, isMobile, isDarkTheme }) => {
-  const P = getGuidePalette(useChristmasTheme());
+  const guideTheme = useGuideTheme();
+  const P = getGuidePalette(guideTheme);
   const step = CATALOG_ITEMS[stepIndex];
   const detail = STEP_DETAIL_DATA[stepIndex];
   if (!step || !detail) return null;
@@ -469,9 +524,12 @@ const CatalogStepContent = ({ stepIndex, isMobile, isDarkTheme }) => {
  * opens the matching step detail with prev/next arrows.
  */
 export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = false }) => {
-  const xmas = useChristmasTheme();
-  const isDarkTheme = isDarkProp && !xmas;
-  const P = getGuidePalette(xmas);
+  const guideTheme = useGuideTheme();
+  const isNewYear = guideTheme === 'newyear';
+  const xmas = guideTheme === 'christmas';
+  const isFestive = isNewYear || xmas;
+  const isDarkTheme = isDarkProp && !isFestive;
+  const P = getGuidePalette(guideTheme);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
@@ -514,7 +572,7 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
         PaperProps={{
           sx: {
             background: isDarkTheme ? '#181824' : P.paper,
-            ...(xmas ? { isolation: 'isolate' } : {}),
+            ...(isFestive ? { isolation: 'isolate' } : {}),
 
             color: isDarkTheme ? '#ffffff' : P.text,
             borderRadius: isMobile ? 0 : '24px',
@@ -523,24 +581,26 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
             display: 'flex',
             flexDirection: 'column',
             boxShadow: isMobile ? 'none' : (isDarkTheme ? '0 24px 64px rgba(0,0,0,0.45)' : `0 24px 64px rgba(${P.shRgb},0.12)`),
-            border: isMobile ? 'none' : (isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`),
+            border: isMobile ? 'none' : (isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : (isNewYear ? '1px solid rgba(170,178,255,0.22)' : `1px solid ${P.border}`)),
             overflow: 'hidden'
           }
         }}
       >
-        {xmas && <XmasSnowLayer />}
+        <GuideFestiveLayer guideTheme={guideTheme} />
         {/* Header */}
         <Box
           sx={{
             pt: isMobile ? 'calc(env(safe-area-inset-top) + 12px)' : '18px',
             pb: isMobile ? '12px' : '16px',
             px: isMobile ? 2 : 2.5,
-            bgcolor: isDarkTheme ? '#1e1e2d' : P.surface,
-            borderBottom: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`,
+            bgcolor: isDarkTheme ? '#1e1e2d' : (P.headerBg || P.surface),
+            borderBottom: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.headerBorder || P.border}`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            flexShrink: 0
+            flexShrink: 0,
+            position: 'relative',
+            zIndex: 4
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
@@ -549,26 +609,41 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
                 variant={isMobile ? 'subtitle1' : 'h6'}
                 fontWeight={800}
                 sx={{
-                  color: isDarkTheme ? '#ffffff' : P.text,
+                  color: isDarkTheme ? '#ffffff' : (P.headerText || P.text),
                   lineHeight: 1.2,
                   letterSpacing: '-0.3px',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 0.5
+                  gap: 0.6
                 }}
               >
-                Juicy <Box component="span" sx={{ color: P.acc }}>Guide</Box>
+                Juicy <Box component="span" sx={{ color: P.headerAcc || P.acc }}>Guide</Box>
+                {isNewYear && (
+                  <Chip
+                    label="2027 ✨"
+                    size="small"
+                    sx={{
+                      height: 20,
+                      fontSize: '0.64rem',
+                      fontWeight: 800,
+                      bgcolor: 'rgba(212,207,255,0.16)',
+                      color: '#fde08a',
+                      border: '1px solid rgba(253,224,71,0.42)',
+                      ml: 0.3
+                    }}
+                  />
+                )}
               </Typography>
               <Typography
                 variant="caption"
                 sx={{
-                  color: isDarkTheme ? 'rgba(255,255,255,0.6)' : P.muted,
+                  color: isDarkTheme ? 'rgba(255,255,255,0.6)' : (P.headerMuted || P.muted),
                   display: 'block',
                   fontSize: isMobile ? '0.7rem' : '0.75rem',
                   lineHeight: 1.2
                 }}
               >
-                Feature Catalog & Walkthrough
+                {isNewYear ? 'New Year 2027 Feature Catalog & Walkthrough' : 'Feature Catalog & Walkthrough'}
               </Typography>
             </Box>
           </Box>
@@ -577,15 +652,15 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
             onClick={handleFinish}
             size="small"
             sx={{
-              color: isDarkTheme ? 'rgba(255,255,255,0.7)' : P.muted,
-              bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : P.tint,
+              color: isDarkTheme ? 'rgba(255,255,255,0.7)' : (isNewYear ? P.headerAcc : P.muted),
+              bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : (P.headerBtnBg || P.tint),
               borderRadius: '50%',
               p: 0.8,
-              border: isDarkTheme ? 'none' : `1px solid ${P.border}`,
+              border: isDarkTheme ? 'none' : `1px solid ${P.headerBtnBorder || P.border}`,
               transition: 'all 0.2s',
               '&:hover': {
-                bgcolor: `rgba(${P.accRgb},0.12)`,
-                color: P.acc,
+                bgcolor: isNewYear ? 'rgba(212,207,255,0.26)' : `rgba(${P.accRgb},0.12)`,
+                color: isNewYear ? '#ffffff' : P.acc,
                 transform: 'scale(1.05)'
               }
             }}
@@ -609,32 +684,49 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
             sx={{
               p: isMobile ? '14px 14px' : '18px 20px',
               mb: isMobile ? 1.5 : 2,
+              mt: isNewYear ? 1.2 : 0,
               borderRadius: isMobile ? '20px' : '22px',
-              bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.08)` : P.tint,
-              border: isDarkTheme ? `1px solid rgba(${P.accRgb},0.2)` : `1px solid ${P.border}`,
+              background: isNewYear ? P.heroBg : undefined,
+              bgcolor: isNewYear ? undefined : (isDarkTheme ? `rgba(${P.accRgb},0.08)` : P.tint),
+              border: isNewYear
+                ? `1px solid ${P.heroBorder}`
+                : (isDarkTheme ? `1px solid rgba(${P.accRgb},0.2)` : `1px solid ${P.border}`),
+              boxShadow: isNewYear ? '0 10px 28px rgba(10, 12, 34, 0.35), inset 0 1px 0 rgba(255,255,255,0.12)' : 'none',
               position: 'relative',
-              overflow: 'hidden',
+              overflow: isNewYear ? 'visible' : 'hidden',
               display: 'flex',
               alignItems: 'center',
               gap: isMobile ? 1.5 : 2
             }}
           >
+            {isNewYear && (
+              <NewYear2027Candles
+                width={isMobile ? 64 : 74}
+                style={{ top: isMobile ? -19 : -22, right: isMobile ? 14 : 20 }}
+              />
+            )}
             <Box
               sx={{
                 width: isMobile ? 48 : 54,
                 height: isMobile ? 48 : 54,
                 borderRadius: '16px',
-                bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.25)` : P.surface,
+                bgcolor: isNewYear
+                  ? 'rgba(212,207,255,0.16)'
+                  : (isDarkTheme ? `rgba(${P.accRgb},0.25)` : P.surface),
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontSize: isMobile ? '1.8rem' : '2rem',
                 flexShrink: 0,
-                boxShadow: `0 4px 12px rgba(${P.accRgb},0.12)`,
-                border: `1px solid rgba(${P.accRgb},0.15)`
+                boxShadow: isNewYear
+                  ? '0 4px 16px rgba(155,146,240,0.32)'
+                  : `0 4px 12px rgba(${P.accRgb},0.12)`,
+                border: isNewYear
+                  ? '1px solid rgba(253,224,71,0.4)'
+                  : `1px solid rgba(${P.accRgb},0.15)`
               }}
             >
-              ✨
+              {isNewYear ? '🎆' : '✨'}
             </Box>
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, mb: 0.3 }}>
@@ -642,24 +734,26 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
                   variant={isMobile ? 'subtitle1' : 'h6'}
                   fontWeight={800}
                   sx={{
-                    color: isDarkTheme ? '#ffffff' : P.text,
+                    color: isNewYear ? P.heroText : (isDarkTheme ? '#ffffff' : P.text),
                     lineHeight: 1.2,
                     letterSpacing: '-0.2px'
                   }}
                 >
                   Welcome to Juicy!
                 </Typography>
-                <Box component="span" sx={{ fontSize: '0.85rem' }}>💕</Box>
+                <Box component="span" sx={{ fontSize: '0.85rem' }}>{isNewYear ? '✨' : '💕'}</Box>
               </Box>
               <Typography
                 variant="body2"
                 sx={{
-                  color: isDarkTheme ? 'rgba(255,255,255,0.7)' : P.muted,
+                  color: isNewYear ? P.heroMuted : (isDarkTheme ? 'rgba(255,255,255,0.7)' : P.muted),
                   fontSize: isMobile ? '0.74rem' : '0.82rem',
                   lineHeight: 1.35
                 }}
               >
-                Explore Juicy features and learn how everything works.
+                {isNewYear
+                  ? 'Celebrate New Year 2027 — explore all Juicy features & tips!'
+                  : 'Explore Juicy features and learn how everything works.'}
               </Typography>
             </Box>
           </Box>
@@ -768,15 +862,17 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
             px: isMobile ? 2 : 2.5,
             py: isMobile ? 1.2 : 1.4,
             pb: isMobile ? 'calc(env(safe-area-inset-bottom) + 10px)' : undefined,
-            bgcolor: isDarkTheme ? '#1e1e2d' : P.surface,
-            borderTop: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`,
+            bgcolor: isDarkTheme ? '#1e1e2d' : (P.headerBg || P.surface),
+            borderTop: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.headerBorder || P.border}`,
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            flexShrink: 0
+            flexShrink: 0,
+            position: 'relative',
+            zIndex: 4
           }}
         >
-          <Typography variant="caption" sx={{ color: isDarkTheme ? 'rgba(255,255,255,0.5)' : P.muted, fontSize: isMobile ? '0.72rem' : '0.78rem', fontWeight: 600 }}>
+          <Typography variant="caption" sx={{ color: isDarkTheme ? 'rgba(255,255,255,0.5)' : (P.headerMuted || P.muted), fontSize: isMobile ? '0.72rem' : '0.78rem', fontWeight: 600 }}>
             {CATALOG_ITEMS.length} features available
           </Typography>
           <Button
@@ -786,6 +882,7 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
             onClick={handleFinish}
             sx={{
               bgcolor: P.acc,
+              ...(P.btnBorder ? { border: P.btnBorder } : {}),
               color: '#ffffff',
               fontWeight: 700,
               borderRadius: '14px',
@@ -816,7 +913,7 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
           PaperProps={{
             sx: {
               background: isDarkTheme ? '#181824' : P.paper,
-              ...(xmas ? { isolation: 'isolate' } : {}),
+              ...(isFestive ? { isolation: 'isolate' } : {}),
 
               color: isDarkTheme ? '#ffffff' : P.text,
               borderRadius: isMobile ? 0 : '24px',
@@ -825,24 +922,26 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
               display: 'flex',
               flexDirection: 'column',
               boxShadow: isMobile ? 'none' : (isDarkTheme ? '0 24px 64px rgba(0,0,0,0.45)' : `0 20px 60px rgba(${P.shRgb},0.12)`),
-              border: isMobile ? 'none' : (isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`),
+              border: isMobile ? 'none' : (isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : (isNewYear ? '1px solid rgba(170,178,255,0.22)' : `1px solid ${P.border}`)),
               overflow: 'hidden'
             }
           }}
         >
-          {xmas && <XmasSnowLayer />}
+          <GuideFestiveLayer guideTheme={guideTheme} />
           {/* Detail Header */}
           <Box
             sx={{
               pt: isMobile ? 'calc(env(safe-area-inset-top) + 10px)' : '16px',
               pb: isMobile ? '10px' : '14px',
               px: isMobile ? 1.5 : 2.5,
-              bgcolor: isDarkTheme ? '#1e1e2d' : P.surface,
-              borderBottom: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`,
+              bgcolor: isDarkTheme ? '#1e1e2d' : (P.headerBg || P.surface),
+              borderBottom: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.headerBorder || P.border}`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              flexShrink: 0
+              flexShrink: 0,
+              position: 'relative',
+              zIndex: 4
             }}
           >
             {/* Back to catalog */}
@@ -850,14 +949,14 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
               onClick={handleDetailClose}
               size="small"
               sx={{
-                color: isDarkTheme ? 'rgba(255,255,255,0.7)' : P.muted,
-                bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : P.tint,
+                color: isDarkTheme ? 'rgba(255,255,255,0.7)' : (isNewYear ? P.headerAcc : P.muted),
+                bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : (P.headerBtnBg || P.tint),
                 borderRadius: '50%',
                 p: 0.8,
-                border: isDarkTheme ? 'none' : `1px solid ${P.border}`,
+                border: isDarkTheme ? 'none' : `1px solid ${P.headerBtnBorder || P.border}`,
                 '&:hover': {
-                  bgcolor: `rgba(${P.accRgb},0.12)`,
-                  color: P.acc
+                  bgcolor: isNewYear ? 'rgba(212,207,255,0.26)' : `rgba(${P.accRgb},0.12)`,
+                  color: isNewYear ? '#ffffff' : P.acc
                 }
               }}
             >
@@ -870,14 +969,14 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
                   width: isMobile ? 34 : 38,
                   height: isMobile ? 34 : 38,
                   borderRadius: '12px',
-                  bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.18)` : P.tint,
-                  color: P.acc,
+                  bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.18)` : (isNewYear ? 'rgba(212,207,255,0.16)' : P.tint),
+                  color: isNewYear ? P.headerAcc : P.acc,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   fontSize: isMobile ? '1.15rem' : '1.3rem',
                   flexShrink: 0,
-                  border: isDarkTheme ? 'none' : `1px solid rgba(${P.accRgb},0.15)`
+                  border: isDarkTheme ? 'none' : `1px solid ${isNewYear ? 'rgba(212,207,255,0.28)' : `rgba(${P.accRgb},0.15)`}`
                 }}
               >
                 {CATALOG_ITEMS[activeIndex].emoji}
@@ -887,7 +986,7 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
                   fontWeight={750}
                   sx={{
                     fontSize: isMobile ? '0.92rem' : '1.05rem',
-                    color: isDarkTheme ? '#ffffff' : P.text,
+                    color: isDarkTheme ? '#ffffff' : (P.headerText || P.text),
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -899,7 +998,7 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
                 <Typography
                   variant="caption"
                   sx={{
-                    color: isDarkTheme ? 'rgba(255,255,255,0.55)' : P.muted,
+                    color: isDarkTheme ? 'rgba(255,255,255,0.55)' : (P.headerMuted || P.muted),
                     fontSize: isMobile ? '0.68rem' : '0.74rem',
                     display: 'block'
                   }}
@@ -913,11 +1012,11 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
               label={`${activeIndex + 1}/${CATALOG_ITEMS.length}`}
               size="small"
               sx={{
-                bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.2)` : P.tint,
-                color: P.acc,
+                bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.2)` : (isNewYear ? 'rgba(212,207,255,0.16)' : P.tint),
+                color: isNewYear ? '#fde08a' : P.acc,
                 fontWeight: 800,
                 fontSize: '0.72rem',
-                border: isDarkTheme ? 'none' : `1px solid rgba(${P.accRgb},0.2)`,
+                border: isDarkTheme ? 'none' : `1px solid ${isNewYear ? 'rgba(253,224,71,0.4)' : `rgba(${P.accRgb},0.2)`}`,
                 mr: 0.5
               }}
             />
@@ -925,14 +1024,14 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
               onClick={handleDetailClose}
               size="small"
               sx={{
-                color: isDarkTheme ? 'rgba(255,255,255,0.7)' : P.muted,
-                bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : P.tint,
+                color: isDarkTheme ? 'rgba(255,255,255,0.7)' : (isNewYear ? P.headerAcc : P.muted),
+                bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : (P.headerBtnBg || P.tint),
                 borderRadius: '50%',
                 p: 0.8,
-                border: isDarkTheme ? 'none' : `1px solid ${P.border}`,
+                border: isDarkTheme ? 'none' : `1px solid ${P.headerBtnBorder || P.border}`,
                 '&:hover': {
-                  bgcolor: `rgba(${P.accRgb},0.12)`,
-                  color: P.acc
+                  bgcolor: isNewYear ? 'rgba(212,207,255,0.26)' : `rgba(${P.accRgb},0.12)`,
+                  color: isNewYear ? '#ffffff' : P.acc
                 }
               }}
             >
@@ -941,12 +1040,12 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
           </Box>
 
           {/* Progress bar */}
-          <Box sx={{ width: '100%', bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : P.border, flexShrink: 0, height: 3.5 }}>
+          <Box sx={{ width: '100%', bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : (isNewYear ? 'rgba(212,207,255,0.16)' : P.border), flexShrink: 0, height: 3.5 }}>
             <Box
               sx={{
                 height: '100%',
                 width: `${((activeIndex + 1) / CATALOG_ITEMS.length) * 100}%`,
-                bgcolor: P.acc,
+                background: P.bar,
                 transition: 'width 0.35s ease'
               }}
             />
@@ -963,12 +1062,14 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
               px: isMobile ? 1.5 : 2.5,
               py: isMobile ? 1.2 : 1.4,
               pb: isMobile ? 'calc(env(safe-area-inset-bottom) + 8px)' : undefined,
-              bgcolor: isDarkTheme ? '#1e1e2d' : P.surface,
-              borderTop: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`,
+              bgcolor: isDarkTheme ? '#1e1e2d' : (P.headerBg || P.surface),
+              borderTop: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.headerBorder || P.border}`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              flexShrink: 0
+              flexShrink: 0,
+              position: 'relative',
+              zIndex: 4
             }}
           >
             {/* Prev arrow */}
@@ -980,15 +1081,15 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
                 borderRadius: '14px',
                 fontWeight: 700,
                 textTransform: 'none',
-                border: `1px solid rgba(${P.accRgb},0.3)`,
-                color: P.acc,
-                bgcolor: isDarkTheme ? 'rgba(255,255,255,0.05)' : P.surface,
+                border: `1px solid ${isNewYear ? 'rgba(212,207,255,0.38)' : `rgba(${P.accRgb},0.3)`}`,
+                color: isNewYear ? P.headerAcc : P.acc,
+                bgcolor: isDarkTheme ? 'rgba(255,255,255,0.05)' : (P.headerBtnBg || P.surface),
                 fontSize: isMobile ? '0.78rem' : '0.84rem',
                 px: isMobile ? 1.6 : 2,
                 py: 0.7,
                 '&:hover': {
-                  bgcolor: P.tint,
-                  borderColor: P.acc
+                  bgcolor: isNewYear ? 'rgba(212,207,255,0.22)' : P.tint,
+                  borderColor: isNewYear ? '#d4cfff' : P.acc
                 }
               }}
             >
@@ -1005,7 +1106,9 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
                     width: activeIndex === i ? (isMobile ? 12 : 16) : (isMobile ? 4 : 6),
                     height: isMobile ? 4 : 6,
                     borderRadius: 3,
-                    bgcolor: activeIndex === i ? P.acc : (isDarkTheme ? 'rgba(255,255,255,0.2)' : P.border),
+                    bgcolor: activeIndex === i
+                      ? (isNewYear ? '#fde08a' : P.acc)
+                      : (isDarkTheme || isNewYear ? 'rgba(255,255,255,0.24)' : P.border),
                     transition: 'all 0.25s ease',
                     cursor: 'pointer'
                   }}
@@ -1025,6 +1128,7 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
                   fontWeight: 700,
                   textTransform: 'none',
                   bgcolor: P.acc,
+                  ...(P.btnBorder ? { border: P.btnBorder } : {}),
                   color: '#ffffff',
                   fontSize: isMobile ? '0.78rem' : '0.84rem',
                   px: isMobile ? 1.8 : 2.2,
@@ -1049,6 +1153,7 @@ export const FeatureCatalogModal = ({ open, onClose, isDarkTheme: isDarkProp = f
                   fontWeight: 700,
                   textTransform: 'none',
                   bgcolor: P.acc,
+                  ...(P.btnBorder ? { border: P.btnBorder } : {}),
                   color: '#ffffff',
                   fontSize: isMobile ? '0.78rem' : '0.84rem',
                   px: isMobile ? 1.8 : 2.2,
@@ -1082,9 +1187,12 @@ export const UserGuideModal = ({
   hideSkipButton = false,
   includeDeleteAndBlock = false
 }) => {
-  const xmas = useChristmasTheme();
-  const isDarkTheme = isDarkProp && !xmas;
-  const P = getGuidePalette(xmas);
+  const guideTheme = useGuideTheme();
+  const isNewYear = guideTheme === 'newyear';
+  const xmas = guideTheme === 'christmas';
+  const isFestive = isNewYear || xmas;
+  const isDarkTheme = isDarkProp && !isFestive;
+  const P = getGuidePalette(guideTheme);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
@@ -1344,7 +1452,7 @@ export const UserGuideModal = ({
       PaperProps={{
         sx: {
           background: isDarkTheme ? '#181824' : P.paper,
-          ...(xmas ? { isolation: 'isolate' } : {}),
+          ...(isFestive ? { isolation: 'isolate' } : {}),
 
           color: isDarkTheme ? '#ffffff' : P.text,
           borderRadius: isMobile ? 0 : '24px',
@@ -1353,12 +1461,12 @@ export const UserGuideModal = ({
           display: 'flex',
           flexDirection: 'column',
           boxShadow: isMobile ? 'none' : (isDarkTheme ? '0 24px 64px rgba(0,0,0,0.45)' : `0 20px 60px rgba(${P.shRgb},0.12)`),
-          border: isMobile ? 'none' : (isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`),
+          border: isMobile ? 'none' : (isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : (isNewYear ? '1px solid rgba(170,178,255,0.22)' : `1px solid ${P.border}`)),
           overflow: 'hidden'
         }
       }}
     >
-      {xmas && <XmasSnowLayer />}
+      <GuideFestiveLayer guideTheme={guideTheme} />
       {/* Header */}
       <DialogTitle
         component="div"
@@ -1370,8 +1478,10 @@ export const UserGuideModal = ({
           pt: isMobile ? 'calc(env(safe-area-inset-top) + 10px)' : 2,
           px: isMobile ? 2 : 2.5,
           flexShrink: 0,
-          bgcolor: isDarkTheme ? '#1e1e2d' : P.surface,
-          borderBottom: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`
+          bgcolor: isDarkTheme ? '#1e1e2d' : (P.headerBg || P.surface),
+          borderBottom: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.headerBorder || P.border}`,
+          position: 'relative',
+          zIndex: 4
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: isMobile ? 1.2 : 1.5, minWidth: 0, flex: 1 }}>
@@ -1381,13 +1491,13 @@ export const UserGuideModal = ({
               height: isMobile ? 36 : 42,
               minWidth: isMobile ? 36 : 42,
               borderRadius: isMobile ? '12px' : '14px',
-              bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.18)` : P.tint,
+              bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.18)` : (isNewYear ? 'rgba(212,207,255,0.16)' : P.tint),
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              border: isDarkTheme ? 'none' : `1px solid rgba(${P.accRgb},0.15)`,
+              border: isDarkTheme ? 'none' : `1px solid ${isNewYear ? 'rgba(212,207,255,0.28)' : `rgba(${P.accRgb},0.15)`}`,
               '& .MuiSvgIcon-root': {
-                color: `${P.acc} !important`,
+                color: `${isNewYear ? P.headerAcc : P.acc} !important`,
                 fontSize: isMobile ? 20 : 24
               }
             }}
@@ -1400,7 +1510,7 @@ export const UserGuideModal = ({
               fontWeight={750}
               sx={{
                 lineHeight: 1.2,
-                color: isDarkTheme ? '#ffffff' : P.text,
+                color: isDarkTheme ? '#ffffff' : (P.headerText || P.text),
                 fontSize: isMobile ? '0.94rem' : '1.15rem',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
@@ -1412,7 +1522,7 @@ export const UserGuideModal = ({
             <Typography
               variant="caption"
               sx={{
-                color: isDarkTheme ? 'rgba(255,255,255,0.6)' : P.muted,
+                color: isDarkTheme ? 'rgba(255,255,255,0.6)' : (P.headerMuted || P.muted),
                 display: 'block',
                 fontSize: isMobile ? '0.7rem' : '0.78rem',
                 whiteSpace: 'nowrap',
@@ -1429,15 +1539,15 @@ export const UserGuideModal = ({
           onClick={handleClose}
           size="small"
           sx={{
-            color: isDarkTheme ? 'rgba(255,255,255,0.7)' : P.muted,
-            bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : P.tint,
+            color: isDarkTheme ? 'rgba(255,255,255,0.7)' : (isNewYear ? P.headerAcc : P.muted),
+            bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : (P.headerBtnBg || P.tint),
             borderRadius: '50%',
             p: 0.8,
             ml: 1,
-            border: isDarkTheme ? 'none' : `1px solid ${P.border}`,
+            border: isDarkTheme ? 'none' : `1px solid ${P.headerBtnBorder || P.border}`,
             '&:hover': {
-              bgcolor: `rgba(${P.accRgb},0.12)`,
-              color: P.acc
+              bgcolor: isNewYear ? 'rgba(212,207,255,0.26)' : `rgba(${P.accRgb},0.12)`,
+              color: isNewYear ? '#ffffff' : P.acc
             }
           }}
         >
@@ -1446,7 +1556,7 @@ export const UserGuideModal = ({
       </DialogTitle>
 
       {/* Progress Bar & Dots Indicator */}
-      <Box sx={{ width: '100%', bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : P.border, flexShrink: 0 }}>
+      <Box sx={{ width: '100%', bgcolor: isDarkTheme ? 'rgba(255,255,255,0.06)' : (isNewYear ? 'rgba(212,207,255,0.16)' : P.border), flexShrink: 0, position: 'relative', zIndex: 4 }}>
         <LinearProgress
           variant="determinate"
           value={((currentStep + 1) / STEPS_DATA.length) * 100}
@@ -1454,7 +1564,7 @@ export const UserGuideModal = ({
             height: 3.5,
             bgcolor: 'transparent',
             '& .MuiLinearProgress-bar': {
-              bgcolor: P.bar
+              background: P.bar
             }
           }}
         />
@@ -1465,8 +1575,8 @@ export const UserGuideModal = ({
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            bgcolor: isDarkTheme ? '#1e1e2d' : P.surface,
-            borderBottom: isDarkTheme ? '1px solid rgba(255,255,255,0.06)' : `1px solid ${P.border}`
+            bgcolor: isDarkTheme ? '#1e1e2d' : (P.headerBg || P.surface),
+            borderBottom: isDarkTheme ? '1px solid rgba(255,255,255,0.06)' : `1px solid ${P.headerBorder || P.border}`
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -1475,11 +1585,11 @@ export const UserGuideModal = ({
               size="small"
               sx={{
                 height: 22,
-                bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.2)` : P.tint,
-                color: P.acc,
+                bgcolor: isDarkTheme ? `rgba(${P.accRgb},0.2)` : (isNewYear ? 'rgba(212,207,255,0.16)' : P.tint),
+                color: isNewYear ? '#fde08a' : P.acc,
                 fontWeight: 750,
                 fontSize: isMobile ? '0.68rem' : '0.74rem',
-                border: isDarkTheme ? 'none' : `1px solid rgba(${P.accRgb},0.2)`
+                border: isDarkTheme ? 'none' : `1px solid ${isNewYear ? 'rgba(253,224,71,0.4)' : `rgba(${P.accRgb},0.2)`}`
               }}
             />
             {/* Dots Indicator */}
@@ -1492,7 +1602,9 @@ export const UserGuideModal = ({
                     width: currentStep === index ? (isMobile ? 10 : 14) : (isMobile ? 4 : 5),
                     height: isMobile ? 4 : 5,
                     borderRadius: 3,
-                    bgcolor: currentStep === index ? P.acc : (isDarkTheme ? 'rgba(255,255,255,0.2)' : P.border),
+                    bgcolor: currentStep === index
+                      ? (isNewYear ? '#fde08a' : P.acc)
+                      : (isDarkTheme || isNewYear ? 'rgba(255,255,255,0.24)' : P.border),
                     transition: 'all 0.25s ease',
                     cursor: 'pointer'
                   }}
@@ -1500,7 +1612,7 @@ export const UserGuideModal = ({
               ))}
             </Box>
           </Box>
-          <Typography variant="caption" fontWeight={600} sx={{ color: isDarkTheme ? 'rgba(255,255,255,0.6)' : P.muted, fontSize: isMobile ? '0.7rem' : '0.75rem' }}>
+          <Typography variant="caption" fontWeight={600} sx={{ color: isDarkTheme ? 'rgba(255,255,255,0.6)' : (P.headerMuted || P.muted), fontSize: isMobile ? '0.7rem' : '0.75rem' }}>
             {Math.round(((currentStep + 1) / STEPS_DATA.length) * 100)}% Completed
           </Typography>
         </Box>
@@ -1791,8 +1903,10 @@ export const UserGuideModal = ({
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: 1,
-          bgcolor: isDarkTheme ? '#1e1e2d' : P.surface,
-          borderTop: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.border}`
+          bgcolor: isDarkTheme ? '#1e1e2d' : (P.headerBg || P.surface),
+          borderTop: isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${P.headerBorder || P.border}`,
+          position: 'relative',
+          zIndex: 4
         }}
       >
         {/* Skip Button */}
@@ -1801,12 +1915,12 @@ export const UserGuideModal = ({
             size="small"
             onClick={handleSkip}
             sx={{
-              color: isDarkTheme ? 'rgba(255,255,255,0.5)' : P.muted,
+              color: isDarkTheme ? 'rgba(255,255,255,0.5)' : (P.headerMuted || P.muted),
               fontWeight: 600,
               fontSize: isMobile ? '0.75rem' : '0.85rem',
               textTransform: 'none',
               px: isMobile ? 1 : 1.5,
-              '&:hover': { color: P.acc, bgcolor: 'transparent' }
+              '&:hover': { color: isNewYear ? '#ffffff' : P.acc, bgcolor: 'transparent' }
             }}
           >
             Skip
@@ -1823,15 +1937,15 @@ export const UserGuideModal = ({
                 borderRadius: '14px',
                 fontWeight: 700,
                 textTransform: 'none',
-                border: `1px solid rgba(${P.accRgb},0.3)`,
-                color: P.acc,
-                bgcolor: isDarkTheme ? 'rgba(255,255,255,0.05)' : P.surface,
+                border: `1px solid ${isNewYear ? 'rgba(212,207,255,0.38)' : `rgba(${P.accRgb},0.3)`}`,
+                color: isNewYear ? P.headerAcc : P.acc,
+                bgcolor: isDarkTheme ? 'rgba(255,255,255,0.05)' : (P.headerBtnBg || P.surface),
                 fontSize: isMobile ? '0.78rem' : '0.85rem',
                 px: isMobile ? 1.5 : 2,
                 py: 0.7,
                 '&:hover': {
-                  bgcolor: P.tint,
-                  borderColor: P.acc
+                  bgcolor: isNewYear ? 'rgba(212,207,255,0.22)' : P.tint,
+                  borderColor: isNewYear ? '#d4cfff' : P.acc
                 }
               }}
             >
@@ -1847,7 +1961,7 @@ export const UserGuideModal = ({
               onClick={handleNext}
               sx={{
                 bgcolor: P.acc,
-                ...(xmas ? { border: '1px solid #D4AF37' } : {}),
+                ...(P.btnBorder ? { border: P.btnBorder } : (xmas ? { border: '1px solid #D4AF37' } : {})),
                 color: '#ffffff',
                 fontWeight: 700,
                 borderRadius: '14px',
@@ -1872,7 +1986,7 @@ export const UserGuideModal = ({
               onClick={handleClose}
               sx={{
                 bgcolor: P.acc,
-                ...(xmas ? { border: '1px solid #D4AF37' } : {}),
+                ...(P.btnBorder ? { border: P.btnBorder } : (xmas ? { border: '1px solid #D4AF37' } : {})),
                 color: '#ffffff',
                 fontWeight: 700,
                 borderRadius: '14px',

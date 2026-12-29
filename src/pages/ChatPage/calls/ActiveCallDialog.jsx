@@ -8,6 +8,7 @@ import {
   Flip as FlipIcon
 } from '@mui/icons-material';
 import CallControls from './CallControls';
+import CallVolumeControl from './CallVolumeControl';
 
 const ActiveCallDialog = ({
   videoCall,
@@ -566,6 +567,12 @@ const ActiveCallDialog = ({
             )}
           </>
         )}
+
+        {/* Volume-reactive animated hardware volume HUD (Mobile & Tablet) */}
+        <CallVolumeControl
+          videoCall={videoCall}
+          isPipMode={isPipMode}
+        />
 
         {/* 3D Glass Floating Call Control Dock — hidden in PiP mode */}
         <CallControls

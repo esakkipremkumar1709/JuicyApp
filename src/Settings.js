@@ -59,6 +59,13 @@ import {
   saveAppSettingLocally,
   getAppSettingLocally,
 } from './db/offlineDb';
+import {
+  DEFAULT_NEW_YEAR_THEME,
+  NEW_YEAR_THEME_ID,
+  isNewYearThemeId,
+  NewYearHangingOrnaments,
+  NEW_YEAR_COLORS,
+} from './pages/ChatPage/festive/NewYearDecor';
 
 
 // Animated falling snow for the Christmas theme background (visual only, no logic)
@@ -84,10 +91,10 @@ const ChristmasSnowfall = React.memo(() => (
       overflow: 'hidden',
       zIndex: 0,
       '@keyframes xmasSnowFall': {
-        '0%':   { transform: 'translate3d(0, -8vh, 0) rotate(0deg)' },
-        '25%':  { transform: 'translate3d(var(--sway), 28vh, 0) rotate(calc(var(--spin) * 0.25))' },
-        '50%':  { transform: 'translate3d(calc(var(--sway) * -0.6), 58vh, 0) rotate(calc(var(--spin) * 0.5))' },
-        '75%':  { transform: 'translate3d(var(--sway), 88vh, 0) rotate(calc(var(--spin) * 0.75))' },
+        '0%': { transform: 'translate3d(0, -8vh, 0) rotate(0deg)' },
+        '25%': { transform: 'translate3d(var(--sway), 28vh, 0) rotate(calc(var(--spin) * 0.25))' },
+        '50%': { transform: 'translate3d(calc(var(--sway) * -0.6), 58vh, 0) rotate(calc(var(--spin) * 0.5))' },
+        '75%': { transform: 'translate3d(var(--sway), 88vh, 0) rotate(calc(var(--spin) * 0.75))' },
         '100%': { transform: 'translate3d(0, 112vh, 0) rotate(var(--spin))' },
       },
       '& .xmas-flake': {
@@ -326,8 +333,9 @@ const MistletoeBow = ({ style = {} }) => (
   </Box>
 );
 
-// Theme options (32 Solid Pastels & Clean Themes)
+// Theme options (33 Solid Pastels & Clean Themes)
 const themeOptions = [
+  DEFAULT_NEW_YEAR_THEME,
   { id: 'christmas-gold', name: '🎄 Christmas Magic', description: 'Festive Christmas blend of gold, red & forest green for the holiday season', colors: { primary: 'linear-gradient(135deg, #FFD700 0%, #C8102E 50%, #165B33 100%)', background: '#fdf8f0', surface: '#ffffff', text: '#1a3d20' }, icon: '🎄' },
   { id: 'light', name: 'Light', description: 'Bright and clear with soft pastels', colors: { primary: '#f06292', background: '#fff6f8', surface: '#ffffff', text: '#000000' }, icon: '☀️' },
   { id: 'dark', name: 'Dark', description: 'Sleek and modern with deep tones', colors: { primary: '#f06292', background: '#121212', surface: '#1e1e1e', text: '#ffffff' }, icon: '🌙' },
@@ -425,8 +433,9 @@ const darkThemes = [
   { id: 'synthwave-dark', name: '80s Synthwave', description: 'Retro arcade outrun with hot pink and neon purple', colors: { primary: 'linear-gradient(135deg, #ff007f, #7928ca)', background: '#0f081d', surface: '#1c1035', text: '#ffddf4' }, icon: '📼' }
 ];
 
-// Aesthetic & Juicy Special Themes (16 Aesthetic Trends)
+// Aesthetic & Juicy Special Themes (17 Aesthetic Trends)
 const aestheticThemes = [
+  DEFAULT_NEW_YEAR_THEME,
   { id: 'christmas-gold', name: '🎄 Christmas Magic', description: 'Festive Christmas blend of gold, red & forest green for the holiday season', colors: { primary: 'linear-gradient(135deg, #FFD700 0%, #C8102E 50%, #165B33 100%)', background: '#fdf8f0', surface: '#ffffff', text: '#1a3d20' }, icon: '🎄' },
   { id: 'juicy-pop', name: 'Juicy Pop', description: 'Signature high-gloss Juicy pink with candy bubble flair', colors: { primary: 'linear-gradient(135deg, #ff2a70, #ff6b8b)', background: '#fff0f5', surface: '#ffffff', text: '#3c0017' }, icon: '🍓' },
   { id: 'pastel-dream', name: 'Pastel Cloudscape', description: 'Whimsical marshmallow clouds with gentle peach blush', colors: { primary: '#ff9a9e', background: '#fdfbfb', surface: '#ffffff', text: '#402935' }, icon: '☁️' },
@@ -976,7 +985,18 @@ const Settings = ({ onBack }) => {
         return id.includes('christmas') || id.includes('xmas');
       }
     } catch (e) { }
-    return true; // Christmas theme is default
+    return false;
+  });
+
+  // ✨ New Year 2027 theme detection (default)
+  const [isNewYearTheme, setIsNewYearTheme] = React.useState(() => {
+    try {
+      const saved = localStorage.getItem('appTheme');
+      if (saved) {
+        return isNewYearThemeId(JSON.parse(saved).id);
+      }
+    } catch (e) { }
+    return true;
   });
   const navigate = useNavigate();
   const userId = localStorage.getItem('userId');
@@ -1004,13 +1024,7 @@ const Settings = ({ onBack }) => {
       .catch(err => console.warn('SQLite custom wallpapers load notice:', err));
 
     // 3. Load current Theme
-    const DEFAULT_THEME = {
-      id: 'christmas-gold',
-      name: '🎄 Christmas Magic',
-      description: 'Festive Christmas blend of gold, red & forest green for the holiday season',
-      colors: { primary: 'linear-gradient(135deg, #FFD700 0%, #C8102E 50%, #165B33 100%)', background: '#fdf8f0', surface: '#ffffff', text: '#1a3d20' },
-      icon: '🎄'
-    };
+    const DEFAULT_THEME = DEFAULT_NEW_YEAR_THEME;
     const savedTheme = localStorage.getItem('appTheme');
     if (savedTheme) {
       try {
@@ -1028,7 +1042,7 @@ const Settings = ({ onBack }) => {
             return;
           } catch (e) { }
         }
-        setSelectedTheme('christmas-gold');
+        setSelectedTheme(NEW_YEAR_THEME_ID);
         saveAppSettingLocally('appTheme', JSON.stringify(DEFAULT_THEME));
         applyTheme(DEFAULT_THEME);
       });
@@ -1161,6 +1175,7 @@ const Settings = ({ onBack }) => {
     setCurrentIsDark(dark);
     const xid = (themeData?.id || '').toLowerCase();
     setIsChristmasTheme(xid.includes('christmas') || xid.includes('xmas'));
+    setIsNewYearTheme(isNewYearThemeId(xid));
     root.style.setProperty('--pattern-color', dark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.15)');
 
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
@@ -1541,12 +1556,14 @@ const Settings = ({ onBack }) => {
           background: theme.colors.background,
           color: theme.colors.text,
           border: isSelected
-            ? (isChristmasTheme ? '2.5px solid #8B1E1E' : '2.5px solid #ff2d6c')
+            ? (isChristmasTheme ? '2.5px solid #8B1E1E' : (isNewYearTheme ? `2.5px solid ${NEW_YEAR_COLORS.accent}` : '2.5px solid #ff2d6c'))
             : isChristmasTheme
               ? '1.5px solid rgba(139, 30, 30, 0.2)'
-              : isCardDark
-                ? '1.5px solid rgba(255,255,255,0.12)'
-                : '1.5px solid rgba(255, 105, 150, 0.18)',
+              : isNewYearTheme
+                ? `1.5px solid ${NEW_YEAR_COLORS.cardBorder}`
+                : isCardDark
+                  ? '1.5px solid rgba(255,255,255,0.12)'
+                  : '1.5px solid rgba(255, 105, 150, 0.18)',
           cursor: 'pointer',
           position: 'relative',
           overflow: 'hidden',
@@ -1555,19 +1572,23 @@ const Settings = ({ onBack }) => {
           transition: 'all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1)',
           boxShadow: isSelected
             ? (isChristmasTheme
-                ? '0 8px 24px -2px rgba(139, 30, 30, 0.38), 0 2px 6px rgba(0, 0, 0, 0.08)'
+              ? '0 8px 24px -2px rgba(139, 30, 30, 0.38), 0 2px 6px rgba(0, 0, 0, 0.08)'
+              : isNewYearTheme
+                ? '0 8px 24px -2px rgba(79, 70, 153, 0.36), 0 2px 6px rgba(0, 0, 0, 0.08)'
                 : '0 8px 24px -2px rgba(255, 45, 108, 0.38), 0 2px 6px rgba(0, 0, 0, 0.08)')
             : isChristmasTheme
               ? '0 3px 12px -2px rgba(139, 30, 30, 0.12), 0 1px 4px rgba(0,0,0,0.02)'
-              : isCardDark
-                ? '0 3px 12px rgba(0,0,0,0.3)'
-                : '0 3px 12px -2px rgba(240, 98, 146, 0.12), 0 1px 4px rgba(0,0,0,0.02)',
+              : isNewYearTheme
+                ? '0 3px 12px -2px rgba(68, 60, 134, 0.12), 0 1px 4px rgba(0,0,0,0.02)'
+                : isCardDark
+                  ? '0 3px 12px rgba(0,0,0,0.3)'
+                  : '0 3px 12px -2px rgba(240, 98, 146, 0.12), 0 1px 4px rgba(0,0,0,0.02)',
           '@media (hover: hover)': {
             '&:hover': {
               transform: 'translateY(-2px)',
               boxShadow: isSelected
-                ? (isChristmasTheme ? '0 12px 28px -2px rgba(139, 30, 30, 0.48)' : '0 12px 28px -2px rgba(255, 45, 108, 0.48)')
-                : (isChristmasTheme ? '0 8px 20px -2px rgba(139, 30, 30, 0.2)' : '0 8px 20px -2px rgba(240, 98, 146, 0.2)')
+                ? (isChristmasTheme ? '0 12px 28px -2px rgba(139, 30, 30, 0.48)' : (isNewYearTheme ? '0 12px 28px -2px rgba(79, 70, 153, 0.44)' : '0 12px 28px -2px rgba(255, 45, 108, 0.48)'))
+                : (isChristmasTheme ? '0 8px 20px -2px rgba(139, 30, 30, 0.2)' : (isNewYearTheme ? '0 8px 20px -2px rgba(79, 70, 153, 0.2)' : '0 8px 20px -2px rgba(240, 98, 146, 0.2)'))
             }
           },
           '&:active': {
@@ -1706,13 +1727,17 @@ const Settings = ({ onBack }) => {
                 borderRadius: '16px',
                 background: isChristmasTheme
                   ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
-                  : 'linear-gradient(135deg, #ff2d6c 0%, #ff6596 100%)',
+                  : isNewYearTheme
+                    ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                    : 'linear-gradient(135deg, #ff2d6c 0%, #ff6596 100%)',
                 color: isChristmasTheme ? '#8B1E1E' : '#ffffff',
                 fontWeight: 800,
                 fontSize: { xs: '0.64rem', sm: '0.7rem' },
                 boxShadow: isChristmasTheme
                   ? '0 3px 10px rgba(139, 30, 30, 0.35)'
-                  : '0 3px 10px rgba(255, 45, 108, 0.45)',
+                  : isNewYearTheme
+                    ? '0 3px 10px rgba(68, 60, 134, 0.38)'
+                    : '0 3px 10px rgba(255, 45, 108, 0.45)',
                 border: isChristmasTheme ? '1.5px solid #8B1E1E' : '1px solid rgba(255,255,255,0.4)',
                 whiteSpace: 'nowrap'
               }}
@@ -1733,7 +1758,7 @@ const Settings = ({ onBack }) => {
                     : '2px solid rgba(0,0,0,0.18)',
                 transition: 'all 0.2s ease',
                 '&:hover': {
-                  borderColor: isChristmasTheme ? '#8B1E1E' : '#ff2d6c'
+                  borderColor: isChristmasTheme ? '#8B1E1E' : (isNewYearTheme ? NEW_YEAR_COLORS.accent : '#ff2d6c')
                 }
               }}
             />
@@ -1776,12 +1801,14 @@ const Settings = ({ onBack }) => {
           bgcolor: isChristmasTheme ? '#FFF9EE' : 'var(--surface-color)',
           color: isChristmasTheme ? '#1a1a1a' : 'var(--text-color)',
           border: isSelected
-            ? (isChristmasTheme ? '2.5px solid #8B1E1E' : '2.5px solid #ff2d6c')
+            ? (isChristmasTheme ? '2.5px solid #8B1E1E' : (isNewYearTheme ? `2.5px solid ${NEW_YEAR_COLORS.accent}` : '2.5px solid #ff2d6c'))
             : isChristmasTheme
               ? '1.5px solid rgba(139, 30, 30, 0.22)'
-              : isDark
-                ? '1.5px solid rgba(255,255,255,0.12)'
-                : '1.5px solid rgba(255,105,150,0.18)',
+              : isNewYearTheme
+                ? `1.5px solid ${NEW_YEAR_COLORS.cardBorder}`
+                : isDark
+                  ? '1.5px solid rgba(255,255,255,0.12)'
+                  : '1.5px solid rgba(255,105,150,0.18)',
           cursor: 'pointer',
           transition: 'all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1)',
           textAlign: 'center',
@@ -1794,19 +1821,21 @@ const Settings = ({ onBack }) => {
           alignItems: 'center',
           boxShadow: isSelected
             ? (isChristmasTheme
-                ? '0 8px 24px -2px rgba(139, 30, 30, 0.38), 0 2px 8px rgba(0, 0, 0, 0.08)'
+              ? '0 8px 24px -2px rgba(139, 30, 30, 0.38), 0 2px 8px rgba(0, 0, 0, 0.08)'
+              : isNewYearTheme
+                ? '0 8px 24px -2px rgba(30, 58, 138, 0.36), 0 2px 8px rgba(0, 0, 0, 0.08)'
                 : '0 8px 24px -2px rgba(255, 45, 108, 0.4), 0 2px 8px rgba(0, 0, 0, 0.08)')
             : (isChristmasTheme
-                ? '0 4px 14px rgba(139, 30, 30, 0.08)'
-                : '0 4px 14px rgba(0,0,0,0.06)'),
+              ? '0 4px 14px rgba(139, 30, 30, 0.08)'
+              : '0 4px 14px rgba(0,0,0,0.06)'),
           WebkitTapHighlightColor: 'transparent',
           touchAction: 'manipulation',
           '@media (hover: hover)': {
             '&:hover': {
               transform: 'translateY(-3px)',
               boxShadow: isSelected
-                ? (isChristmasTheme ? '0 12px 28px -2px rgba(139, 30, 30, 0.48)' : '0 12px 28px -2px rgba(255, 45, 108, 0.5)')
-                : (isChristmasTheme ? '0 8px 22px rgba(139, 30, 30, 0.2)' : '0 8px 22px rgba(255, 45, 108, 0.18)')
+                ? (isChristmasTheme ? '0 12px 28px -2px rgba(139, 30, 30, 0.48)' : isNewYearTheme ? '0 12px 28px -2px rgba(30, 58, 138, 0.44)' : '0 12px 28px -2px rgba(255, 45, 108, 0.5)')
+                : (isChristmasTheme ? '0 8px 22px rgba(139, 30, 30, 0.2)' : isNewYearTheme ? '0 8px 22px rgba(30, 58, 138, 0.2)' : '0 8px 22px rgba(255, 45, 108, 0.18)')
             }
           },
           '&:active': {
@@ -1926,14 +1955,18 @@ const Settings = ({ onBack }) => {
               borderRadius: '50%',
               background: isChristmasTheme
                 ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
-                : 'linear-gradient(135deg, #ff2d6c 0%, #ff6596 100%)',
+                : isNewYearTheme
+                  ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                  : 'linear-gradient(135deg, #ff2d6c 0%, #ff6596 100%)',
               color: isChristmasTheme ? '#8B1E1E' : '#ffffff',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               boxShadow: isChristmasTheme
                 ? '0 2px 8px rgba(139, 30, 30, 0.4)'
-                : '0 2px 8px rgba(255, 45, 108, 0.5)',
+                : isNewYearTheme
+                  ? '0 2px 8px rgba(68, 60, 134, 0.42)'
+                  : '0 2px 8px rgba(255, 45, 108, 0.5)',
               border: isChristmasTheme ? '1.5px solid #8B1E1E' : '1.5px solid #ffffff'
             }}
           >
@@ -2185,13 +2218,15 @@ const Settings = ({ onBack }) => {
       sx={{
         height: '100%',
         width: '100%',
-        bgcolor: isChristmasTheme ? '#A81818' : 'var(--background-color, #fff7f9)',
+        bgcolor: isChristmasTheme ? '#A81818' : (isNewYearTheme ? '#dce5f7' : 'var(--background-color, #fff7f9)'),
         backgroundImage: isChristmasTheme
           ? 'radial-gradient(circle at 20% 20%, #C41E1E 0%, #8C1010 60%, #6B0D0D 100%)'
-          : isDark
-            ? 'radial-gradient(circle at 85% 10%, rgba(255, 255, 255, 0.05) 0%, transparent 40%), radial-gradient(circle at 15% 70%, rgba(255, 255, 255, 0.03) 0%, transparent 45%)'
-            : 'radial-gradient(circle at 90% 8%, rgba(0, 0, 0, 0.03) 0%, transparent 40%), radial-gradient(circle at 10% 65%, rgba(0, 0, 0, 0.02) 0%, transparent 45%)',
-        color: isChristmasTheme ? '#ffffff' : 'var(--text-color, #000000)',
+          : isNewYearTheme
+            ? 'linear-gradient(180deg, #e1e9fa 0%, #d4dff6 100%)'
+            : isDark
+              ? 'radial-gradient(circle at 85% 10%, rgba(255, 255, 255, 0.05) 0%, transparent 40%), radial-gradient(circle at 15% 70%, rgba(255, 255, 255, 0.03) 0%, transparent 45%)'
+              : 'radial-gradient(circle at 90% 8%, rgba(0, 0, 0, 0.03) 0%, transparent 40%), radial-gradient(circle at 10% 65%, rgba(0, 0, 0, 0.02) 0%, transparent 45%)',
+        color: isChristmasTheme ? '#ffffff' : (isNewYearTheme ? '#191b35' : 'var(--text-color, #000000)'),
         fontFamily: 'Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
         display: 'flex',
         justifyContent: 'center',
@@ -2202,6 +2237,8 @@ const Settings = ({ onBack }) => {
     >
       {/* 🎄 Christmas Falling Snow (animated) */}
       {isChristmasTheme && <ChristmasSnowfall />}
+      {/* ✨ New Year 2027 Animated Hanging Ornaments */}
+      {isNewYearTheme && !isChristmasTheme && <NewYearHangingOrnaments preset="settings" />}
 
       <Box
         sx={{
@@ -2246,12 +2283,14 @@ const Settings = ({ onBack }) => {
                 borderRadius: '16px',
                 background: isChristmasTheme
                   ? 'linear-gradient(135deg, #FFD700 0%, #D4AF37 100%)'
-                  : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                  : isNewYearTheme
+                    ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                    : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                 color: isChristmasTheme ? '#8B1E1E' : '#ffffff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: isChristmasTheme ? '0 6px 18px rgba(212,175,55,0.4)' : '0 6px 18px rgba(0, 0, 0, 0.15)',
+                boxShadow: isChristmasTheme ? '0 6px 18px rgba(212,175,55,0.4)' : (isNewYearTheme ? '0 6px 18px rgba(79, 70, 153, 0.4)' : '0 6px 18px rgba(0, 0, 0, 0.15)'),
                 border: isChristmasTheme ? '1px solid rgba(255, 255, 255, 0.4)' : '1px solid rgba(255, 255, 255, 0.25)',
                 position: 'relative'
               }}
@@ -2268,9 +2307,11 @@ const Settings = ({ onBack }) => {
                   fontWeight: 800,
                   background: isChristmasTheme
                     ? 'linear-gradient(135deg, #FAF3E6 0%, #FFF9EE 100%)'
-                    : isDark
-                      ? 'linear-gradient(135deg, #ffffff 0%, var(--primary-color, #fda4af) 100%)'
-                      : 'linear-gradient(135deg, var(--text-color, #1e1b2e) 0%, var(--primary-color, #ff2d6c) 100%)',
+                    : isNewYearTheme
+                      ? 'linear-gradient(135deg, #191b35 0%, #4d4593 100%)'
+                      : isDark
+                        ? 'linear-gradient(135deg, #ffffff 0%, var(--primary-color, #fda4af) 100%)'
+                        : 'linear-gradient(135deg, var(--text-color, #1e1b2e) 0%, var(--primary-color, #ff2d6c) 100%)',
                   WebkitBackgroundClip: 'text',
                   WebkitTextFillColor: 'transparent',
                   lineHeight: 1.2,
@@ -2281,7 +2322,7 @@ const Settings = ({ onBack }) => {
               >
                 Settings
               </Typography>
-              <Typography variant="caption" sx={{ color: isChristmasTheme ? 'rgba(255, 255, 255, 0.85)' : isDark ? '#94a3b8' : '#64748b', fontWeight: 500 }}>
+              <Typography variant="caption" sx={{ color: isChristmasTheme ? 'rgba(255, 255, 255, 0.85)' : (isNewYearTheme ? '#626a91' : (isDark ? '#94a3b8' : '#64748b')), fontWeight: 500 }}>
                 Customize your chat experience & preferences
               </Typography>
             </Box>
@@ -2295,15 +2336,17 @@ const Settings = ({ onBack }) => {
             mb: 2.5,
             p: { xs: 1.8, sm: 2.2 },
             borderRadius: '24px',
-            bgcolor: isChristmasTheme ? '#FFF9EE' : isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
+            bgcolor: isChristmasTheme ? '#FFF9EE' : isNewYearTheme ? '#ffffff' : isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
             backdropFilter: 'blur(14px)',
             WebkitBackdropFilter: 'blur(14px)',
-            border: isChristmasTheme ? '1px solid rgba(168,24,24,0.15)' : isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
+            border: isChristmasTheme ? '1px solid rgba(168,24,24,0.15)' : isNewYearTheme ? '1.5px solid rgba(29, 44, 107, 0.34)' : isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
             boxShadow: isChristmasTheme
               ? '0 6px 18px rgba(139,30,30,0.08), inset 0 1px 0 rgba(255,255,255,0.9)'
-              : isDark
-                ? '0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.06)'
-                : '0 8px 24px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
+              : isNewYearTheme
+                ? '0 4px 16px rgba(29, 44, 107, 0.09), inset 0 1px 0 rgba(255,255,255,0.95)'
+                : isDark
+                  ? '0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.06)'
+                  : '0 8px 24px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -2313,12 +2356,14 @@ const Settings = ({ onBack }) => {
             transition: 'all 0.22s ease',
             '&:hover': {
               transform: 'translateY(-2px)',
-              borderColor: isChristmasTheme ? 'rgba(212,175,55,0.5)' : 'var(--primary-color, rgba(255, 45, 108, 0.35))',
+              borderColor: isChristmasTheme ? 'rgba(212,175,55,0.5)' : isNewYearTheme ? '#1e3a8a' : 'var(--primary-color, rgba(255, 45, 108, 0.35))',
               boxShadow: isChristmasTheme
                 ? '0 12px 28px rgba(139,30,30,0.12), inset 0 1px 0 rgba(255,255,255,1)'
-                : isDark
-                  ? '0 12px 28px rgba(0, 0, 0, 0.45)'
-                  : '0 12px 28px rgba(255, 45, 108, 0.1)',
+                : isNewYearTheme
+                  ? '0 12px 28px rgba(30, 58, 138, 0.18)'
+                  : isDark
+                    ? '0 12px 28px rgba(0, 0, 0, 0.45)'
+                    : '0 12px 28px rgba(255, 45, 108, 0.1)',
             }
           }}
         >
@@ -2342,9 +2387,9 @@ const Settings = ({ onBack }) => {
                   sx={{
                     width: 52,
                     height: 52,
-                    border: isChristmasTheme ? '2px solid #ffffff' : '2px solid var(--primary-color, #ff2d6c)',
-                    boxShadow: isChristmasTheme ? 'none' : '0 4px 14px rgba(255, 45, 108, 0.25)',
-                    bgcolor: isChristmasTheme ? '#A81818' : isDark ? 'rgba(255, 45, 108, 0.2)' : '#ffe4ec',
+                    border: isChristmasTheme ? '2px solid #ffffff' : isNewYearTheme ? '2px solid #1e3a8a' : '2px solid var(--primary-color, #ff2d6c)',
+                    boxShadow: isChristmasTheme ? 'none' : isNewYearTheme ? '0 4px 14px rgba(30, 58, 138, 0.28)' : '0 4px 14px rgba(255, 45, 108, 0.25)',
+                    bgcolor: isChristmasTheme ? '#A81818' : isNewYearTheme ? '#1e3a8a' : isDark ? 'rgba(255, 45, 108, 0.2)' : '#ffe4ec',
                     color: '#ffffff',
                     fontWeight: 700,
                     fontSize: '1.25rem',
@@ -2383,7 +2428,7 @@ const Settings = ({ onBack }) => {
           </Box>
           <IconButton
             sx={{
-              color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
+              color: isChristmasTheme ? '#8B1E1E' : isNewYearTheme ? '#1e3a8a' : 'var(--primary-color, #ff2d6c)',
               p: 1,
               pointerEvents: 'none'
             }}
@@ -2399,16 +2444,18 @@ const Settings = ({ onBack }) => {
             sx={{
               mb: 2.5,
               borderRadius: '24px',
-              bgcolor: isChristmasTheme ? '#FFF9EE' : isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
+              bgcolor: isChristmasTheme ? '#FFF9EE' : isNewYearTheme ? '#ffffff' : isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
               backdropFilter: 'blur(14px)',
               WebkitBackdropFilter: 'blur(14px)',
               p: { xs: 2, sm: 2.5 },
-              border: isChristmasTheme ? '1px solid rgba(168,24,24,0.15)' : isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
+              border: isChristmasTheme ? '1px solid rgba(168,24,24,0.15)' : isNewYearTheme ? '1.5px solid rgba(29, 44, 107, 0.34)' : isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
               boxShadow: isChristmasTheme
                 ? '0 6px 18px rgba(139,30,30,0.08), inset 0 1px 0 rgba(255,255,255,0.9)'
-                : isDark
-                  ? '0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.06)'
-                  : '0 8px 24px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
+                : isNewYearTheme
+                  ? '0 4px 16px rgba(29, 44, 107, 0.09), inset 0 1px 0 rgba(255,255,255,0.95)'
+                  : isDark
+                    ? '0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.06)'
+                    : '0 8px 24px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
               position: 'relative',
               overflow: 'visible',
               transition: 'all 0.25s ease'
@@ -2431,7 +2478,7 @@ const Settings = ({ onBack }) => {
                 mb: 1.5,
                 fontSize: '0.95rem',
                 letterSpacing: '-0.2px',
-                color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
+                color: isChristmasTheme ? '#8B1E1E' : isNewYearTheme ? '#1e3a8a' : 'var(--primary-color, #ff2d6c)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 1
@@ -2496,9 +2543,9 @@ const Settings = ({ onBack }) => {
                               fontWeight: 700,
                               height: 24,
                               borderRadius: '10px',
-                              bgcolor: isChristmasTheme ? 'rgba(212, 175, 55, 0.18)' : isDark ? 'rgba(255, 45, 108, 0.18)' : 'rgba(255, 45, 108, 0.1)',
-                              color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
-                              border: isChristmasTheme ? '1px solid rgba(212, 175, 55, 0.45)' : '1px solid rgba(255, 45, 108, 0.25)',
+                              bgcolor: isChristmasTheme ? 'rgba(212, 175, 55, 0.18)' : isNewYearTheme ? '#e0ebfc' : isDark ? 'rgba(255, 45, 108, 0.18)' : 'rgba(255, 45, 108, 0.1)',
+                              color: isChristmasTheme ? '#8B1E1E' : isNewYearTheme ? '#1e3a8a' : 'var(--primary-color, #ff2d6c)',
+                              border: isChristmasTheme ? '1px solid rgba(212, 175, 55, 0.45)' : isNewYearTheme ? '1px solid rgba(30, 58, 138, 0.28)' : '1px solid rgba(255, 45, 108, 0.25)',
                               pointerEvents: 'none',
                               maxWidth: 120,
                               '& .MuiChip-label': {
@@ -2574,9 +2621,9 @@ const Settings = ({ onBack }) => {
                                     fontWeight: 700,
                                     height: 24,
                                     borderRadius: '10px',
-                                    bgcolor: isChristmasTheme ? 'rgba(212, 175, 55, 0.18)' : isDark ? 'rgba(255, 45, 108, 0.18)' : 'rgba(255, 45, 108, 0.1)',
-                                    color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)',
-                                    border: isChristmasTheme ? '1px solid rgba(212, 175, 55, 0.45)' : '1px solid rgba(255, 45, 108, 0.25)',
+                                    bgcolor: isChristmasTheme ? 'rgba(212, 175, 55, 0.18)' : isNewYearTheme ? '#e0ebfc' : isDark ? 'rgba(255, 45, 108, 0.18)' : 'rgba(255, 45, 108, 0.1)',
+                                    color: isChristmasTheme ? '#8B1E1E' : isNewYearTheme ? '#1e3a8a' : 'var(--primary-color, #ff2d6c)',
+                                    border: isChristmasTheme ? '1px solid rgba(212, 175, 55, 0.45)' : isNewYearTheme ? '1px solid rgba(30, 58, 138, 0.28)' : '1px solid rgba(255, 45, 108, 0.25)',
                                     pointerEvents: 'none',
                                     maxWidth: 130,
                                     '& .MuiChip-label': {
@@ -2614,17 +2661,17 @@ const Settings = ({ onBack }) => {
                                   onClick={(e) => e.stopPropagation()}
                                   sx={{
                                     '& .MuiSwitch-switchBase.Mui-checked': {
-                                      color: isChristmasTheme ? '#D4AF37' : 'var(--primary-color, #ff2d6c)'
+                                      color: isChristmasTheme ? '#D4AF37' : isNewYearTheme ? '#1e3a8a' : 'var(--primary-color, #ff2d6c)'
                                     },
                                     '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
-                                      bgcolor: isChristmasTheme ? '#A81818 !important' : 'var(--primary-color, #ff8da1)',
+                                      bgcolor: isChristmasTheme ? '#A81818 !important' : isNewYearTheme ? '#3b82f6 !important' : 'var(--primary-color, #ff8da1)',
                                       opacity: isChristmasTheme ? 0.75 : 0.6
                                     }
                                   }}
                                 />
                               ) : (
                                 <IconButton
-                                  sx={{ color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ff2d6c)', p: 1, pointerEvents: 'none' }}
+                                  sx={{ color: isChristmasTheme ? '#8B1E1E' : isNewYearTheme ? '#1e3a8a' : 'var(--primary-color, #ff2d6c)', p: 1, pointerEvents: 'none' }}
                                 >
                                   <ArrowForwardIosIcon sx={{ fontSize: 16 }} />
                                 </IconButton>
@@ -2686,7 +2733,62 @@ const Settings = ({ onBack }) => {
                 boxShadow: isChristmasTheme
                   ? '0 6px 18px rgba(0, 0, 0, 0.4), inset 0 1px 2px rgba(255,255,255,0.8)'
                   : undefined
-              }
+              },
+              ...(isNewYearTheme && !isChristmasTheme ? {
+                position: 'relative',
+                overflow: 'hidden',
+                borderRadius: '20px',
+                border: '1.5px solid rgba(153, 27, 27, 0.55)',
+                background: 'linear-gradient(135deg, #b91c1c 0%, #dc2626 55%, #991b1b 100%)',
+                backgroundSize: '200% 200%',
+                color: '#ffffff',
+                fontWeight: 700,
+                letterSpacing: '0.015em',
+                boxShadow: '0 6px 18px rgba(185, 28, 28, 0.28), inset 0 1px 0 rgba(255, 220, 220, 0.35)',
+                animation: 'nyDangerShift 5.5s ease-in-out infinite, nyDangerGlow 3.2s ease-in-out infinite',
+                '@keyframes nyDangerShift': {
+                  '0%, 100%': { backgroundPosition: '0% 50%' },
+                  '50%': { backgroundPosition: '100% 50%' }
+                },
+                '@keyframes nyDangerGlow': {
+                  '0%, 100%': {
+                    boxShadow: '0 6px 18px rgba(190, 42, 78, 0.18), 0 0 0 0 rgba(251, 113, 133, 0.18), inset 0 1px 0 rgba(255, 196, 206, 0.18)'
+                  },
+                  '50%': {
+                    boxShadow: '0 8px 24px rgba(225, 62, 98, 0.32), 0 0 14px 1px rgba(251, 113, 133, 0.26), inset 0 1px 0 rgba(255, 210, 218, 0.28)'
+                  }
+                },
+                '@keyframes nyBtnSheen': {
+                  '0%, 48%': { transform: 'translateX(-140%) skewX(-22deg)' },
+                  '72%, 100%': { transform: 'translateX(260%) skewX(-22deg)' }
+                },
+                '&::after': {
+                  content: '""',
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '45%',
+                  height: '100%',
+                  background: 'linear-gradient(90deg, transparent, rgba(255, 196, 208, 0.28), transparent)',
+                  transform: 'translateX(-140%) skewX(-22deg)',
+                  animation: 'nyBtnSheen 4.6s ease-in-out infinite',
+                  pointerEvents: 'none'
+                },
+                '&:hover': {
+                  background: 'linear-gradient(135deg, rgba(190, 38, 72, 0.56) 0%, rgba(128, 28, 62, 0.68) 100%)',
+                  borderColor: 'rgba(253, 164, 175, 0.85)',
+                  color: '#ffe4e9',
+                  transform: 'translateY(-2.5px) scale(1.02)',
+                  boxShadow: '0 10px 28px rgba(225, 62, 98, 0.42), 0 0 18px rgba(251, 113, 133, 0.32)'
+                },
+                '&:active': {
+                  transform: 'scale(0.97)'
+                },
+                '@media (prefers-reduced-motion: reduce)': {
+                  animation: 'none',
+                  '&::after': { animation: 'none', display: 'none' }
+                }
+              } : {})
             }}
             onClick={() => setDeleteDialogOpen(true)}
           >
@@ -2719,7 +2821,64 @@ const Settings = ({ onBack }) => {
                   ? '0 6px 18px rgba(0, 0, 0, 0.4), inset 0 1px 2px rgba(255,255,255,0.8)'
                   : '0 8px 24px rgba(0, 0, 0, 0.3)',
                 transform: 'translateY(-2px)'
-              }
+              },
+              ...(isNewYearTheme && !isChristmasTheme ? {
+                position: 'relative',
+                overflow: 'hidden',
+                borderRadius: '20px',
+                border: '1.5px solid rgba(206, 210, 255, 0.46)',
+                background: 'linear-gradient(125deg, #4b4391 0%, #685ec2 32%, #8e86ea 55%, #5c8ce6 80%, #4b4391 100%)',
+                backgroundSize: '260% 260%',
+                color: '#ffffff',
+                fontWeight: 750,
+                letterSpacing: '0.02em',
+                textShadow: '0 1px 4px rgba(16, 18, 48, 0.35)',
+                boxShadow: '0 8px 24px rgba(92, 82, 194, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.38)',
+                animation: 'nySignOutShift 6s ease-in-out infinite, nySignOutGlow 3.4s ease-in-out infinite',
+                '@keyframes nySignOutShift': {
+                  '0%, 100%': { backgroundPosition: '0% 50%' },
+                  '50%': { backgroundPosition: '100% 50%' }
+                },
+                '@keyframes nySignOutGlow': {
+                  '0%, 100%': {
+                    boxShadow: '0 8px 24px rgba(92, 82, 194, 0.38), 0 0 0 0 rgba(165, 173, 255, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.38)'
+                  },
+                  '50%': {
+                    boxShadow: '0 10px 30px rgba(114, 108, 226, 0.56), 0 0 18px 2px rgba(145, 168, 255, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.55)'
+                  }
+                },
+                '@keyframes nySignOutSheen': {
+                  '0%, 42%': { transform: 'translateX(-140%) skewX(-22deg)' },
+                  '68%, 100%': { transform: 'translateX(260%) skewX(-22deg)' }
+                },
+                '&::after': {
+                  content: '""',
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '42%',
+                  height: '100%',
+                  background: 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent)',
+                  transform: 'translateX(-140%) skewX(-22deg)',
+                  animation: 'nySignOutSheen 4.2s ease-in-out 0.7s infinite',
+                  pointerEvents: 'none'
+                },
+                '&:hover': {
+                  background: 'linear-gradient(125deg, #5c52ab 0%, #7a70d6 35%, #a59ef7 60%, #71a2f5 85%, #5c52ab 100%)',
+                  backgroundSize: '260% 260%',
+                  borderColor: 'rgba(232, 234, 255, 0.8)',
+                  filter: 'none',
+                  transform: 'translateY(-2.5px) scale(1.03)',
+                  boxShadow: '0 12px 32px rgba(114, 108, 226, 0.62), 0 0 22px rgba(165, 182, 255, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.55)'
+                },
+                '&:active': {
+                  transform: 'scale(0.97)'
+                },
+                '@media (prefers-reduced-motion: reduce)': {
+                  animation: 'none',
+                  '&::after': { animation: 'none', display: 'none' }
+                }
+              } : {})
             }}
             fullWidth={isMobile}
             onClick={async () => {
@@ -2807,16 +2966,22 @@ const Settings = ({ onBack }) => {
             maxHeight: { xs: '88dvh', sm: '86vh' },
             background: isChristmasTheme
               ? '#FAF3E6'
-              : isDark
-                ? 'linear-gradient(160deg, #1c1427 0%, #150f20 100%)'
-                : 'linear-gradient(160deg, #ffffff 0%, #fff7fa 100%)',
-            color: isChristmasTheme ? '#1a1a1a' : 'var(--text-color)',
+              : isNewYearTheme
+                ? 'linear-gradient(160deg, #ffffff 0%, #f4f8ff 100%)'
+                : isDark
+                  ? 'linear-gradient(160deg, #1c1427 0%, #150f20 100%)'
+                  : 'linear-gradient(160deg, #ffffff 0%, #fff7fa 100%)',
+            color: isChristmasTheme ? '#1a1a1a' : isNewYearTheme ? '#0f1b4c' : 'var(--text-color)',
             border: isChristmasTheme
               ? '1.5px solid #8B1E1E'
-              : isDark ? '1.5px solid rgba(255,255,255,0.1)' : '1.5px solid rgba(255,105,150,0.22)',
+              : isNewYearTheme
+                ? '1.5px solid rgba(30, 58, 138, 0.28)'
+                : isDark ? '1.5px solid rgba(255,255,255,0.1)' : '1.5px solid rgba(255,105,150,0.22)',
             boxShadow: isChristmasTheme
               ? '0 -10px 40px rgba(139, 30, 30, 0.15), 0 25px 70px -10px rgba(139, 30, 30, 0.28)'
-              : '0 -10px 40px rgba(0, 0, 0, 0.25), 0 25px 70px -10px rgba(255, 45, 108, 0.28)',
+              : isNewYearTheme
+                ? '0 -10px 40px rgba(15, 27, 76, 0.22), 0 25px 70px -10px rgba(30, 58, 138, 0.3)'
+                : '0 -10px 40px rgba(0, 0, 0, 0.25), 0 25px 70px -10px rgba(255, 45, 108, 0.28)',
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden'
@@ -2871,13 +3036,17 @@ const Settings = ({ onBack }) => {
                 borderRadius: '12px',
                 background: isChristmasTheme
                   ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%)'
-                  : 'linear-gradient(135deg, #ff2d6c 0%, #ff758c 100%)',
+                  : isNewYearTheme
+                    ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                    : 'linear-gradient(135deg, #ff2d6c 0%, #ff758c 100%)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 boxShadow: isChristmasTheme
                   ? '0 4px 14px -2px rgba(139, 30, 30, 0.35)'
-                  : '0 4px 14px -2px rgba(255, 45, 108, 0.4), inset 0 1px 1px rgba(255,255,255,0.5)',
+                  : isNewYearTheme
+                    ? '0 4px 14px -2px rgba(68, 60, 134, 0.38), inset 0 1px 1px rgba(255,255,255,0.35)'
+                    : '0 4px 14px -2px rgba(255, 45, 108, 0.4), inset 0 1px 1px rgba(255,255,255,0.5)',
                 color: isChristmasTheme ? '#8B1E1E' : '#fff',
                 border: isChristmasTheme ? '1.5px solid #8B1E1E' : 'none',
                 flexShrink: 0
@@ -2907,11 +3076,15 @@ const Settings = ({ onBack }) => {
                     borderRadius: '10px',
                     background: isChristmasTheme
                       ? 'rgba(139, 30, 30, 0.08)'
-                      : 'linear-gradient(135deg, rgba(255, 45, 108, 0.12), rgba(255, 117, 140, 0.15))',
+                      : isNewYearTheme
+                        ? NEW_YEAR_COLORS.accentSoft
+                        : 'linear-gradient(135deg, rgba(255, 45, 108, 0.12), rgba(255, 117, 140, 0.15))',
                     border: isChristmasTheme
                       ? '1px solid #8B1E1E'
-                      : '1px solid rgba(255, 45, 108, 0.25)',
-                    color: isChristmasTheme ? '#8B1E1E' : '#ff2d6c',
+                      : isNewYearTheme
+                        ? '1px solid rgba(79, 70, 153, 0.28)'
+                        : '1px solid rgba(255, 45, 108, 0.25)',
+                    color: isChristmasTheme ? '#8B1E1E' : (isNewYearTheme ? NEW_YEAR_COLORS.accent : '#ff2d6c'),
                     fontWeight: 800,
                     fontSize: { xs: '0.62rem', sm: '0.66rem' },
                     whiteSpace: 'nowrap',
@@ -2957,8 +3130,8 @@ const Settings = ({ onBack }) => {
               transition: 'all 0.2s ease',
               flexShrink: 0,
               '&:hover': {
-                background: isChristmasTheme ? 'rgba(139, 30, 30, 0.15)' : 'rgba(255, 45, 108, 0.15)',
-                color: isChristmasTheme ? '#8B1E1E' : '#ff2d6c',
+                background: isChristmasTheme ? 'rgba(139, 30, 30, 0.15)' : isNewYearTheme ? '#e0ebfc' : 'rgba(255, 45, 108, 0.15)',
+                color: isChristmasTheme ? '#8B1E1E' : isNewYearTheme ? '#1e3a8a' : '#ff2d6c',
                 transform: 'scale(1.06)'
               },
               '&:active': {
@@ -2981,7 +3154,7 @@ const Settings = ({ onBack }) => {
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
-                  <SearchRoundedIcon sx={{ color: isChristmasTheme ? '#8B1E1E' : '#ff2d6c', fontSize: 18 }} />
+                  <SearchRoundedIcon sx={{ color: isChristmasTheme ? '#8B1E1E' : (isNewYearTheme ? NEW_YEAR_COLORS.accent : '#ff2d6c'), fontSize: 18 }} />
                 </InputAdornment>
               ),
               endAdornment: themeSearchQuery ? (
@@ -2994,13 +3167,13 @@ const Settings = ({ onBack }) => {
               sx: {
                 borderRadius: '16px',
                 height: { xs: 38, sm: 42 },
-                bgcolor: isChristmasTheme ? '#FFF9EE' : (isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255, 105, 150, 0.05)'),
-                border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(255,105,150,0.15)'),
+                bgcolor: isChristmasTheme ? '#FFF9EE' : isNewYearTheme ? '#f4f8ff' : (isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255, 105, 150, 0.05)'),
+                border: isChristmasTheme ? '1.5px solid #8B1E1E' : isNewYearTheme ? '1.5px solid rgba(30, 58, 138, 0.25)' : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(255,105,150,0.15)'),
                 fontSize: '0.82rem',
-                color: isChristmasTheme ? '#1a1a1a' : (isDark ? '#fff' : '#2b1736'),
+                color: isChristmasTheme ? '#1a1a1a' : isNewYearTheme ? '#0f1b4c' : (isDark ? '#fff' : '#2b1736'),
                 '& fieldset': { border: 'none' },
                 '&:hover': {
-                  bgcolor: isChristmasTheme ? '#FFF9EE' : (isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255, 105, 150, 0.08)')
+                  bgcolor: isChristmasTheme ? '#FFF9EE' : isNewYearTheme ? '#eaf2ff' : (isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255, 105, 150, 0.08)')
                 }
               }
             }}
@@ -3059,21 +3232,29 @@ const Settings = ({ onBack }) => {
                     : (isChristmasTheme ? '#6b5757' : (isDark ? '#d0c4de' : '#6b586e')),
                   background: isCatActive
                     ? (isChristmasTheme
-                        ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                      ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
+                      : isNewYearTheme
+                        ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
                         : 'linear-gradient(135deg, #ff2d6c 0%, #ff6596 100%)')
                     : (isChristmasTheme
-                        ? 'rgba(139, 30, 30, 0.06)'
+                      ? 'rgba(139, 30, 30, 0.06)'
+                      : isNewYearTheme
+                        ? NEW_YEAR_COLORS.accentSoft
                         : (isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255, 105, 150, 0.08)')),
                   border: isCatActive
                     ? (isChristmasTheme
-                        ? '1.5px solid #8B1E1E !important'
-                        : '1px solid rgba(255, 255, 255, 0.3)')
+                      ? '1.5px solid #8B1E1E !important'
+                      : '1px solid rgba(255, 255, 255, 0.3)')
                     : (isChristmasTheme
-                        ? '1px solid rgba(139, 30, 30, 0.15)'
+                      ? '1px solid rgba(139, 30, 30, 0.15)'
+                      : isNewYearTheme
+                        ? '1px solid rgba(79, 70, 153, 0.16)'
                         : (isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(255,105,150,0.15)')),
                   boxShadow: isCatActive
                     ? (isChristmasTheme
-                        ? '0 3px 10px rgba(139, 30, 30, 0.25), inset 0 1px 1px rgba(255,255,255,0.6)'
+                      ? '0 3px 10px rgba(139, 30, 30, 0.25), inset 0 1px 1px rgba(255,255,255,0.6)'
+                      : isNewYearTheme
+                        ? '0 3px 10px rgba(68, 60, 134, 0.34), inset 0 1px 1px rgba(255,255,255,0.28)'
                         : '0 3px 10px rgba(255, 45, 108, 0.35), inset 0 1px 1px rgba(255,255,255,0.4)')
                     : 'none',
                   transition: 'all 0.2s ease',
@@ -3081,9 +3262,11 @@ const Settings = ({ onBack }) => {
                   '&:hover': {
                     background: isCatActive
                       ? (isChristmasTheme
-                          ? 'radial-gradient(circle at 35% 35%, #fff6b8 0%, #e6c265 45%, #c59313 100%) !important'
+                        ? 'radial-gradient(circle at 35% 35%, #fff6b8 0%, #e6c265 45%, #c59313 100%) !important'
+                        : isNewYearTheme
+                          ? 'linear-gradient(135deg, #6258b2 0%, #4d4593 100%)'
                           : 'linear-gradient(135deg, #ff1a60 0%, #ff5c90 100%)')
-                      : (isChristmasTheme ? 'rgba(139, 30, 30, 0.12)' : (isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255, 105, 150, 0.15)')),
+                      : (isChristmasTheme ? 'rgba(139, 30, 30, 0.12)' : (isNewYearTheme ? '#dcdaf5' : (isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255, 105, 150, 0.15)'))),
                     transform: 'scale(1.02)'
                   },
                   '&:active': {
@@ -3191,7 +3374,7 @@ const Settings = ({ onBack }) => {
           {(() => {
             const curTheme = allAvailableThemes.find(t => t.id === selectedTheme) || themeOptions[0];
             const isGrad = curTheme?.colors?.primary?.includes('gradient');
-            const dotCol = isGrad ? '#ff2d6c' : (curTheme?.colors?.primary || '#ff2d6c');
+            const dotCol = isGrad ? (isNewYearTheme ? NEW_YEAR_COLORS.accent : '#ff2d6c') : (curTheme?.colors?.primary || (isNewYearTheme ? NEW_YEAR_COLORS.accent : '#ff2d6c'));
             return (
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, minWidth: 0, flex: 1, mr: 1 }}>
                 <Box
@@ -3232,7 +3415,9 @@ const Settings = ({ onBack }) => {
               py: { xs: 0.7, sm: 0.85 },
               background: isChristmasTheme
                 ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
-                : 'linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%)',
+                : isNewYearTheme
+                  ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                  : 'linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%)',
               color: isChristmasTheme ? '#8B1E1E !important' : '#ffffff',
               border: isChristmasTheme ? '1.5px solid #8B1E1E !important' : 'none',
               fontWeight: 750,
@@ -3240,17 +3425,23 @@ const Settings = ({ onBack }) => {
               fontSize: { xs: '0.84rem', sm: '0.88rem' },
               boxShadow: isChristmasTheme
                 ? '0 4px 14px -2px rgba(139, 30, 30, 0.35), inset 0 1px 1px rgba(255,255,255,0.6)'
-                : '0 4px 14px -2px rgba(255, 45, 108, 0.42), inset 0 1px 1px rgba(255,255,255,0.4)',
+                : isNewYearTheme
+                  ? '0 4px 14px -2px rgba(68, 60, 134, 0.38), inset 0 1px 1px rgba(255,255,255,0.28)'
+                  : '0 4px 14px -2px rgba(255, 45, 108, 0.42), inset 0 1px 1px rgba(255,255,255,0.4)',
               transition: 'all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
               flexShrink: 0,
               WebkitTapHighlightColor: 'transparent',
               '&:hover': {
                 background: isChristmasTheme
                   ? 'radial-gradient(circle at 35% 35%, #fff6b8 0%, #e6c265 45%, #c59313 100%) !important'
-                  : 'linear-gradient(135deg, #ff1a60 0%, #ff4b80 100%)',
+                  : isNewYearTheme
+                    ? 'linear-gradient(135deg, #6258b2 0%, #4d4593 100%)'
+                    : 'linear-gradient(135deg, #ff1a60 0%, #ff4b80 100%)',
                 boxShadow: isChristmasTheme
                   ? '0 6px 18px -2px rgba(139, 30, 30, 0.45)'
-                  : '0 6px 18px -2px rgba(255, 45, 108, 0.55)',
+                  : isNewYearTheme
+                    ? '0 6px 18px -2px rgba(68, 60, 134, 0.48)'
+                    : '0 6px 18px -2px rgba(255, 45, 108, 0.55)',
                 transform: 'scale(1.03)'
               },
               '&:active': {
@@ -3333,10 +3524,10 @@ const Settings = ({ onBack }) => {
             m: { xs: 0, sm: 'auto' },
             width: { xs: '100%', sm: '90%', md: '900px' },
             maxWidth: { xs: '100%', sm: '90%', md: '900px' },
-            background: isChristmasTheme ? '#FAF3E6' : (isDark ? '#1a1424' : '#ffffff'),
-            color: isChristmasTheme ? '#1a1a1a' : 'var(--text-color)',
-            border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(255,105,150,0.2)'),
-            boxShadow: isChristmasTheme ? '0 24px 60px rgba(139, 30, 30, 0.28)' : '0 24px 60px rgba(255, 45, 108, 0.18)',
+            background: isChristmasTheme ? '#FAF3E6' : isNewYearTheme ? '#f4f8ff' : (isDark ? '#1a1424' : '#ffffff'),
+            color: isChristmasTheme ? '#1a1a1a' : isNewYearTheme ? '#0f1b4c' : 'var(--text-color)',
+            border: isChristmasTheme ? '1.5px solid #8B1E1E' : isNewYearTheme ? '1.5px solid rgba(30, 58, 138, 0.28)' : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(255,105,150,0.2)'),
+            boxShadow: isChristmasTheme ? '0 24px 60px rgba(139, 30, 30, 0.28)' : isNewYearTheme ? '0 24px 60px rgba(30, 58, 138, 0.26)' : '0 24px 60px rgba(255, 45, 108, 0.18)',
             maxHeight: { xs: '88dvh', sm: '90vh' }
           }
         }}
@@ -3362,9 +3553,9 @@ const Settings = ({ onBack }) => {
         </Box>
 
         <DialogTitle sx={{
-          color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color)',
+          color: isChristmasTheme ? '#8B1E1E' : isNewYearTheme ? '#1e3a8a' : 'var(--primary-color)',
           fontWeight: 700,
-          borderBottom: isChristmasTheme ? '1.5px solid #8B1E1E' : '1px solid var(--primary-color)',
+          borderBottom: isChristmasTheme ? '1.5px solid #8B1E1E' : isNewYearTheme ? '1.5px solid rgba(30, 58, 138, 0.2)' : '1px solid var(--primary-color)',
           opacity: 0.95,
           display: 'flex',
           justifyContent: 'space-between',
@@ -3415,16 +3606,16 @@ const Settings = ({ onBack }) => {
               opacity: 0.75,
               fontWeight: 600,
               '&.Mui-selected': {
-                color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color)',
+                color: isChristmasTheme ? '#8B1E1E' : isNewYearTheme ? '#1e3a8a' : 'var(--primary-color)',
                 fontWeight: 750,
                 opacity: 1
               }
             },
             '& .MuiTabs-indicator': {
-              backgroundColor: isChristmasTheme ? '#8B1E1E' : undefined
+              backgroundColor: isChristmasTheme ? '#8B1E1E' : isNewYearTheme ? '#1e3a8a' : undefined
             },
             '& .MuiTabs-scrollButtons': {
-              color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color)',
+              color: isChristmasTheme ? '#8B1E1E' : isNewYearTheme ? '#1e3a8a' : 'var(--primary-color)',
               '&.Mui-disabled': {
                 opacity: 0.3
               }
@@ -3527,7 +3718,7 @@ const Settings = ({ onBack }) => {
         }}
       >
         <DialogTitle sx={{
-          bgcolor: isChristmasTheme ? '#8C1010' : 'var(--primary-color, #ec407a)',
+          bgcolor: isChristmasTheme ? '#8C1010' : isNewYearTheme ? '#1e3a8a' : 'var(--primary-color, #ec407a)',
           color: isChristmasTheme ? '#FAF3E6' : '#fff',
           fontWeight: 700,
           py: 2,
@@ -3566,10 +3757,10 @@ const Settings = ({ onBack }) => {
               step={0.1}
               onChange={(_, value) => setZoom(value)}
               sx={{
-                color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color, #ec407a)',
+                color: isChristmasTheme ? '#8B1E1E' : isNewYearTheme ? '#1e3a8a' : 'var(--primary-color, #ec407a)',
                 mb: 3,
                 '& .MuiSlider-thumb': {
-                  boxShadow: isChristmasTheme ? '0 2px 8px rgba(139, 30, 30, 0.4)' : '0 2px 8px rgba(236,64,122,0.4)',
+                  boxShadow: isChristmasTheme ? '0 2px 8px rgba(139, 30, 30, 0.4)' : isNewYearTheme ? '0 2px 8px rgba(30, 58, 138, 0.4)' : '0 2px 8px rgba(236,64,122,0.4)',
                 },
               }}
             />
@@ -3594,10 +3785,10 @@ const Settings = ({ onBack }) => {
                   sx={{
                     fontWeight: 600,
                     ...(cropAspectRatio === option.value && {
-                      bgcolor: isChristmasTheme ? '#8B1E1E !important' : 'var(--primary-color, #ec407a)',
+                      bgcolor: isChristmasTheme ? '#8B1E1E !important' : isNewYearTheme ? '#1e3a8a !important' : 'var(--primary-color, #ec407a)',
                       color: '#fff',
                       '&:hover': {
-                        bgcolor: isChristmasTheme ? '#731616 !important' : 'var(--primary-color, #d81b60)',
+                        bgcolor: isChristmasTheme ? '#731616 !important' : isNewYearTheme ? '#172554 !important' : 'var(--primary-color, #d81b60)',
                       }
                     })
                   }}
@@ -3636,16 +3827,18 @@ const Settings = ({ onBack }) => {
             sx={{
               background: isChristmasTheme
                 ? 'radial-gradient(circle at 35% 35%, #fff2a3 0%, #dfb755 45%, #b8860b 100%) !important'
-                : 'var(--primary-color, #ec407a)',
+                : isNewYearTheme
+                  ? 'linear-gradient(135deg, #2563eb 0%, #1e3a8a 100%)'
+                  : 'var(--primary-color, #ec407a)',
               color: isChristmasTheme ? '#8B1E1E !important' : '#fff',
               border: isChristmasTheme ? '1.5px solid #8B1E1E' : 'none',
               borderRadius: 2,
               textTransform: 'none',
               fontWeight: 600,
               px: 3,
-              boxShadow: isChristmasTheme ? '0 4px 14px rgba(139, 30, 30, 0.3)' : '0 4px 14px rgba(236,64,122,0.3)',
+              boxShadow: isChristmasTheme ? '0 4px 14px rgba(139, 30, 30, 0.3)' : isNewYearTheme ? '0 4px 14px rgba(30, 58, 138, 0.35)' : '0 4px 14px rgba(236,64,122,0.3)',
               '&:hover': {
-                bgcolor: isChristmasTheme ? 'transparent' : 'var(--primary-color, #d81b60)',
+                bgcolor: isChristmasTheme ? 'transparent' : isNewYearTheme ? '#1e3a8a' : 'var(--primary-color, #d81b60)',
                 filter: 'brightness(0.95)'
               }
             }}
@@ -3664,10 +3857,10 @@ const Settings = ({ onBack }) => {
         sx={{
           '& .MuiDialog-paper': {
             borderRadius: '28px',
-            background: isChristmasTheme ? '#FAF3E6' : (isDark ? '#1a1424' : '#ffffff'),
-            color: isChristmasTheme ? '#1a1a1a' : 'var(--text-color)',
-            border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(255,105,150,0.2)'),
-            boxShadow: isChristmasTheme ? '0 24px 60px rgba(139, 30, 30, 0.28)' : '0 24px 60px rgba(255, 45, 108, 0.18)'
+            background: isChristmasTheme ? '#FAF3E6' : isNewYearTheme ? '#f4f8ff' : (isDark ? '#1a1424' : '#ffffff'),
+            color: isChristmasTheme ? '#1a1a1a' : isNewYearTheme ? '#0f1b4c' : 'var(--text-color)',
+            border: isChristmasTheme ? '1.5px solid #8B1E1E' : isNewYearTheme ? '1.5px solid rgba(30, 58, 138, 0.28)' : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(255,105,150,0.2)'),
+            boxShadow: isChristmasTheme ? '0 24px 60px rgba(139, 30, 30, 0.28)' : isNewYearTheme ? '0 24px 60px rgba(30, 58, 138, 0.26)' : '0 24px 60px rgba(255, 45, 108, 0.18)'
           }
         }}
       >
@@ -3700,15 +3893,15 @@ const Settings = ({ onBack }) => {
               min={0}
               max={100}
               sx={{
-                color: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color)',
+                color: isChristmasTheme ? '#8B1E1E' : isNewYearTheme ? '#1e3a8a' : 'var(--primary-color)',
                 '& .MuiSlider-thumb': {
-                  backgroundColor: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color)',
+                  backgroundColor: isChristmasTheme ? '#8B1E1E' : isNewYearTheme ? '#1e3a8a' : 'var(--primary-color)',
                 },
                 '& .MuiSlider-track': {
-                  backgroundColor: isChristmasTheme ? '#8B1E1E' : 'var(--primary-color)',
+                  backgroundColor: isChristmasTheme ? '#8B1E1E' : isNewYearTheme ? '#1e3a8a' : 'var(--primary-color)',
                 },
                 '& .MuiSlider-rail': {
-                  backgroundColor: isChristmasTheme ? 'rgba(139, 30, 30, 0.2)' : 'var(--surface-color)',
+                  backgroundColor: isChristmasTheme ? 'rgba(139, 30, 30, 0.2)' : isNewYearTheme ? 'rgba(30, 58, 138, 0.2)' : 'var(--surface-color)',
                   opacity: 0.5
                 }
               }}
@@ -3754,9 +3947,9 @@ const Settings = ({ onBack }) => {
         PaperProps={{
           sx: {
             borderRadius: '28px',
-            bgcolor: isChristmasTheme ? '#FAF3E6' : (isDark ? '#1a1424' : '#ffffff'),
-            color: isChristmasTheme ? '#1a1a1a' : 'var(--text-color)',
-            border: isChristmasTheme ? '1.5px solid #8B1E1E' : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(255,105,150,0.2)'),
+            bgcolor: isChristmasTheme ? '#FAF3E6' : isNewYearTheme ? '#f4f8ff' : (isDark ? '#1a1424' : '#ffffff'),
+            color: isChristmasTheme ? '#1a1a1a' : isNewYearTheme ? '#0f1b4c' : 'var(--text-color)',
+            border: isChristmasTheme ? '1.5px solid #8B1E1E' : isNewYearTheme ? '1.5px solid rgba(30, 58, 138, 0.28)' : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(255,105,150,0.2)'),
             boxShadow: isChristmasTheme ? '0 24px 60px rgba(139, 30, 30, 0.3)' : '0 24px 60px rgba(0,0,0,0.3)',
             p: 1
           }
@@ -3894,6 +4087,7 @@ const Settings = ({ onBack }) => {
         open={ringtoneDialogOpen}
         onClose={() => setRingtoneDialogOpen(false)}
         isDark={isDark}
+        isNewYearTheme={isNewYearTheme}
         onShowSnackbar={(message, severity = 'success') =>
           setSnackbar({ open: true, message, severity })
         }

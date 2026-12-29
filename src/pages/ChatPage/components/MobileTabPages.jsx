@@ -5,6 +5,7 @@ import SearchPage from '../../../SearchPage';
 import Settings from '../../../Settings';
 import Yourmood from '../../../Yourmood';
 import UserProfile from '../../../UserProfile';
+import { NewYearHangingOrnaments } from '../festive/NewYearDecor';
 
 const MobileTabPages = ({
   isMobile,
@@ -14,6 +15,7 @@ const MobileTabPages = ({
   handleInitiateCall,
   handleSelectUser,
   isChristmasTheme,
+  isNewYearTheme,
   isDarkTheme,
   user,
   dbFriends,
@@ -37,7 +39,7 @@ const MobileTabPages = ({
             </Box>
           )}
           {isMobile && bottomNav === 2 && (
-            <Box sx={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'flex-start', mt: { xs: 0, md: 2 } }}>
+            <Box sx={{ width: '100%', height: '100%', flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', mt: { xs: 0, md: 2 }, bgcolor: isNewYearTheme && !isChristmasTheme ? '#dce5f7' : undefined }}>
               <SearchPage onMessageUser={handleSelectUser} />
             </Box>
           )}
@@ -55,13 +57,15 @@ const MobileTabPages = ({
                 display: 'flex',
                 flexDirection: 'column',
                 overflow: 'hidden',
-                bgcolor: isChristmasTheme ? '#A81818' : 'var(--surface-color, #fff)',
+                bgcolor: isChristmasTheme ? '#A81818' : (isNewYearTheme ? '#dce5f7' : 'var(--surface-color, #fff)'),
                 backgroundImage: isChristmasTheme
                   ? 'radial-gradient(circle at 20% 20%, #C41E1E 0%, #8C1010 60%, #6B0D0D 100%)'
-                  : 'none',
+                  : (isNewYearTheme ? 'linear-gradient(180deg, #e1e9fa 0%, #d4dff6 100%)' : 'none'),
                 position: 'relative'
               }}
             >
+              {/* ✨ New Year 2027 Animated Hanging Ornaments */}
+              {isNewYearTheme && !isChristmasTheme && <NewYearHangingOrnaments preset="mood" />}
               {/* Christmas Sparkles */}
               {isChristmasTheme && (
                 <Box sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 0 }}>
@@ -84,10 +88,12 @@ const MobileTabPages = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  bgcolor: isChristmasTheme ? '#FAF3E6' : 'transparent',
+                  bgcolor: isChristmasTheme ? '#FAF3E6' : (isNewYearTheme ? 'rgba(225, 233, 250, 0.94)' : 'transparent'),
                   borderBottom: isChristmasTheme
                     ? '1px solid rgba(168,24,24,0.15)'
-                    : isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(125,125,125,0.12)',
+                    : isNewYearTheme
+                      ? '1.5px solid rgba(29, 44, 107, 0.22)'
+                      : isDarkTheme ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(125,125,125,0.12)',
                   position: 'relative',
                   zIndex: 2
                 }}
@@ -98,10 +104,12 @@ const MobileTabPages = ({
                     fontWeight: 800,
                     background: isChristmasTheme
                       ? 'linear-gradient(135deg, #8B1E1E 0%, #C41E1E 100%)'
-                      : 'inherit',
-                    WebkitBackgroundClip: isChristmasTheme ? 'text' : 'unset',
-                    WebkitTextFillColor: isChristmasTheme ? 'transparent' : 'inherit',
-                    color: isChristmasTheme ? 'transparent' : 'var(--text-color, #1e293b)',
+                      : isNewYearTheme
+                        ? 'linear-gradient(135deg, #191b35 0%, #4d4593 100%)'
+                        : 'inherit',
+                    WebkitBackgroundClip: (isChristmasTheme || isNewYearTheme) ? 'text' : 'unset',
+                    WebkitTextFillColor: (isChristmasTheme || isNewYearTheme) ? 'transparent' : 'inherit',
+                    color: (isChristmasTheme || isNewYearTheme) ? 'transparent' : 'var(--text-color, #1e293b)',
                     fontSize: '1.25rem'
                   }}
                 >

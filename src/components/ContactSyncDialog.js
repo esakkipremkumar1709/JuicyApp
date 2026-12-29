@@ -25,6 +25,7 @@ import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import SearchIcon from '@mui/icons-material/Search';
 import { Capacitor } from '@capacitor/core';
 import API_BASE_URL from '../config/apiConfig';
+import { isNewYearThemeId, NewYearStarfield, NEW_YEAR_COLORS } from '../pages/ChatPage/festive/NewYearDecor';
 
 // Animated falling snow for the Christmas theme (visual only, no logic)
 const SNOW_GLYPHS = ['❄', '✦', '❅', '✧', '❆', '✦', '❄', '✧', '❅', '❆', '✦', '❄', '❅', '✧', '❆', '❄', '✦', '❅', '❆', '✧', '❄', '❅', '✦', '❆'];
@@ -104,6 +105,20 @@ const GOLD_BTN_SX = {
   }
 };
 
+// ✨ Indigo-violet gradient button style (New Year 2027 theme)
+const NY_GRAD = 'linear-gradient(135deg, #564da0 0%, #443c86 100%)';
+const NY_GRAD_HOVER = 'linear-gradient(135deg, #6258b2 0%, #4d4593 100%)';
+const NY_BTN_SX = {
+  background: NY_GRAD,
+  color: '#ffffff',
+  border: '1px solid rgba(186, 190, 255, 0.32)',
+  boxShadow: '0 6px 16px rgba(68, 60, 134, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22)',
+  '&:hover': {
+    background: NY_GRAD_HOVER,
+    boxShadow: '0 8px 20px rgba(79, 70, 153, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.28)'
+  }
+};
+
 const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) => {
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncedUsers, setSyncedUsers] = useState([]);
@@ -111,13 +126,22 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
   const [success, setSuccess] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // 🎄 Christmas theme detection (same logic as Settings; Christmas is the default theme)
+  // 🎄 Christmas & ✨ New Year 2027 theme detection
   const [isChristmasTheme, setIsChristmasTheme] = useState(() => {
     try {
       const saved = localStorage.getItem('appTheme');
       if (saved) {
         const id = (JSON.parse(saved).id || '').toLowerCase();
         return id.includes('christmas') || id.includes('xmas');
+      }
+    } catch (e) { }
+    return false;
+  });
+  const [isNewYearTheme, setIsNewYearTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem('appTheme');
+      if (saved) {
+        return isNewYearThemeId(JSON.parse(saved).id);
       }
     } catch (e) { }
     return true;
@@ -129,6 +153,7 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
         if (saved) {
           const id = (JSON.parse(saved).id || '').toLowerCase();
           setIsChristmasTheme(id.includes('christmas') || id.includes('xmas'));
+          setIsNewYearTheme(isNewYearThemeId(id));
         }
       } catch (e) { }
     };
@@ -301,12 +326,17 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
             border: '1.5px solid rgba(212, 175, 55, 0.7)',
             boxShadow: '0 24px 70px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 215, 0, 0.15)',
             isolation: 'isolate'
+          } : isNewYearTheme ? {
+            background: NEW_YEAR_COLORS.paneGradient,
+            border: `1px solid ${NEW_YEAR_COLORS.archBorder}`,
+            boxShadow: '0 24px 70px rgba(7, 9, 26, 0.6), 0 0 0 1px rgba(168, 174, 255, 0.14)',
+            isolation: 'isolate'
           } : {})
         }
       }}
       sx={{
         '& .MuiBackdrop-root': {
-          background: 'rgba(70, 45, 60, 0.18)',
+          background: isNewYearTheme && !isChristmasTheme ? 'rgba(14, 17, 40, 0.56)' : 'rgba(70, 45, 60, 0.18)',
           backdropFilter: 'blur(8px)',
           WebkitBackdropFilter: 'blur(8px)',
         }
@@ -314,6 +344,8 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
     >
       {/* Christmas Falling Snow (animated) */}
       {isChristmasTheme && <ChristmasSnowfall />}
+      {/* New Year 2027 Twinkling Starfield */}
+      {isNewYearTheme && !isChristmasTheme && <NewYearStarfield />}
 
       {/* ── Header ── */}
       <DialogTitle
@@ -339,6 +371,10 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
           ...(isChristmasTheme ? {
             background: '#FFF9EE',
             borderBottom: '1px solid rgba(212, 175, 55, 0.55)'
+          } : isNewYearTheme ? {
+            background: NEW_YEAR_COLORS.listBg,
+            borderBottom: `1px solid ${NEW_YEAR_COLORS.listBorder}`,
+            '&::after': { display: 'none' }
           } : {})
         }}
       >
@@ -355,7 +391,7 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
             boxShadow:
               '0 8px 18px rgba(255, 72, 130, 0.25), inset 0 2px 4px rgba(255,255,255,0.45)',
             transform: 'perspective(400px) rotateY(-8deg)',
-            ...(isChristmasTheme ? { background: GOLD_BG, border: '1.5px solid rgba(255, 244, 170, 0.9)' } : {})
+            ...(isChristmasTheme ? { background: GOLD_BG, border: '1.5px solid rgba(255, 244, 170, 0.9)' } : isNewYearTheme ? { background: NY_GRAD, border: '1px solid rgba(186, 190, 255, 0.35)', boxShadow: '0 8px 18px rgba(68, 60, 134, 0.28)', transform: 'none' } : {})
           }}>
             <PersonAddIcon sx={{ color: isChristmasTheme ? '#8B1E1E' : '#fff', fontSize: 22 }} />
           </Box>
@@ -365,14 +401,14 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
               variant="h6"
               fontWeight={800}
               sx={{
-                color: isChristmasTheme ? '#8B1E1E' : '#34344A',
+                color: isChristmasTheme ? '#8B1E1E' : (isNewYearTheme ? NEW_YEAR_COLORS.navyText : '#34344A'),
                 letterSpacing: '0.02em',
                 lineHeight: 1.2,
               }}
             >
               Select Contact
             </Typography>
-            <Typography variant="caption" sx={{ color: isChristmasTheme ? '#B8860B' : '#E95686', fontWeight: 600 }}>
+            <Typography variant="caption" sx={{ color: isChristmasTheme ? '#B8860B' : (isNewYearTheme ? NEW_YEAR_COLORS.accentText : '#E95686'), fontWeight: 600 }}>
               {syncedUsers.length > 0 ? `${syncedUsers.length} found on Juicy` : 'Sync your contacts'}
             </Typography>
           </Box>
@@ -393,6 +429,16 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
             ...(isChristmasTheme ? {
               ...GOLD_BTN_SX,
               '&:hover': { ...GOLD_BTN_SX['&:hover'], transform: 'rotate(90deg) scale(1.05)' }
+            } : isNewYearTheme ? {
+              color: '#4d5078',
+              background: NEW_YEAR_COLORS.accentSoft,
+              border: '1px solid rgba(79, 70, 153, 0.16)',
+              borderRadius: '50%',
+              '&:hover': {
+                color: NEW_YEAR_COLORS.accent,
+                background: '#dcdaf5',
+                transform: 'rotate(90deg) scale(1.05)',
+              }
             } : {})
           }}
         >
@@ -407,7 +453,7 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
           overflowX: 'hidden',
           '&::-webkit-scrollbar': { width: '6px' },
           '&::-webkit-scrollbar-thumb': {
-            background: isChristmasTheme ? '#FFD700' : '#F4A3BD',
+            background: isChristmasTheme ? '#FFD700' : (isNewYearTheme ? '#685ec2' : '#F4A3BD'),
             borderRadius: '10px',
           },
           '&::-webkit-scrollbar-track': { background: 'transparent' },
@@ -465,6 +511,17 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                   boxShadow: '0 3px 8px rgba(0, 0, 0, 0.3)',
                 },
                 '&:disabled': { opacity: 0.7, color: '#8B1E1E' }
+              } : isNewYearTheme ? {
+                ...NY_BTN_SX,
+                '&:hover:not(:disabled)': {
+                  ...NY_BTN_SX['&:hover'],
+                  transform: 'translateY(-2px)',
+                },
+                '&:active:not(:disabled)': {
+                  transform: 'translateY(1px)',
+                  boxShadow: '0 3px 10px rgba(68, 60, 134, 0.3)',
+                },
+                '&:disabled': { opacity: 0.72, color: '#e9e7ff' }
               } : {})
             }}
           >
@@ -481,7 +538,7 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
-                  <SearchIcon sx={{ color: isChristmasTheme ? '#B8860B' : '#FF4F87', fontSize: 20 }} />
+                  <SearchIcon sx={{ color: isChristmasTheme ? '#B8860B' : (isNewYearTheme ? '#8d92b6' : '#FF4F87'), fontSize: 20 }} />
                 </InputAdornment>
               ),
               sx: {
@@ -506,6 +563,12 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                   boxShadow: '0 4px 14px rgba(0, 0, 0, 0.22)',
                   '&:hover': { border: '1.5px solid #D4AF37', boxShadow: '0 4px 16px rgba(0, 0, 0, 0.3)' },
                   '&.Mui-focused': { border: '1.5px solid #FFD700', boxShadow: '0 0 0 4px rgba(255, 215, 0, 0.25)' }
+                } : isNewYearTheme ? {
+                  background: '#FFFFFF',
+                  border: '1px solid rgba(110, 114, 175, 0.22)',
+                  boxShadow: '0 4px 14px rgba(10, 12, 34, 0.22)',
+                  '&:hover': { border: `1px solid ${NEW_YEAR_COLORS.cardHoverBorder}`, boxShadow: '0 4px 16px rgba(10, 12, 34, 0.28)' },
+                  '&.Mui-focused': { border: `1.5px solid ${NEW_YEAR_COLORS.accent}`, boxShadow: '0 0 0 4px rgba(139, 130, 230, 0.24)' }
                 } : {})
               }
             }}
@@ -540,6 +603,16 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                 ...(isChristmasTheme ? {
                   ...GOLD_BTN_SX,
                   '&:hover': { ...GOLD_BTN_SX['&:hover'], transform: 'translateY(-1px)' }
+                } : isNewYearTheme ? {
+                  background: NEW_YEAR_COLORS.accentSoft,
+                  color: NEW_YEAR_COLORS.accent,
+                  borderColor: 'rgba(139, 130, 230, 0.45)',
+                  boxShadow: '0 4px 12px rgba(10, 12, 34, 0.2)',
+                  '&:hover': {
+                    background: '#dcdaf5',
+                    borderColor: NEW_YEAR_COLORS.accent,
+                    transform: 'translateY(-1px)'
+                  }
                 } : {})
               }}
             >
@@ -562,6 +635,11 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                   border: '1px solid rgba(212, 175, 55, 0.55)',
                   color: '#8B1E1E',
                   '& .MuiAlert-icon': { color: '#B8860B' }
+                } : isNewYearTheme ? {
+                  background: 'rgba(246, 246, 252, 0.96)',
+                  border: '1px solid rgba(168, 174, 255, 0.35)',
+                  color: NEW_YEAR_COLORS.navyText,
+                  '& .MuiAlert-icon': { color: NEW_YEAR_COLORS.accent }
                 } : {})
               }}
             >
@@ -584,6 +662,11 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                   border: '1px solid rgba(212, 175, 55, 0.55)',
                   color: '#165B33',
                   '& .MuiAlert-icon': { color: '#165B33' }
+                } : isNewYearTheme ? {
+                  background: 'rgba(246, 246, 252, 0.96)',
+                  border: '1px solid rgba(16, 185, 129, 0.35)',
+                  color: '#065f46',
+                  '& .MuiAlert-icon': { color: '#10b981' }
                 } : {})
               }}
             >
@@ -593,11 +676,11 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
 
           {/* ── Registered Contacts Divider ── */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, my: 0.5 }}>
-            <Box sx={{ flex: 1, height: '1px', background: isChristmasTheme ? 'linear-gradient(90deg, transparent, rgba(255,215,0,0.6))' : 'linear-gradient(90deg, transparent, rgba(233,86,134,0.22))' }} />
+            <Box sx={{ flex: 1, height: '1px', background: isChristmasTheme ? 'linear-gradient(90deg, transparent, rgba(255,215,0,0.6))' : (isNewYearTheme ? 'linear-gradient(90deg, transparent, rgba(168,174,255,0.45))' : 'linear-gradient(90deg, transparent, rgba(233,86,134,0.22))') }} />
             <Typography
               variant="caption"
               sx={{
-                color: isChristmasTheme ? '#FFD700' : '#E95686',
+                color: isChristmasTheme ? '#FFD700' : (isNewYearTheme ? '#d4d8f5' : '#E95686'),
                 fontWeight: 700,
                 letterSpacing: '0.14em',
                 fontSize: '0.65rem',
@@ -605,7 +688,7 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
             >
               REGISTERED CONTACTS
             </Typography>
-            <Box sx={{ flex: 1, height: '1px', background: isChristmasTheme ? 'linear-gradient(90deg, rgba(255,215,0,0.6), transparent)' : 'linear-gradient(90deg, rgba(233,86,134,0.22), transparent)' }} />
+            <Box sx={{ flex: 1, height: '1px', background: isChristmasTheme ? 'linear-gradient(90deg, rgba(255,215,0,0.6), transparent)' : (isNewYearTheme ? 'linear-gradient(90deg, rgba(168,174,255,0.45), transparent)' : 'linear-gradient(90deg, rgba(233,86,134,0.22), transparent)') }} />
           </Box>
 
           {/* ── Loading Skeleton ── */}
@@ -620,7 +703,7 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                     gap: 2,
                     p: 1.5,
                     borderRadius: '18px',
-                    background: isChristmasTheme ? 'rgba(255, 249, 238, 0.28)' : 'linear-gradient(135deg, #FCEAF1, #FFF3F7)',
+                    background: isChristmasTheme ? 'rgba(255, 249, 238, 0.28)' : (isNewYearTheme ? 'rgba(186, 190, 255, 0.14)' : 'linear-gradient(135deg, #FCEAF1, #FFF3F7)'),
                     border: '1px solid rgba(220, 150, 175, 0.14)',
                     animation: 'juicyPulse 1.6s ease-in-out infinite',
                     animationDelay: `${i * 0.15}s`,
@@ -682,6 +765,20 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                         transform: 'translateY(1px)',
                         boxShadow: '0 3px 10px rgba(0, 0, 0, 0.25)',
                       }
+                    } : isNewYearTheme ? {
+                      background: '#FFFFFF',
+                      border: `1px solid ${NEW_YEAR_COLORS.cardBorder}`,
+                      boxShadow: '0 4px 14px rgba(10, 12, 34, 0.22)',
+                      '&:hover': {
+                        background: '#f7f7fe',
+                        border: `1px solid ${NEW_YEAR_COLORS.cardHoverBorder}`,
+                        transform: 'translateY(-2px)',
+                        boxShadow: '0 10px 24px rgba(10, 12, 34, 0.3)',
+                      },
+                      '&:active': {
+                        transform: 'translateY(1px)',
+                        boxShadow: '0 3px 10px rgba(10, 12, 34, 0.22)',
+                      }
                     } : {})
                   }}
                 >
@@ -702,6 +799,11 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                           boxShadow: '0 5px 12px rgba(0, 0, 0, 0.3)',
                           background: GOLD_BG,
                           color: '#8B1E1E',
+                        } : isNewYearTheme ? {
+                          border: '3px solid #e8e7f9',
+                          boxShadow: '0 4px 12px rgba(68, 60, 134, 0.24)',
+                          background: NY_GRAD,
+                          color: '#ffffff',
                         } : {})
                       }}
                     >
@@ -738,6 +840,15 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                       ...(isChristmasTheme ? {
                         ...GOLD_BTN_SX,
                         '&:hover': { ...GOLD_BTN_SX['&:hover'], transform: 'scale(1.08)' }
+                      } : isNewYearTheme ? {
+                        color: NEW_YEAR_COLORS.accent,
+                        background: NEW_YEAR_COLORS.accentSoft,
+                        border: '1px solid rgba(79, 70, 153, 0.2)',
+                        '&:hover': {
+                          background: '#dcdaf5',
+                          boxShadow: '0 4px 14px rgba(68, 60, 134, 0.22)',
+                          transform: 'scale(1.08)'
+                        }
                       } : {})
                     }}
                   >
@@ -775,13 +886,18 @@ const ContactSyncDialog = ({ open, onClose, onSelectUser, onSelectAllUsers }) =>
                       background: GOLD_BG,
                       border: '1.5px solid rgba(255, 244, 170, 0.9)',
                       boxShadow: '0 12px 28px rgba(0, 0, 0, 0.35), 0 0 0 6px rgba(255, 215, 0, 0.12)'
+                    } : isNewYearTheme ? {
+                      background: NY_GRAD,
+                      border: '1px solid rgba(186, 190, 255, 0.35)',
+                      boxShadow: '0 12px 28px rgba(10, 12, 34, 0.45), 0 0 0 6px rgba(168, 174, 255, 0.12)',
+                      transform: 'none'
                     } : {})
                   }}>
-                    <PersonAddIcon sx={{ color: isChristmasTheme ? '#8B1E1E' : '#F05A8A', fontSize: 34 }} />
+                    <PersonAddIcon sx={{ color: isChristmasTheme ? '#8B1E1E' : (isNewYearTheme ? '#f4f5ff' : '#F05A8A'), fontSize: 34 }} />
                   </Box>
                   <Typography
                     sx={{
-                      color: isChristmasTheme ? '#FFF3D6' : '#77778A',
+                      color: isChristmasTheme ? '#FFF3D6' : (isNewYearTheme ? '#cfd4f5' : '#77778A'),
                       fontSize: '0.9rem',
                       fontWeight: 500,
                       maxWidth: 260,

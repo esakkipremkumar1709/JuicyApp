@@ -41,6 +41,7 @@ import toast from 'react-hot-toast';
 import useSwipeBack from './hooks/useSwipeBack';
 import API_BASE_URL from './config/apiConfig';
 import { getAllCallLogsLocally } from './db/callLogsDb';
+import { isNewYearThemeId, NewYearHangingOrnaments } from './pages/ChatPage/festive/NewYearDecor';
 
 // --- COLOR PALETTE & DESIGN TOKENS ---
 const WHATSAPP_GREEN = '#25D366';
@@ -423,7 +424,7 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
     });
     const isDark = currentIsDark;
 
-    // 🎄 Christmas theme detection
+    // 🎄 Christmas & ✨ New Year 2027 theme detection
     const [isChristmasTheme, setIsChristmasTheme] = useState(() => {
         try {
             const saved = localStorage.getItem('appTheme');
@@ -434,6 +435,16 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
         } catch (e) { }
         return false;
     });
+
+    const [isNewYearTheme, setIsNewYearTheme] = useState(() => {
+        try {
+            const saved = localStorage.getItem('appTheme');
+            if (saved) return isNewYearThemeId(JSON.parse(saved).id);
+        } catch (e) { }
+        return false;
+    });
+
+    const activeIsNewYear = !isChristmasTheme && isNewYearTheme;
 
     useEffect(() => {
         const handleThemeChange = () => {
@@ -451,11 +462,13 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                     }
                     const xid = (parsed.id || '').toLowerCase();
                     setIsChristmasTheme(xid.includes('christmas') || xid.includes('xmas'));
+                    setIsNewYearTheme(isNewYearThemeId(xid));
                     return;
                 }
             } catch (e) { }
             setCurrentIsDark(theme.palette.mode === 'dark');
             setIsChristmasTheme(false);
+            setIsNewYearTheme(false);
         };
         window.addEventListener('themeChanged', handleThemeChange);
         return () => window.removeEventListener('themeChanged', handleThemeChange);
@@ -799,22 +812,26 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                 minHeight: 0,
                 display: 'flex',
                 flexDirection: 'column',
-                bgcolor: isChristmasTheme ? '#A81818' : 'var(--background-color, #fff7f9)',
+                bgcolor: isChristmasTheme ? '#A81818' : (activeIsNewYear ? '#dce5f7' : 'var(--background-color, #fff7f9)'),
                 backgroundImage: isChristmasTheme
                     ? 'radial-gradient(circle at 20% 20%, #C41E1E 0%, #8C1010 60%, #6B0D0D 100%)'
-                    : isDark
-                        ? 'radial-gradient(circle at 85% 10%, rgba(255, 255, 255, 0.05) 0%, transparent 40%), radial-gradient(circle at 15% 70%, rgba(255, 255, 255, 0.03) 0%, transparent 45%)'
-                        : 'radial-gradient(circle at 90% 8%, rgba(0, 0, 0, 0.03) 0%, transparent 40%), radial-gradient(circle at 10% 65%, rgba(0, 0, 0, 0.02) 0%, transparent 45%)',
+                    : activeIsNewYear
+                        ? 'linear-gradient(180deg, #e1e9fa 0%, #d4dff6 100%)'
+                        : isDark
+                            ? 'radial-gradient(circle at 85% 10%, rgba(255, 255, 255, 0.05) 0%, transparent 40%), radial-gradient(circle at 15% 70%, rgba(255, 255, 255, 0.03) 0%, transparent 45%)'
+                            : 'radial-gradient(circle at 90% 8%, rgba(0, 0, 0, 0.03) 0%, transparent 40%), radial-gradient(circle at 10% 65%, rgba(0, 0, 0, 0.02) 0%, transparent 45%)',
                 fontFamily: 'Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
                 overflow: 'hidden',
                 boxSizing: 'border-box',
                 position: 'relative'
             }}
         >
+            {/* ✨ New Year 2027 Animated Hanging Ornaments */}
+            {activeIsNewYear && <NewYearHangingOrnaments preset="calls" />}
             {/* 🎄 Christmas Sparkles */}
             {isChristmasTheme && (
                 <Box sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 0 }}>
-                    {['❄','✦','❅','✧','❆','✦','❄','✧'].map((s, i) => (
+                    {['❄', '✦', '❅', '✧', '❆', '✦', '❄', '✧'].map((s, i) => (
                         <Box key={i} component="span" sx={{
                             position: 'absolute',
                             left: `${10 + i * 12}%`,
@@ -833,10 +850,10 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                     pt: isMobile ? 2 : 2.5,
                     pb: 1.8,
                     flexShrink: 0,
-                    bgcolor: isChristmasTheme ? '#FAF3E6' : isDark ? 'rgba(18, 15, 23, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
+                    bgcolor: isChristmasTheme ? '#FAF3E6' : activeIsNewYear ? 'rgba(225, 233, 250, 0.94)' : isDark ? 'rgba(18, 15, 23, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
                     backdropFilter: 'blur(20px)',
                     WebkitBackdropFilter: 'blur(20px)',
-                    borderBottom: isChristmasTheme ? '1px solid rgba(168,24,24,0.15)' : isDark ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid rgba(180, 180, 180, 0.2)',
+                    borderBottom: isChristmasTheme ? '1px solid rgba(168,24,24,0.15)' : activeIsNewYear ? '1.5px solid rgba(29, 44, 107, 0.22)' : isDark ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid rgba(180, 180, 180, 0.2)',
                     position: 'relative',
                     zIndex: 2
                 }}
@@ -850,9 +867,11 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                 fontWeight: 800,
                                 background: isChristmasTheme
                                     ? 'linear-gradient(135deg, #8B1E1E 0%, #C41E1E 100%)'
-                                    : isDark
-                                        ? 'linear-gradient(135deg, #ffffff 0%, var(--primary-color, #fda4af) 100%)'
-                                        : 'linear-gradient(135deg, var(--text-color, #1e1b2e) 0%, var(--primary-color, #ff2d6c) 100%)',
+                                    : activeIsNewYear
+                                        ? 'linear-gradient(135deg, #191b35 0%, #4d4593 100%)'
+                                        : isDark
+                                            ? 'linear-gradient(135deg, #ffffff 0%, var(--primary-color, #fda4af) 100%)'
+                                            : 'linear-gradient(135deg, var(--text-color, #1e1b2e) 0%, var(--primary-color, #ff2d6c) 100%)',
                                 WebkitBackgroundClip: 'text',
                                 WebkitTextFillColor: 'transparent',
                                 letterSpacing: '-0.5px',
@@ -869,7 +888,9 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                     height: 24,
                                     fontSize: '0.75rem',
                                     fontWeight: 750,
-                                    background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                                    background: activeIsNewYear
+                                        ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                                        : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                                     color: '#ffffff',
                                     borderRadius: '12px',
                                     boxShadow: '0 4px 10px rgba(0, 0, 0, 0.15)',
@@ -926,26 +947,32 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                             background: activeFilter === 'all'
                                 ? isChristmasTheme
                                     ? 'linear-gradient(135deg, #D4AF37 0%, #B8960C 100%)'
-                                    : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))'
+                                    : activeIsNewYear
+                                        ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                                        : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))'
                                 : isChristmasTheme
                                     ? 'rgba(255,255,255,0.9)'
-                                    : isDark ? 'rgba(255, 255, 255, 0.06)' : 'var(--surface-color, rgba(255, 255, 255, 0.85))',
+                                    : activeIsNewYear
+                                        ? '#ffffff'
+                                        : isDark ? 'rgba(255, 255, 255, 0.06)' : 'var(--surface-color, rgba(255, 255, 255, 0.85))',
                             color: activeFilter === 'all'
                                 ? '#ffffff'
-                                : isChristmasTheme ? '#8B1E1E' : isDark ? '#94a3b8' : '#64748b',
+                                : isChristmasTheme ? '#8B1E1E' : activeIsNewYear ? '#191b35' : isDark ? '#94a3b8' : '#64748b',
                             border: activeFilter === 'all'
-                                ? isChristmasTheme ? '1px solid rgba(212,175,55,0.5)' : '1px solid rgba(255, 255, 255, 0.3)'
-                                : isChristmasTheme ? '1.5px solid rgba(139,30,30,0.3)' : isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
+                                ? isChristmasTheme ? '1px solid rgba(212,175,55,0.5)' : activeIsNewYear ? '1.5px solid #393275' : '1px solid rgba(255, 255, 255, 0.3)'
+                                : isChristmasTheme ? '1.5px solid rgba(139,30,30,0.3)' : activeIsNewYear ? '1.5px solid rgba(29, 44, 107, 0.34)' : isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
                             boxShadow: activeFilter === 'all'
-                                ? isChristmasTheme ? '0 6px 16px rgba(212,175,55,0.3)' : '0 6px 16px rgba(0, 0, 0, 0.18)'
+                                ? isChristmasTheme ? '0 6px 16px rgba(212,175,55,0.3)' : activeIsNewYear ? '0 4px 14px rgba(68, 60, 134, 0.3)' : '0 6px 16px rgba(0, 0, 0, 0.18)'
                                 : isDark ? '0 2px 6px rgba(0,0,0,0.2)' : '0 2px 8px rgba(0, 0, 0, 0.04)',
                             '&:hover': {
                                 transform: 'translateY(-1px)',
                                 background: activeFilter === 'all'
                                     ? isChristmasTheme
                                         ? 'linear-gradient(135deg, #C9A227 0%, #A6840A 100%)'
-                                        : 'var(--primary-gradient, linear-gradient(135deg, #f72363 0%, #ff4d84 100%))'
-                                    : isChristmasTheme ? 'rgba(255,255,255,1)' : isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 1)'
+                                        : activeIsNewYear
+                                            ? 'linear-gradient(135deg, #6258b2 0%, #4d4593 100%)'
+                                            : 'var(--primary-gradient, linear-gradient(135deg, #f72363 0%, #ff4d84 100%))'
+                                    : isChristmasTheme ? 'rgba(255,255,255,1)' : activeIsNewYear ? '#eef2ff' : isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 1)'
                             }
                         }}
                     />
@@ -963,13 +990,15 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                 ? 'linear-gradient(135deg, #ef4444 0%, #f87171 100%)'
                                 : isChristmasTheme
                                     ? 'rgba(255,255,255,0.9)'
-                                    : isDark ? 'rgba(255, 255, 255, 0.06)' : 'var(--surface-color, rgba(255, 255, 255, 0.85))',
+                                    : activeIsNewYear
+                                        ? '#ffffff'
+                                        : isDark ? 'rgba(255, 255, 255, 0.06)' : 'var(--surface-color, rgba(255, 255, 255, 0.85))',
                             color: activeFilter === 'missed'
                                 ? '#ffffff'
-                                : isChristmasTheme ? '#8B1E1E' : missedCount > 0 ? '#ef4444' : isDark ? '#94a3b8' : '#64748b',
+                                : isChristmasTheme ? '#8B1E1E' : missedCount > 0 ? '#ef4444' : activeIsNewYear ? '#191b35' : isDark ? '#94a3b8' : '#64748b',
                             border: activeFilter === 'missed'
                                 ? '1px solid rgba(255, 255, 255, 0.3)'
-                                : isChristmasTheme ? '1.5px solid rgba(139,30,30,0.3)' : isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
+                                : isChristmasTheme ? '1.5px solid rgba(139,30,30,0.3)' : activeIsNewYear ? '1.5px solid rgba(29, 44, 107, 0.34)' : isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
                             boxShadow: activeFilter === 'missed'
                                 ? '0 6px 16px rgba(239, 68, 68, 0.35)'
                                 : isDark ? '0 2px 6px rgba(0,0,0,0.2)' : '0 2px 8px rgba(0, 0, 0, 0.04)',
@@ -994,7 +1023,7 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                         InputProps={{
                             startAdornment: (
                                 <InputAdornment position="start">
-                                    <SearchIcon sx={{ color: 'var(--primary-color, #ff4d86)', fontSize: 20 }} />
+                                    <SearchIcon sx={{ color: activeIsNewYear ? '#1e3a8a' : 'var(--primary-color, #ff4d86)', fontSize: 20 }} />
                                 </InputAdornment>
                             ),
                             endAdornment: searchQuery ? (
@@ -1010,22 +1039,23 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                             ) : null,
                             sx: {
                                 borderRadius: '24px',
-                                bgcolor: isChristmasTheme ? '#FFF9EE' : isDark ? 'rgba(255, 255, 255, 0.05)' : 'var(--surface-color, rgba(255, 255, 255, 0.9))',
+                                bgcolor: isChristmasTheme ? '#FFF9EE' : activeIsNewYear ? '#ffffff' : isDark ? 'rgba(255, 255, 255, 0.05)' : 'var(--surface-color, rgba(255, 255, 255, 0.9))',
                                 backdropFilter: 'blur(10px)',
                                 fontSize: '0.88rem',
-                                color: isChristmasTheme ? '#3D1A1A' : 'var(--text-color, #0f172a)',
+                                color: isChristmasTheme ? '#3D1A1A' : activeIsNewYear ? '#191b35' : 'var(--text-color, #0f172a)',
                                 boxShadow: isDark ? '0 4px 16px rgba(0,0,0,0.25)' : '0 4px 18px rgba(0, 0, 0, 0.05)',
                                 transition: 'all 0.25s ease',
                                 '& .MuiOutlinedInput-notchedOutline': {
-                                    borderColor: isChristmasTheme ? 'rgba(212,175,55,0.4)' : isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(180, 180, 180, 0.25)'
+                                    borderColor: isChristmasTheme ? 'rgba(212,175,55,0.4)' : activeIsNewYear ? 'rgba(29, 44, 107, 0.4)' : isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(180, 180, 180, 0.25)',
+                                    borderWidth: activeIsNewYear ? '1.5px' : undefined
                                 },
                                 '&:hover .MuiOutlinedInput-notchedOutline': {
-                                    borderColor: isChristmasTheme ? 'rgba(212,175,55,0.7)' : 'var(--primary-color, #ff2d6c)'
+                                    borderColor: isChristmasTheme ? 'rgba(212,175,55,0.7)' : activeIsNewYear ? '#1f2e70' : 'var(--primary-color, #ff2d6c)'
                                 },
                                 '&.Mui-focused': {
-                                    boxShadow: '0 6px 22px rgba(0, 0, 0, 0.12)',
+                                    boxShadow: activeIsNewYear ? '0 4px 14px rgba(29, 44, 107, 0.2)' : '0 6px 22px rgba(0, 0, 0, 0.12)',
                                     '& .MuiOutlinedInput-notchedOutline': {
-                                        borderColor: isChristmasTheme ? '#D4AF37' : 'var(--primary-color, #ff2d6c)',
+                                        borderColor: isChristmasTheme ? '#D4AF37' : activeIsNewYear ? '#1f2e70' : 'var(--primary-color, #ff2d6c)',
                                         borderWidth: '1.5px'
                                     }
                                 }
@@ -1042,7 +1072,7 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                     overflowY: 'auto',
                     p: isMobile ? 1.5 : 2.5,
                     pt: 1.5,
-                    /* Clean scrollable area without pink side bar */
+                    /* Clean scrollable area without side bar */
                     '&::-webkit-scrollbar': {
                         display: 'none'
                     },
@@ -1055,9 +1085,9 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                         <CircularProgress
                             size={40}
                             thickness={4}
-                            sx={{ color: 'var(--primary-color, #ff2d6c)' }}
+                            sx={{ color: activeIsNewYear ? '#4d4593' : 'var(--primary-color, #ff2d6c)' }}
                         />
-                        <Typography sx={{ fontSize: '0.9rem', color: GRAY_TEXT, fontWeight: 500 }}>
+                        <Typography sx={{ fontSize: '0.9rem', color: activeIsNewYear ? '#4f5880' : GRAY_TEXT, fontWeight: 500 }}>
                             Loading calls...
                         </Typography>
                     </Box>
@@ -1082,21 +1112,25 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                     borderRadius: '50%',
                                     background: activeFilter === 'missed'
                                         ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.15) 0%, rgba(239, 68, 68, 0.05) 100%)'
-                                        : 'linear-gradient(135deg, rgba(0, 0, 0, 0.05) 0%, transparent 100%)',
+                                        : activeIsNewYear
+                                            ? '#ffffff'
+                                            : 'linear-gradient(135deg, rgba(0, 0, 0, 0.05) 0%, transparent 100%)',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                     mb: 2.5,
                                     border: activeFilter === 'missed'
                                         ? '1.5px dashed rgba(239, 68, 68, 0.3)'
-                                        : '1.5px dashed var(--primary-color, rgba(255, 45, 108, 0.3))',
-                                    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.06)'
+                                        : activeIsNewYear
+                                            ? '1.5px dashed rgba(29, 44, 107, 0.45)'
+                                            : '1.5px dashed var(--primary-color, rgba(255, 45, 108, 0.3))',
+                                    boxShadow: activeIsNewYear ? '0 8px 24px rgba(29, 44, 107, 0.12)' : '0 8px 24px rgba(0, 0, 0, 0.06)'
                                 }}
                             >
                                 {activeFilter === 'missed' ? (
                                     <PhoneMissedIcon sx={{ fontSize: 40, color: '#ef4444' }} />
                                 ) : (
-                                    <PhoneInTalkIcon sx={{ fontSize: 40, color: 'var(--primary-color, #ff2d6c)' }} />
+                                    <PhoneInTalkIcon sx={{ fontSize: 40, color: activeIsNewYear ? '#4d4593' : 'var(--primary-color, #ff2d6c)' }} />
                                 )}
                             </Box>
 
@@ -1104,7 +1138,7 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                 variant="h6"
                                 sx={{
                                     fontWeight: 750,
-                                    color: 'var(--text-color, #0f172a)',
+                                    color: activeIsNewYear ? '#191b35' : 'var(--text-color, #0f172a)',
                                     mb: 0.8,
                                     fontSize: '1.15rem',
                                     letterSpacing: '-0.3px'
@@ -1120,7 +1154,7 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                             <Typography
                                 sx={{
                                     fontSize: '0.86rem',
-                                    color: GRAY_TEXT,
+                                    color: activeIsNewYear ? '#626a91' : GRAY_TEXT,
                                     maxWidth: 320,
                                     lineHeight: 1.5
                                 }}
@@ -1142,12 +1176,13 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                         borderRadius: '20px',
                                         textTransform: 'none',
                                         fontWeight: 650,
-                                        color: 'var(--primary-color, #ff2d6c)',
-                                        borderColor: 'var(--primary-color, rgba(255, 45, 108, 0.4))',
+                                        color: activeIsNewYear ? '#4d4593' : 'var(--primary-color, #ff2d6c)',
+                                        borderColor: activeIsNewYear ? 'rgba(29, 44, 107, 0.4)' : 'var(--primary-color, rgba(255, 45, 108, 0.4))',
+                                        bgcolor: activeIsNewYear ? '#ffffff' : undefined,
                                         px: 2.5,
                                         '&:hover': {
-                                            borderColor: 'var(--primary-color, #ff2d6c)',
-                                            bgcolor: 'rgba(0, 0, 0, 0.05)'
+                                            borderColor: activeIsNewYear ? '#1f2e70' : 'var(--primary-color, #ff2d6c)',
+                                            bgcolor: activeIsNewYear ? '#eef2ff' : 'rgba(0, 0, 0, 0.05)'
                                         }
                                     }}
                                 >
@@ -1166,7 +1201,7 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                     key={log.id || index}
                                     onClick={() => setSelectedCallUser(log)}
                                     sx={{
-                                        bgcolor: isChristmasTheme ? '#FFF9EE' : isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
+                                        bgcolor: isChristmasTheme ? '#FFF9EE' : activeIsNewYear ? '#ffffff' : isDark ? 'rgba(28, 22, 38, 0.75)' : 'var(--surface-color, rgba(255, 255, 255, 0.88))',
                                         backdropFilter: 'blur(14px)',
                                         WebkitBackdropFilter: 'blur(14px)',
                                         borderRadius: '22px',
@@ -1174,12 +1209,16 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                         py: 1.3,
                                         border: isChristmasTheme
                                             ? '1px solid rgba(168,24,24,0.15)'
-                                            : isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
+                                            : activeIsNewYear
+                                                ? '1.5px solid rgba(29, 44, 107, 0.34)'
+                                                : isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(180, 180, 180, 0.2)',
                                         boxShadow: isChristmasTheme
                                             ? '0 6px 18px rgba(139,30,30,0.08), inset 0 1px 0 rgba(255,255,255,0.9)'
-                                            : isDark
-                                                ? '0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.06)'
-                                                : '0 8px 24px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
+                                            : activeIsNewYear
+                                                ? '0 4px 16px rgba(29, 44, 107, 0.09), inset 0 1px 0 rgba(255,255,255,0.95)'
+                                                : isDark
+                                                    ? '0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.06)'
+                                                    : '0 8px 24px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'space-between',
@@ -1192,7 +1231,9 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                                 ? 'rgba(212,175,55,0.5)'
                                                 : isMissed
                                                     ? 'rgba(239, 68, 68, 0.45)'
-                                                    : 'var(--primary-color, rgba(255, 45, 108, 0.45))',
+                                                    : activeIsNewYear
+                                                        ? '#1f2e70'
+                                                        : 'var(--primary-color, rgba(255, 45, 108, 0.45))',
                                             boxShadow: isChristmasTheme
                                                 ? '0 12px 28px rgba(139,30,30,0.12), inset 0 1px 0 rgba(255,255,255,1)'
                                                 : isDark
@@ -1225,7 +1266,9 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                                             ? 'linear-gradient(135deg, #A81818 0%, #D4201E 100%)'
                                                             : isMissed
                                                                 ? 'linear-gradient(135deg, #ef4444 0%, #fda4af 100%)'
-                                                                : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff8da1 100%))',
+                                                                : activeIsNewYear
+                                                                    ? 'linear-gradient(135deg, #c6c3f2 0%, #564da0 100%)'
+                                                                    : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff8da1 100%))',
                                                         boxShadow: isChristmasTheme
                                                             ? '0 4px 12px rgba(168,24,24,0.4)'
                                                             : isMissed
@@ -1242,7 +1285,7 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                                             fontSize: '1.1rem',
                                                             fontWeight: 700,
                                                             bgcolor: !(log.image || getFriendAvatar(log.targetUserId))
-                                                                ? 'var(--primary-color, #ff4d86)'
+                                                                ? (activeIsNewYear ? '#1e3a8a' : 'var(--primary-color, #ff4d86)')
                                                                 : 'transparent',
                                                             color: '#ffffff',
                                                             border: isDark ? '2px solid #1c1626' : '2px solid #ffffff'
@@ -1271,7 +1314,9 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                                                 ? isMissed ? '#ef4444' : '#111111'
                                                                 : isMissed
                                                                     ? '#ef4444'
-                                                                    : 'var(--text-color, #0f172a)',
+                                                                    : activeIsNewYear
+                                                                        ? '#0f1b4c'
+                                                                        : 'var(--text-color, #0f172a)',
                                                             letterSpacing: '-0.2px'
                                                         }}
                                                     >
@@ -1315,10 +1360,10 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                                                 height: 19,
                                                                 fontSize: '0.68rem',
                                                                 fontWeight: 600,
-                                                                bgcolor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0, 0, 0, 0.05)',
-                                                                color: 'var(--primary-color, #ff2d6c)',
+                                                                bgcolor: activeIsNewYear ? '#e8e7f9' : isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0, 0, 0, 0.05)',
+                                                                color: activeIsNewYear ? '#4d4593' : 'var(--primary-color, #ff2d6c)',
                                                                 borderRadius: '8px',
-                                                                border: isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(180, 180, 180, 0.2)',
+                                                                border: activeIsNewYear ? '1px solid rgba(29, 44, 107, 0.24)' : isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(180, 180, 180, 0.2)',
                                                                 '& .MuiChip-label': { px: 0.7 }
                                                             }}
                                                         />
@@ -1371,7 +1416,9 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                                 onClick={(e) => handleQuickCall(log, 'video', e)}
                                                 sx={{
                                                     color: '#ffffff',
-                                                    background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                                                    background: activeIsNewYear
+                                                        ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                                                        : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                                                     boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
                                                     borderRadius: '50%',
                                                     p: 1,
@@ -1436,13 +1483,13 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                         p: 3.5,
                         width: '92%',
                         maxWidth: 380,
-                        bgcolor: isDark ? 'rgba(26, 20, 36, 0.95)' : 'var(--surface-color, rgba(255, 255, 255, 0.95))',
+                        bgcolor: activeIsNewYear ? '#f4f8ff' : isDark ? 'rgba(26, 20, 36, 0.95)' : 'var(--surface-color, rgba(255, 255, 255, 0.95))',
                         backdropFilter: 'blur(20px)',
-                        color: 'var(--text-color, #0f172a)',
+                        color: activeIsNewYear ? '#0f1b4c' : 'var(--text-color, #0f172a)',
                         boxShadow: isDark ? '0 24px 60px rgba(0,0,0,0.5)' : '0 24px 60px rgba(0, 0, 0, 0.12)',
                         textAlign: 'center',
                         position: 'relative',
-                        border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(180, 180, 180, 0.2)'
+                        border: activeIsNewYear ? '1.5px solid rgba(30, 58, 138, 0.28)' : isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(180, 180, 180, 0.2)'
                     }
                 }}
             >
@@ -1474,7 +1521,9 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                 sx={{
                                     p: '4px',
                                     borderRadius: '50%',
-                                    background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff8da1 100%))',
+                                    background: activeIsNewYear
+                                        ? 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)'
+                                        : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff8da1 100%))',
                                     boxShadow: '0 8px 28px rgba(0, 0, 0, 0.15)',
                                     display: 'inline-block'
                                 }}
@@ -1487,7 +1536,7 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                         height: 86,
                                         fontSize: 34,
                                         fontWeight: 700,
-                                        bgcolor: !(selectedCallUser.image || getFriendAvatar(selectedCallUser.targetUserId || selectedCallUser.id)) ? 'var(--primary-color, #ff4d86)' : 'transparent',
+                                        bgcolor: !(selectedCallUser.image || getFriendAvatar(selectedCallUser.targetUserId || selectedCallUser.id)) ? (activeIsNewYear ? '#1e3a8a' : 'var(--primary-color, #ff4d86)') : 'transparent',
                                         color: '#ffffff',
                                         border: isDark ? '3px solid #1a1424' : '3px solid #ffffff'
                                     }}
@@ -1502,7 +1551,7 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                             variant="h6"
                             sx={{
                                 fontWeight: 750,
-                                color: 'var(--text-color, #0f172a)',
+                                color: activeIsNewYear ? '#0f1b4c' : 'var(--text-color, #0f172a)',
                                 mb: 0.5,
                                 fontSize: '1.25rem',
                                 letterSpacing: '-0.3px'
@@ -1540,7 +1589,7 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                             {selectedCallUser.duration && selectedCallUser.type !== 'missed' && (
                                 <>
                                     <Typography sx={{ fontSize: '0.78rem', color: 'rgba(100, 116, 139, 0.6)' }}>•</Typography>
-                                    <Typography sx={{ fontSize: '0.82rem', fontWeight: 650, color: 'var(--primary-color, #ff2d6c)' }}>
+                                    <Typography sx={{ fontSize: '0.82rem', fontWeight: 650, color: activeIsNewYear ? '#1e3a8a' : 'var(--primary-color, #ff2d6c)' }}>
                                         {formatDuration(selectedCallUser.duration)}
                                     </Typography>
                                 </>
@@ -1596,7 +1645,9 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                     fontWeight: 700,
                                     fontSize: '0.92rem',
                                     textTransform: 'none',
-                                    background: 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
+                                    background: activeIsNewYear
+                                        ? 'linear-gradient(135deg, #564da0 0%, #443c86 100%)'
+                                        : 'var(--primary-gradient, linear-gradient(135deg, #ff2d6c 0%, #ff5c8d 100%))',
                                     color: '#ffffff',
                                     boxShadow: '0 6px 20px rgba(0, 0, 0, 0.2)',
                                     transition: 'all 0.22s ease',
@@ -1626,13 +1677,13 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                                 fontWeight: 650,
                                 fontSize: '0.9rem',
                                 textTransform: 'none',
-                                color: isDark ? '#f8fafc' : '#0f172a',
-                                borderColor: isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(180, 180, 180, 0.25)',
-                                bgcolor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0, 0, 0, 0.02)',
+                                color: activeIsNewYear ? '#0f1b4c' : isDark ? '#f8fafc' : '#0f172a',
+                                borderColor: activeIsNewYear ? 'rgba(30, 58, 138, 0.32)' : isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(180, 180, 180, 0.25)',
+                                bgcolor: activeIsNewYear ? '#ffffff' : isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0, 0, 0, 0.02)',
                                 '&:hover': {
-                                    borderColor: 'var(--primary-color, #ff2d6c)',
-                                    bgcolor: 'rgba(0, 0, 0, 0.04)',
-                                    color: 'var(--primary-color, #ff2d6c)',
+                                    borderColor: activeIsNewYear ? '#1e3a8a' : 'var(--primary-color, #ff2d6c)',
+                                    bgcolor: activeIsNewYear ? '#e0ebfc' : 'rgba(0, 0, 0, 0.04)',
+                                    color: activeIsNewYear ? '#1e3a8a' : 'var(--primary-color, #ff2d6c)',
                                     transform: 'translateY(-1px)'
                                 }
                             }}
@@ -1653,8 +1704,8 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                         p: 2.5,
                         minWidth: 300,
                         maxWidth: 400,
-                        bgcolor: isDark ? '#1a1424' : '#ffffff',
-                        border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(255, 105, 150, 0.2)',
+                        bgcolor: activeIsNewYear ? '#f4f8ff' : isDark ? '#1a1424' : '#ffffff',
+                        border: activeIsNewYear ? '1.5px solid rgba(30, 58, 138, 0.28)' : isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(255, 105, 150, 0.2)',
                         boxShadow: '0 24px 60px rgba(0,0,0,0.3)',
                         textAlign: 'center'
                     }
@@ -1684,7 +1735,7 @@ const Call = ({ callLogs = [], onInitiateCall, onSelectUser }) => {
                             p: 0,
                             mb: 1,
                             fontSize: '1.25rem',
-                            color: 'var(--text-color, #0f172a)'
+                            color: activeIsNewYear ? '#0f1b4c' : 'var(--text-color, #0f172a)'
                         }}
                     >
                         {deleteType === 'all' ? 'Clear Call History?' : 'Delete Call Log?'}

@@ -96,7 +96,7 @@ import AttachFileIcon from '@mui/icons-material/AttachFile';
 import { VoiceMessageRecorder, VoiceMessagePlayer } from '../../VoiceMessage';
 import { getLoveBotResponse } from '../../LoveBot';
 import jerryBotGif from '../../bot/jerry.gif';
-import juicyGameImg from '../../X-mas/November_Bell_Pins.png';
+import juicyGameImg from '../../X-mas/Happy_New_Year_Gaming_Badge.png';
 import { GameBubble, GameSelectorDialog } from '../../Game';
 import { GameArena3D } from '../../GameArena3D';
 import SportsEsportsIcon from '@mui/icons-material/SportsEsports';
@@ -117,6 +117,7 @@ import { extractAndCleanReplyMarkers, formatReplyContent } from './utils/replyMa
 import { domainPattern, platformPattern } from './utils/socialFilter';
 import { SidebarChatIcon, SidebarPhoneIcon, SidebarMoodIcon, SidebarSettingsIcon } from './icons/SidebarIcons';
 import { SantaHat, FestiveHollySprig, FestiveChatStarIcon, ChristmasSnowfall, ChristmasChatScene } from './festive/ChristmasDecor';
+import { isNewYearThemeId, NewYearChatScene, NEW_YEAR_COLORS } from './festive/NewYearDecor';
 import SlideToAnswer from './components/SlideToAnswer';
 import NotifBanner from './components/NotifBanner';
 import SignOutDialog from './components/SignOutDialog';
@@ -691,7 +692,17 @@ const ChatPage = () => {
         const xmasId = (parsed.id || '').toLowerCase();
         return xmasId.includes('christmas') || xmasId.includes('xmas');
       }
-    } catch (e) {}
+    } catch (e) { }
+    return false;
+  });
+  const [isNewYearTheme, setIsNewYearTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem('appTheme');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return isNewYearThemeId(parsed?.id);
+      }
+    } catch (e) { }
     return false;
   });
   const [docDialogOpen, setDocDialogOpen] = useState(false);
@@ -2302,6 +2313,7 @@ const ChatPage = () => {
   useThemeAndPattern({
     setIsDarkTheme,
     setIsChristmasTheme,
+    setIsNewYearTheme,
     setBackgroundPattern
   });
 
@@ -2401,7 +2413,7 @@ const ChatPage = () => {
             const key = m.id ? String(m.id) : (m.localId ? String(m.localId) : null);
             if (key) map.set(String(gd.gameId), key);
           }
-        } catch {}
+        } catch { }
       }
     }
     return new Set(map.values());
@@ -2447,6 +2459,7 @@ const ChatPage = () => {
         isMobile={isMobile}
         isInChat={isInChat}
         isChristmasTheme={isChristmasTheme}
+        isNewYearTheme={isNewYearTheme}
         isDarkTheme={isDarkTheme}
         bottomNav={bottomNav}
         setBottomNav={setBottomNav}
@@ -2532,6 +2545,7 @@ const ChatPage = () => {
           <DesktopSidebarNav
             isMobile={isMobile}
             isDarkTheme={isDarkTheme}
+            isNewYearTheme={isNewYearTheme}
             bottomNav={bottomNav}
             setBottomNav={setBottomNav}
             setSelectedUser={setSelectedUser}
@@ -2580,6 +2594,7 @@ const ChatPage = () => {
             showCatalog={showCatalog}
             showUserGuide={showUserGuide}
             isChristmasTheme={isChristmasTheme}
+            isNewYearTheme={isNewYearTheme}
           />
 
           {/* Resizable Divider Line for Desktop */}
@@ -2612,6 +2627,7 @@ const ChatPage = () => {
             handleInitiateCall={handleInitiateCall}
             handleSelectUser={handleSelectUser}
             isChristmasTheme={isChristmasTheme}
+            isNewYearTheme={isNewYearTheme}
             isDarkTheme={isDarkTheme}
             user={user}
             dbFriends={dbFriends}
@@ -2629,7 +2645,7 @@ const ChatPage = () => {
           {/* Chat details pane (for active chat) or desktop splash screen */}
           {showChatPane && selectedUser ? (
             <Box
-              className={`chat-pane-container ${isChristmasTheme ? 'christmas-chat-pane' : 'juicy-chat-ambient-bg'}`}
+              className={`chat-pane-container ${isChristmasTheme ? 'christmas-chat-pane' : (isNewYearTheme ? 'newyear-chat-pane' : 'juicy-chat-ambient-bg')}`}
               sx={{
                 flex: 1,
                 display: 'flex',
@@ -2637,7 +2653,7 @@ const ChatPage = () => {
                 height: '100%',
                 overflow: 'hidden',
                 position: 'relative',
-                bgcolor: isChristmasTheme ? '#8C1010 !important' : (isDarkTheme ? '#120f17' : '#fff5f8'),
+                bgcolor: isChristmasTheme ? '#8C1010 !important' : (isNewYearTheme ? NEW_YEAR_COLORS.paneBg : (isDarkTheme ? '#120f17' : '#fff5f8')),
                 background: isChristmasTheme
                   ? `radial-gradient(2px 2px at 30px 40px, rgba(255,255,255,0.65), transparent),
                      radial-gradient(2px 2px at 110px 120px, rgba(255,215,0,0.55), transparent),
@@ -2645,9 +2661,11 @@ const ChatPage = () => {
                      radial-gradient(2px 2px at 260px 180px, rgba(255,255,255,0.5), transparent),
                      radial-gradient(1.5px 1.5px at 320px 90px, rgba(255,215,0,0.55), transparent),
                      linear-gradient(180deg, #A81818 0%, #8C1010 100%) !important`
-                  : (isDarkTheme
-                  ? 'radial-gradient(circle at 50% 8%, rgba(255, 45, 108, 0.08) 0%, transparent 65%), #120f17'
-                  : 'radial-gradient(circle at 50% 8%, rgba(255, 92, 141, 0.12) 0%, rgba(255, 245, 248, 0.6) 60%), #fff7f9'),
+                  : (isNewYearTheme
+                    ? NEW_YEAR_COLORS.paneGradient
+                    : (isDarkTheme
+                      ? 'radial-gradient(circle at 50% 8%, rgba(255, 45, 108, 0.08) 0%, transparent 65%), #120f17'
+                      : 'radial-gradient(circle at 50% 8%, rgba(255, 92, 141, 0.12) 0%, rgba(255, 245, 248, 0.6) 60%), #fff7f9')),
                 backgroundSize: isChristmasTheme ? '340px 240px, 340px 240px, 340px 240px, 340px 240px, 340px 240px, 100% 100% !important' : 'auto',
                 paddingBottom: isMobile ? `${keyboardHeight}px` : 0,
                 transition: isMobile ? 'padding-bottom 0.15s ease-out' : 'none',
@@ -2669,10 +2687,13 @@ const ChatPage = () => {
               {isChristmasTheme && <ChristmasChatScene />}
               {/* Christmas Falling Snow (animated) */}
               {isChristmasTheme && <ChristmasSnowfall />}
+              {/* New Year 2027 subtle midnight starfield backdrop */}
+              {isNewYearTheme && <NewYearChatScene />}
               <ChatHeader
                 headerRef={headerRef}
                 isMobile={isMobile}
                 isChristmasTheme={isChristmasTheme}
+                isNewYearTheme={isNewYearTheme}
                 isDarkTheme={isDarkTheme}
                 selectedUser={selectedUser}
                 handleBackToList={handleBackToList}
@@ -2822,7 +2843,7 @@ const ChatPage = () => {
                 jerryLoading={jerryLoading}
                 jerrySuggestions={jerrySuggestions}
               />
-          </Box>
+            </Box>
           ) : (
             <DesktopTabPages
               isMobile={isMobile}
@@ -2832,6 +2853,7 @@ const ChatPage = () => {
               handleInitiateCall={handleInitiateCall}
               handleSelectUser={handleSelectUser}
               isChristmasTheme={isChristmasTheme}
+              isNewYearTheme={isNewYearTheme}
               isDarkTheme={isDarkTheme}
               user={user}
               dbFriends={dbFriends}
@@ -2844,6 +2866,7 @@ const ChatPage = () => {
               handleAcceptFriend={handleAcceptFriend}
               fetchBlockedStatus={fetchBlockedStatus}
               isNotificationView={isNotificationView}
+              onStartChat={() => setContactSyncDialogOpen(true)}
             />
           )}
         </Box>

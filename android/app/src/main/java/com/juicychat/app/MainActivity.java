@@ -1,8 +1,11 @@
 package com.juicychat.app;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.view.KeyEvent;
 import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
@@ -14,6 +17,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.graphics.Rect;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.app.KeyguardManager;
@@ -25,6 +29,7 @@ import androidx.core.content.ContextCompat;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import androidx.core.view.ViewCompat;
 import com.getcapacitor.BridgeActivity;
@@ -40,6 +45,149 @@ public class MainActivity extends BridgeActivity {
     private static String pendingChatSenderName = null;
 
     private static java.lang.ref.WeakReference<MainActivity> currentActivityRef = null;
+    private View.OnLayoutChangeListener gameGestureLayoutListener = null;
+    private boolean gameGestureExclusionEnabled = false;
+
+    // ── Active Call Hardware Volume Control ──────────────────────────────────
+    public static volatile boolean isCallVolumeControlActive = false;
+    private static volatile int lastEmittedCallVolume = -1;
+    private BroadcastReceiver callVolumeReceiver = null;
+
+    public static void setLastEmittedCallVolume(int volume) {
+        lastEmittedCallVolume = volume;
+    }
+
+    public static void setCallVolumeControlActive(boolean active) {
+        isCallVolumeControlActive = active;
+        if (!active) {
+            lastEmittedCallVolume = -1;
+        }
+        if (currentActivityRef != null && currentActivityRef.get() != null) {
+            MainActivity activity = currentActivityRef.get();
+            activity.runOnUiThread(() -> {
+                try {
+                    activity.setVolumeControlStream(
+                        active ? AudioManager.STREAM_VOICE_CALL : AudioManager.USE_DEFAULT_STREAM_TYPE
+                    );
+                    android.util.Log.d("MainActivity", "[CallVolume] Control stream active=" + active);
+                } catch (Exception e) {
+                    android.util.Log.e("MainActivity", "[CallVolume] Error setting volume stream: " + e.getMessage());
+                }
+            });
+        }
+    }
+
+    public static JSObject buildCallVolumePayload(AudioManager audioManager, int direction, String source) {
+        JSObject payload = new JSObject();
+        int streamType = AudioManager.STREAM_VOICE_CALL;
+        int current = audioManager.getStreamVolume(streamType);
+        int max = Math.max(1, audioManager.getStreamMaxVolume(streamType));
+        int min = 0;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                min = Math.max(0, audioManager.getStreamMinVolume(streamType));
+            } catch (Exception ignored) {
+                min = 0;
+            }
+        }
+        int percent = Math.max(0, Math.min(100, Math.round(((float) current / (float) max) * 100f)));
+        boolean isMuted = current <= 0;
+        payload.put("volume", current);
+        payload.put("min", min);
+        payload.put("max", max);
+        payload.put("percent", percent);
+        payload.put("isMuted", isMuted);
+        payload.put("direction", direction);
+        payload.put("source", source != null ? source : "hardware");
+        payload.put("stream", "voice_call");
+        return payload;
+    }
+
+    public static void emitCallVolumeToWebView(JSObject payload) {
+        if (currentActivityRef == null || currentActivityRef.get() == null || payload == null) return;
+        MainActivity activity = currentActivityRef.get();
+        if (activity.getBridge() == null || activity.getBridge().getWebView() == null) return;
+        final String js = "window.dispatchEvent(new CustomEvent('juicyCallVolumeChanged', { detail: " + payload.toString() + " }))";
+        activity.getBridge().getWebView().post(() -> {
+            try {
+                if (activity.getBridge() != null && activity.getBridge().getWebView() != null) {
+                    activity.getBridge().getWebView().evaluateJavascript(js, null);
+                }
+            } catch (Exception e) {
+                android.util.Log.e("MainActivity", "[CallVolume] Failed to dispatch event: " + e.getMessage());
+            }
+        });
+    }
+
+    private void registerCallVolumeReceiver() {
+        if (callVolumeReceiver != null) return;
+        callVolumeReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (!isCallVolumeControlActive || intent == null) return;
+                if (!"android.media.VOLUME_CHANGED_ACTION".equals(intent.getAction())) return;
+                int streamType = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1);
+                if (streamType != AudioManager.STREAM_VOICE_CALL) return;
+                AudioManager audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (audioManager == null) return;
+                int current = audioManager.getStreamVolume(AudioManager.STREAM_VOICE_CALL);
+                if (current == lastEmittedCallVolume) return;
+                int direction = (lastEmittedCallVolume >= 0) ? Integer.compare(current, lastEmittedCallVolume) : 0;
+                lastEmittedCallVolume = current;
+                emitCallVolumeToWebView(buildCallVolumePayload(audioManager, direction, "system"));
+            }
+        };
+        try {
+            IntentFilter filter = new IntentFilter("android.media.VOLUME_CHANGED_ACTION");
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(callVolumeReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(callVolumeReceiver, filter);
+            }
+        } catch (Exception e) {
+            android.util.Log.w("MainActivity", "[CallVolume] Could not register volume receiver: " + e.getMessage());
+        }
+    }
+
+    private void unregisterCallVolumeReceiver() {
+        if (callVolumeReceiver != null) {
+            try {
+                unregisterReceiver(callVolumeReceiver);
+            } catch (Exception ignored) {}
+            callVolumeReceiver = null;
+        }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (isCallVolumeControlActive && event != null) {
+            int keyCode = event.getKeyCode();
+            if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    try {
+                        AudioManager audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                        if (audioManager != null) {
+                            int adjustDir = (keyCode == KeyEvent.KEYCODE_VOLUME_UP)
+                                ? AudioManager.ADJUST_RAISE
+                                : AudioManager.ADJUST_LOWER;
+                            // Adjust real call volume without showing default overlapping Android popup
+                            audioManager.adjustStreamVolume(AudioManager.STREAM_VOICE_CALL, adjustDir, 0);
+                            int visualDir = (keyCode == KeyEvent.KEYCODE_VOLUME_UP) ? 1 : -1;
+                            JSObject payload = buildCallVolumePayload(audioManager, visualDir, "hardware");
+                            lastEmittedCallVolume = payload.getInteger("volume");
+                            emitCallVolumeToWebView(payload);
+                        }
+                    } catch (Exception e) {
+                        android.util.Log.e("MainActivity", "[CallVolume] Error adjusting volume: " + e.getMessage());
+                        return super.dispatchKeyEvent(event);
+                    }
+                }
+                // Consume both ACTION_DOWN and ACTION_UP so system HUD doesn't duplicate over custom UI
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
 
     public static void setCallLockScreenMode(boolean active) {
         if (currentActivityRef != null && currentActivityRef.get() != null) {
@@ -311,6 +459,14 @@ public class MainActivity extends BridgeActivity {
                 }
             }, "PermissionsBridge");
 
+            // Exclude left/right gameplay edges from Android 10+ system swipe-back gesture while a game is active
+            webView.addJavascriptInterface(new Object() {
+                @JavascriptInterface
+                public void setEnabled(boolean enabled) {
+                    runOnUiThread(() -> setGameGestureExclusion(webView, enabled));
+                }
+            }, "GameGestureBridge");
+
             // Override WebViewClient to inject audio interception script AND pending notification
             webView.setWebViewClient(new BridgeWebViewClient(getBridge()) {
                 @Override
@@ -369,12 +525,14 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         isAppVisible = true;
+        registerCallVolumeReceiver();
     }
 
     @Override
     public void onPause() {
         super.onPause();
         isAppVisible = false;
+        unregisterCallVolumeReceiver();
     }
 
     /**
@@ -461,6 +619,16 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onDestroy() {
+        unregisterCallVolumeReceiver();
+        gameGestureExclusionEnabled = false;
+        if (gameGestureLayoutListener != null && getBridge() != null && getBridge().getWebView() != null) {
+            try {
+                getBridge().getWebView().removeOnLayoutChangeListener(gameGestureLayoutListener);
+            } catch (Exception ignored) {}
+        }
+        gameGestureLayoutListener = null;
+        isCallVolumeControlActive = false;
+        lastEmittedCallVolume = -1;
         caller.stop(this);
         receiver.stop(this);
         if (currentActivityRef != null && currentActivityRef.get() == this) {
@@ -667,6 +835,53 @@ public class MainActivity extends BridgeActivity {
 
         if (!permissionsNeeded.isEmpty()) {
             ActivityCompat.requestPermissions(this, permissionsNeeded.toArray(new String[0]), 101);
+        }
+    }
+
+    private void applyGameGestureExclusionRects(WebView webView) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || webView == null) return;
+        try {
+            if (!gameGestureExclusionEnabled) {
+                webView.setSystemGestureExclusionRects(Collections.emptyList());
+                return;
+            }
+            int w = webView.getWidth();
+            int h = webView.getHeight();
+            if (w <= 0 || h <= 0) return;
+            float density = getResources().getDisplayMetrics().density;
+            int edgeWidthPx = Math.round(32 * density);
+            // Android 10+ caps gesture exclusion height to 200dp per edge vertically.
+            int maxHeightPx = Math.min(h, Math.round(200 * density));
+            int top = Math.max(0, (h - maxHeightPx) / 2);
+            int bottom = Math.min(h, top + maxHeightPx);
+            List<Rect> rects = new ArrayList<>();
+            rects.add(new Rect(0, top, edgeWidthPx, bottom));
+            rects.add(new Rect(Math.max(0, w - edgeWidthPx), top, w, bottom));
+            webView.setSystemGestureExclusionRects(rects);
+        } catch (Exception e) {
+            android.util.Log.w("MainActivity", "Error applying game gesture exclusion rects: " + e.getMessage());
+        }
+    }
+
+    private void setGameGestureExclusion(WebView webView, boolean enabled) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || webView == null) return;
+        gameGestureExclusionEnabled = enabled;
+        if (enabled) {
+            if (gameGestureLayoutListener == null) {
+                gameGestureLayoutListener = (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                    if (gameGestureExclusionEnabled) {
+                        applyGameGestureExclusionRects(webView);
+                    }
+                };
+                webView.addOnLayoutChangeListener(gameGestureLayoutListener);
+            }
+            applyGameGestureExclusionRects(webView);
+        } else {
+            if (gameGestureLayoutListener != null) {
+                webView.removeOnLayoutChangeListener(gameGestureLayoutListener);
+                gameGestureLayoutListener = null;
+            }
+            applyGameGestureExclusionRects(webView);
         }
     }
 
