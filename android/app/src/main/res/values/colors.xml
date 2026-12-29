@@ -7,4 +7,7 @@
 
     <!-- FCM notification accent color (used in AndroidManifest meta-data) -->
     <color name="fcmNotificationColor">#FF6B35</color>
+
+    <!-- Splash screen background color (matches Juicy 2027 logo theme) -->
+    <color name="splashBackground">#281743</color>
 </resources>
