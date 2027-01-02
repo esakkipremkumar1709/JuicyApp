@@ -36,7 +36,7 @@ import {
   AddComment as AddCommentIcon
 } from '@mui/icons-material';
 import Yourmood from './Yourmood';
-import loveBotImg from './bot/jerry.gif';
+import loveBotImg from './bot/jerry2.gif';
 import logoImage from './logo/juicee2.png';
 import festive2027LogoGif from './logo/juicy-christmas-new-year-2027 (1).gif';
 import juicyGameImg from './X-mas/Game.png';

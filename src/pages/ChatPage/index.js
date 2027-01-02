@@ -95,7 +95,7 @@ import DownloadIcon from '@mui/icons-material/Download';
 import AttachFileIcon from '@mui/icons-material/AttachFile';
 import { VoiceMessageRecorder, VoiceMessagePlayer } from '../../VoiceMessage';
 import { getLoveBotResponse } from '../../LoveBot';
-import jerryBotGif from '../../bot/jerry.gif';
+import jerryBotGif from '../../bot/jerry2.gif';
 import juicyGameImg from '../../X-mas/Game.png';
 import { GameBubble, GameSelectorDialog } from '../../Game';
 import { GameArena3D } from '../../GameArena3D';
