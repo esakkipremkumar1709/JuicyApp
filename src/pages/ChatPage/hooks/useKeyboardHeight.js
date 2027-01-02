@@ -22,10 +22,31 @@ const useKeyboardHeight = ({
 }) => {
   // Tracks native iOS keyboard height so visualViewport won't overwrite it with 0
   const nativeIOSKeyboardRef = useRef(0);
+  // Tracks native keyboard open state (Android/iOS) so safe-bottom stays collapsed while IME is shown
+  const nativeKeyboardOpenRef = useRef(false);
+  // Allows Capacitor keyboard listeners to trigger a fresh visualViewport measurement
+  const viewportResizeHandlerRef = useRef(null);
   // Tracks initial window.innerHeight to detect if native WebView already shrank
   const baseWindowHeightRef = useRef(
     typeof window !== 'undefined' ? window.innerHeight : 0
   );
+
+  const syncAppSafeBottom = (open) => {
+    if (typeof document === 'undefined') return;
+    if (open) {
+      document.documentElement.style.setProperty('--app-safe-bottom', '0px');
+    } else {
+      document.documentElement.style.removeProperty('--app-safe-bottom');
+      document.documentElement.style.setProperty('--vv-offset-top', '0px');
+    }
+  };
+
+  // Ensure --app-safe-bottom is always restored if ChatPage unmounts while keyboard is open
+  useEffect(() => {
+    return () => {
+      syncAppSafeBottom(false);
+    };
+  }, []);
 
   // Monitor Keyboard events (Capacitor Keyboard Plugin)
   useEffect(() => {
@@ -57,18 +78,24 @@ const useKeyboardHeight = ({
     try {
       willShowListener = Keyboard.addListener('keyboardWillShow', (info) => {
         const kbH = Math.max(0, Number(info?.keyboardHeight) || 0);
+        nativeKeyboardOpenRef.current = true;
+        syncAppSafeBottom(true);
         setIsKeyboardOpen(true);
 
         if (isIOS) {
           applyNativeIOSHeight(kbH);
         } else if (!window.visualViewport) {
           setKeyboardHeight(kbH);
+        } else if (viewportResizeHandlerRef.current) {
+          viewportResizeHandlerRef.current();
         }
 
         setTimeout(scrollToBottom, 50);
       });
 
       willHideListener = Keyboard.addListener('keyboardWillHide', () => {
+        nativeKeyboardOpenRef.current = false;
+        syncAppSafeBottom(false);
         setIsKeyboardOpen(false);
         if (isIOS) {
           nativeIOSKeyboardRef.current = 0;
@@ -76,22 +103,32 @@ const useKeyboardHeight = ({
           if (window.scrollY > 0) window.scrollTo(0, 0);
         } else if (!window.visualViewport) {
           setKeyboardHeight(0);
+        } else if (viewportResizeHandlerRef.current) {
+          viewportResizeHandlerRef.current();
         }
       });
 
       didShowListener = Keyboard.addListener('keyboardDidShow', (info) => {
         const kbH = Math.max(0, Number(info?.keyboardHeight) || 0);
+        nativeKeyboardOpenRef.current = true;
+        syncAppSafeBottom(true);
         if (isIOS && kbH > 0) {
           applyNativeIOSHeight(kbH);
+        } else if (!isIOS && viewportResizeHandlerRef.current) {
+          viewportResizeHandlerRef.current();
         }
         setTimeout(scrollToBottom, 50);
       });
 
       didHideListener = Keyboard.addListener('keyboardDidHide', () => {
+        nativeKeyboardOpenRef.current = false;
+        syncAppSafeBottom(false);
         if (isIOS) {
           nativeIOSKeyboardRef.current = 0;
           setKeyboardHeight(0);
           if (window.scrollY > 0) window.scrollTo(0, 0);
+        } else if (viewportResizeHandlerRef.current) {
+          viewportResizeHandlerRef.current();
         }
         setTimeout(scrollToBottom, 50);
       });
@@ -130,26 +167,51 @@ const useKeyboardHeight = ({
 
       // On native iOS, Capacitor Keyboard events are the authoritative source when active
       if (isNativeIOS && nativeIOSKeyboardRef.current > 0) {
+        syncAppSafeBottom(true);
         if (window.scrollY > 0) window.scrollTo(0, 0);
         return;
       }
 
       const windowHeight = window.innerHeight;
-      // Do NOT subtract vv.offsetTop on iOS: when iOS pans the visual viewport,
-      // subtracting offsetTop cancels out the keyboard height and leaves the input hidden.
-      const diff = windowHeight - vv.height;
-      const calculatedKbHeight = diff > 80 ? diff : 0;
+      let calculatedKbHeight = 0;
+      let kbOpenNow = false;
+
+      if (isIOS) {
+        // Do NOT subtract vv.offsetTop on iOS: when iOS pans the visual viewport,
+        // subtracting offsetTop cancels out the keyboard height and leaves the input hidden.
+        const diff = windowHeight - vv.height;
+        kbOpenNow = diff > 80 || nativeKeyboardOpenRef.current;
+        syncAppSafeBottom(kbOpenNow);
+        calculatedKbHeight = diff > 80 ? Math.round(diff) : 0;
+      } else {
+        // On Android / non-iOS, prevent document scroll from hiding the top chat header
+        if (window.scrollY > 0) {
+          window.scrollTo(0, 0);
+        }
+
+        // Measure actual overlap between the chat pane bottom and the visible viewport bottom
+        // so App.js safe-area padding or vv.offsetTop panning never leaves a gap above GBoard.
+        const vvOffsetTop = Math.max(0, Math.round(vv.offsetTop || 0));
+        const visibleBottom = vv.offsetTop + vv.height;
+        const rawDiff = windowHeight - visibleBottom;
+        kbOpenNow = rawDiff > 80 || nativeKeyboardOpenRef.current;
+        syncAppSafeBottom(kbOpenNow);
+
+        // Keep the top chat header pinned to the top of the visible viewport even if the
+        // WebView pans visualViewport.offsetTop upward while the keyboard is open.
+        const pane = document.querySelector('.chat-pane-container');
+        document.documentElement.style.setProperty(
+          '--vv-offset-top',
+          `${kbOpenNow ? vvOffsetTop : 0}px`
+        );
+
+        const paneBottom = pane ? pane.getBoundingClientRect().bottom : windowHeight;
+        const overlap = paneBottom - visibleBottom;
+        calculatedKbHeight = (kbOpenNow && overlap > 0) ? Math.round(overlap) : 0;
+      }
 
       if (isIOS && calculatedKbHeight > 0 && window.scrollY > 0) {
         window.scrollTo(0, 0);
-      } else if (!isIOS) {
-        const active = document.activeElement;
-        const isTyping = !!active && (
-          active.tagName === 'TEXTAREA' || active.tagName === 'INPUT' || active.isContentEditable
-        );
-        if (!isTyping && window.scrollY > 0) {
-          window.scrollTo(0, 0);
-        }
       }
 
       setKeyboardHeight(calculatedKbHeight);
@@ -161,6 +223,8 @@ const useKeyboardHeight = ({
         setTimeout(scrollToBottom, 80);
       }
     };
+
+    viewportResizeHandlerRef.current = handleViewportResize;
 
     // On iOS, re-measure shortly after input focus in case resize fires late or after pan
     const handleFocusIn = (e) => {
@@ -187,6 +251,7 @@ const useKeyboardHeight = ({
     document.addEventListener('focusout', handleFocusOut);
 
     return () => {
+      viewportResizeHandlerRef.current = null;
       focusTimers.forEach(clearTimeout);
       if (window.visualViewport) {
         window.visualViewport.removeEventListener('resize', handleViewportResize);

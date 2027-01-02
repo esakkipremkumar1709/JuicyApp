@@ -59,8 +59,8 @@
   }
 
   .chat-header-fixed {
-    position: fixed !important;
-    top: env(safe-area-inset-top, 0px) !important;
+    position: absolute !important;
+    top: calc(10px + var(--vv-offset-top, 0px)) !important;
     z-index: 1200 !important;
   }
 
@@ -81,7 +81,7 @@
   }
 
   .chat-input-bar-container.keyboard-open {
-    padding-bottom: 8px !important;
+    padding-bottom: 0px !important;
   }
 }
 

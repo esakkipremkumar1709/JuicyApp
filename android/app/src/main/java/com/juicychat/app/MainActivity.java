@@ -31,7 +31,9 @@ import android.content.pm.PackageManager;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 import com.getcapacitor.JSObject;
@@ -485,6 +487,21 @@ public class MainActivity extends BridgeActivity {
                 try {
                     View parent = (View) webView.getParent();
                     ViewCompat.setOnApplyWindowInsetsListener(parent, (v, insets) -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                            boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime());
+                            int imeBottom = imeVisible ? insets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
+                            v.setPadding(0, 0, 0, imeBottom);
+                            if (imeVisible) {
+                                Insets sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+                                Insets clearedSysBars = Insets.of(sysBars.left, sysBars.top, sysBars.right, 0);
+                                return new WindowInsetsCompat.Builder(insets)
+                                        .setInsets(WindowInsetsCompat.Type.systemBars(), clearedSysBars)
+                                        .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
+                                        .setVisible(WindowInsetsCompat.Type.ime(), false)
+                                        .build();
+                            }
+                            return insets;
+                        }
                         v.setPadding(0, 0, 0, 0);
                         return insets;
                     });

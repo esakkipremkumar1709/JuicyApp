@@ -19,6 +19,7 @@ import NewYear2027Logo from '../festive/NewYear2027Logo';
 import { NEW_YEAR_COLORS } from '../festive/NewYearDecor';
 
 const AppTopBar = ({
+  topBarRef,
   isMobile,
   isInChat,
   isChristmasTheme,
@@ -42,7 +43,7 @@ const AppTopBar = ({
   getProfileSrc
 }) => {
   return (
-      <Box sx={{
+      <Box ref={topBarRef} sx={{
         position: 'fixed',
         top: 0,
         left: 0,
@@ -416,7 +417,7 @@ const AppTopBar = ({
           </Toolbar>
 
           {/* Tab Navigation - 3D Rounded Pill Buttons */}
-          <Box sx={{ px: { xs: 0.75, sm: 1.5, md: 2 }, pb: 1.2, pt: 0.5, width: '100%', boxSizing: 'border-box' }}>
+          <Box sx={{ px: { xs: 0.75, sm: 1.5, md: 2 }, pb: { xs: 0.75, sm: 1.2 }, pt: 0.5, width: '100%', boxSizing: 'border-box' }}>
             <Tabs
               value={[0, 5, 1, 3].includes(bottomNav) ? bottomNav : false}
               onChange={(event, newValue) => { setBottomNav(newValue); }}

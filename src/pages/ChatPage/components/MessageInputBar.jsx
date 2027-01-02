@@ -100,7 +100,7 @@ const MessageInputBar = ({
                   boxShadow: 'none',
                   flexShrink: 0,
                   pb: isMobile
-                    ? (isKeyboardOpen ? '8px !important' : 'calc(env(safe-area-inset-bottom, 0px) + 8px) !important')
+                    ? (isKeyboardOpen ? '0px !important' : 'calc(env(safe-area-inset-bottom, 0px) + 8px) !important')
                     : '8px !important'
                 }}
               >

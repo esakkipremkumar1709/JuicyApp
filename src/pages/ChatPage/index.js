@@ -96,7 +96,7 @@ import AttachFileIcon from '@mui/icons-material/AttachFile';
 import { VoiceMessageRecorder, VoiceMessagePlayer } from '../../VoiceMessage';
 import { getLoveBotResponse } from '../../LoveBot';
 import jerryBotGif from '../../bot/jerry.gif';
-import juicyGameImg from '../../X-mas/Happy_New_Year_Gaming_Badge.png';
+import juicyGameImg from '../../X-mas/Game.png';
 import { GameBubble, GameSelectorDialog } from '../../Game';
 import { GameArena3D } from '../../GameArena3D';
 import SportsEsportsIcon from '@mui/icons-material/SportsEsports';
@@ -608,6 +608,9 @@ const ChatPage = () => {
   const messagesEndRef = useRef(null);
   const headerRef = useRef(null);
   const inputRef = useRef(null);
+  const topBarRef = useRef(null);
+  const mainContainerRef = useRef(null);
+  const [topBarOffset, setTopBarOffset] = useState(null);
   const scrollToBottom = useCallback(() => {
     if (messagesContainerRef.current) {
       messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
@@ -2434,6 +2437,40 @@ const ChatPage = () => {
     setBottomNav(0);
   };
 
+  // Measure exact rendered AppTopBar height relative to main container to prevent gaps/double safe-area on mobile
+  React.useLayoutEffect(() => {
+    if (!isMobile || isInChat) {
+      setTopBarOffset(0);
+      return;
+    }
+
+    const measureTopBar = () => {
+      const topBarEl = topBarRef.current;
+      const containerEl = mainContainerRef.current;
+      if (!topBarEl || !containerEl) return;
+      const topBarRect = topBarEl.getBoundingClientRect();
+      const containerRect = containerEl.getBoundingClientRect();
+      if (topBarRect.height === 0) return;
+      const nextOffset = Math.max(0, Math.round(topBarRect.bottom - containerRect.top));
+      setTopBarOffset((prev) => (prev === nextOffset ? prev : nextOffset));
+    };
+
+    measureTopBar();
+    let resizeObserver;
+    if (typeof ResizeObserver !== 'undefined' && topBarRef.current) {
+      resizeObserver = new ResizeObserver(measureTopBar);
+      resizeObserver.observe(topBarRef.current);
+    }
+    window.addEventListener('resize', measureTopBar);
+    window.addEventListener('orientationchange', measureTopBar);
+
+    return () => {
+      if (resizeObserver) resizeObserver.disconnect();
+      window.removeEventListener('resize', measureTopBar);
+      window.removeEventListener('orientationchange', measureTopBar);
+    };
+  }, [isMobile, isInChat, isChristmasTheme, isNewYearTheme]);
+
   // --- KEYBOARD HANDLING ---
   useKeyboardHeight({
     scrollToBottom,
@@ -2456,6 +2493,7 @@ const ChatPage = () => {
       />
 
       <AppTopBar
+        topBarRef={topBarRef}
         isMobile={isMobile}
         isInChat={isInChat}
         isChristmasTheme={isChristmasTheme}
@@ -2497,6 +2535,7 @@ const ChatPage = () => {
       />
 
       <Box
+        ref={mainContainerRef}
         sx={{
           height: '100%',
           bgcolor: 'var(--background-color, #fff)',
@@ -2505,11 +2544,11 @@ const ChatPage = () => {
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          pt: (isMobile && !isInChat) ? {
-            xs: 'calc(114px + env(safe-area-inset-top, 24px))',
-            sm: 'calc(118px + env(safe-area-inset-top, 24px))',
-            md: 'calc(128px + env(safe-area-inset-top, 24px))'
-          } : 0,
+          pt: (isMobile && !isInChat)
+            ? (topBarOffset !== null
+              ? `${topBarOffset}px`
+              : { xs: '103px', sm: '114px', md: '124px' })
+            : 0,
           // merge computed background style from theme portion
         }}
       >
@@ -2733,7 +2772,7 @@ const ChatPage = () => {
                     pl: 2,
                     pr: 2,
                     pb: 2,
-                    pt: isMobile ? 'calc(env(safe-area-inset-top, 0px) + 10px + var(--header-height, 52px) + 12px) !important' : '16px !important',
+                    pt: isMobile ? 'calc(10px + var(--vv-offset-top, 0px) + var(--header-height, 52px) + 12px) !important' : '16px !important',
                     height: '0 !important', // Important for proper flex scrolling
                     minHeight: '100% !important', // Ensures it takes available space
                     '&::-webkit-scrollbar': {
@@ -3108,6 +3147,7 @@ const ChatPage = () => {
         handleEditClick={handleEditClick}
         handleDeleteForMe={handleDeleteForMe}
         handleDeleteForEveryone={handleDeleteForEveryone}
+        isBotChat={Boolean(selectedUser?.isBot || selectedUser?._id === 'lovebot')}
       />
 
       {/* Edit Message Dialog */}

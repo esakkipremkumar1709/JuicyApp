@@ -39,7 +39,7 @@ import Yourmood from './Yourmood';
 import loveBotImg from './bot/jerry.gif';
 import logoImage from './logo/juicee2.png';
 import festive2027LogoGif from './logo/juicy-christmas-new-year-2027 (1).gif';
-import juicyGameImg from './X-mas/Happy_New_Year_Gaming_Badge.png';
+import juicyGameImg from './X-mas/Game.png';
 import JuicyGameHub, { getOverallTopPlayer, getTop3Players, syncGlobalBoardWithDB } from './JuicyGameHub';
 import { getProfileImageSrc } from './utils/imageUtils';
 import { NewYear2027Candles, isNewYearThemeId, NEW_YEAR_COLORS } from './pages/ChatPage/festive/NewYearDecor';
@@ -634,6 +634,7 @@ const ChatList = ({
                 : (currentIsDark ? '#120f17' : 'var(--background-color, #fff7f9)')),
             backgroundSize: activeIsChristmas ? '340px 240px, 340px 240px, 340px 240px, 340px 240px, 340px 240px, 100% 100%' : 'auto',
             p: !isMobile ? (activeIsNewYear ? 2 : 1.5) : 2,
+            pt: isMobile ? 1.25 : undefined,
             display: 'flex',
             flexDirection: 'column',
             height: '100%',
